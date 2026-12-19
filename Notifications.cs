@@ -75,7 +75,10 @@ sealed class ClipToast : Window {
   var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
   labels.Children.Add(Label("NEXO CLIPS",10,color,FontWeights.Bold));
   labels.Children.Add(Label(title,17,Brushes.White,FontWeights.SemiBold));
-  labels.Children.Add(Label(detail,13,Paint("#C7C9CA"),FontWeights.Normal));
+  var message=Label(detail.ReplaceLineEndings(" "),13,Paint("#C7C9CA"),FontWeights.Normal);
+  message.TextWrapping=TextWrapping.Wrap;message.TextTrimming=TextTrimming.None;message.LineHeight=18;message.MaxHeight=36;
+  message.Measure(new Size(272,36));Height=76+message.DesiredSize.Height;
+  labels.Children.Add(message);
   Grid.SetColumn(labels,1);grid.Children.Add(labels);
   var line=new Border{Background=color,Height=2,Margin=new(0,0,0,1),VerticalAlignment=VerticalAlignment.Bottom,RenderTransform=time};
   Grid.SetColumnSpan(line,2);grid.Children.Add(line);shell.Child=grid;
@@ -107,6 +110,7 @@ public partial class MainWindow {
 
  Screen? captureScreen;
  void Popup(Alert type,string detail,Screen? screen=null){
+  Log.Write(type.ToString(),detail);
   if(type!=Alert.Preview && (!cfg.Notify || !(type switch{
    Alert.Saved or Alert.MovieSaved or Alert.PhotoSaved=>cfg.NotifySaved,Alert.Failure=>cfg.NotifyError,_=>cfg.NotifyState
   })))return;
