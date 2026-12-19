@@ -5,210 +5,366 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using System.Threading;
 using LibVLCSharp.Shared;
-using MediaPlayer=LibVLCSharp.Shared.MediaPlayer;
+using MediaPlayer = LibVLCSharp.Shared.MediaPlayer;
 using LibVLCSharp.WPF;
 namespace NexoClips;
-public partial class MainWindow {
- CancellationTokenSource? previews;
- LibVLC? engine;
- MediaPlayer? player;
- VideoView? view;
- DispatcherTimer? playback;
- void ClosePlayer(){
-  previews?.Cancel();previews?.Dispose();previews=null;
-  playback?.Stop();playback=null;
-  if(view!=null)view.MediaPlayer=null;
-  player?.Stop();player?.Dispose();player=null;
-  view?.Dispose();view=null;
 
- }
- readonly LibraryService library=new();
- async Task Preview(FileInfo f,Image image,CancellationToken token){
-  var result=await library.Preview(f,token);
-  if(!token.IsCancellationRequested)image.Source=result;
- }
- FileInfo[] Files(string category="Todos",int count=100)=>LibraryService.Files(cfg.Folder,category,count);
- string searchText="",sort="Fecha";
- static readonly SemaphoreSlim probeSlots=new(2);
- async Task DurationLabel(FileInfo f,TextBlock label,CancellationToken token){
-  await probeSlots.WaitAsync(token);
-  try{
-   var value=await DeliveryCopy.Tool("ffprobe.exe",token,"-v","error","-show_entries","format=duration","-of","csv=p=0",f.FullName);
-   if(double.TryParse(value,System.Globalization.CultureInfo.InvariantCulture,out double seconds))label.Text=TimeLabel((long)(seconds*1000));
-  }catch(OperationCanceledException){}catch(Exception e){Log.Write("Duración",e);}finally{probeSlots.Release();}
- }
- void Share(FileInfo f){
-  if(cfg.Webhook==""){Tell("Configura un webhook en Discord.");return;}
-  if(MessageBox.Show(this,"¿Enviar "+f.Name+" al canal configurado en Discord?","Compartir",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)Upload(f.FullName);
- }
- string filter="Todos";
- void Recent(StackPanel list)=>_=SafeRun("Recent",()=>RecentAsync(list));
- async Task RecentAsync(StackPanel list){
-  try{
-   var items=Files(count:12);
-   if(items.Length==0){
-    var message=new StackPanel{Margin=new(0,28,0,0)};
-    message.Children.Add(T(Strings.Texto79,15,"White",true));
-    message.Children.Add(T(Strings.Texto80,13,dim));
-    var path=Mono(cfg.Folder,12,dim);path.Margin=new(0,16,0,15);message.Children.Add(path);
-    message.Children.Add(Btn(Strings.Texto53,ChooseFolder));list.Children.Add(message);return;
-   }
-   previews=new();var token=previews.Token;
-   var tiles=new List<(FileInfo f,Image image)>();
-   foreach(var f in items){
-    var img=new Image{Width=84,Height=52,Stretch=Stretch.UniformToFill};
-    tiles.Add((f,img));
-    var labels=new StackPanel{Width=122,VerticalAlignment=VerticalAlignment.Center};
-    var title=T(Category(f)+"   /   "+f.LastWriteTime.ToString("HH:mm:ss"),12,"White",true);
-    title.TextTrimming=TextTrimming.CharacterEllipsis;title.TextWrapping=TextWrapping.NoWrap;
-    labels.Children.Add(title);labels.Children.Add(Mono($"{f.LastWriteTime:dd/MM/yyyy}   {f.Extension[1..].ToUpper()}",12,dim));
-    var b=Btn("",()=>PlayClip(f));b.Content=Line(img,labels);b.Padding=new(6);b.ToolTip=f.Name;b.Margin=new(0,0,0,5);b.HorizontalContentAlignment=HorizontalAlignment.Left;list.Children.Add(Pair(b,RemoveButton(f,true)));
-   }
-   try{await Task.WhenAll(tiles.Select(item=>Preview(item.f,item.image,token)));}catch(OperationCanceledException){}
-  }catch(Exception e){Tell(e.Message);}
- }
- internal static void DeleteLocal(string path)=>Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
- Button RemoveButton(FileInfo file,bool compact){
-  var button=Btn(Strings.Texto81,()=>{
-   if(editingPath==file.FullName){Tell(Strings.Texto82);return;}
-   if(MessageBox.Show(this,"¿Mover este archivo a la Papelera de reciclaje?\n\n"+file.FullName,"Mover a la Papelera",
-    MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-   ClosePlayer();
-   try{
-    DeleteLocal(file.FullName);
-    library.Forget(file);
-    Tell(Strings.Texto83+file.Name);
-   }catch(OperationCanceledException){Tell(Strings.Texto84);}
-   catch(Exception ex){Log.Write("Library.cs",ex);Tell(Strings.Texto85+ex.Message);}
-   ShowPage(page);
-  });
-  button.ToolTip="Mover a la Papelera · "+file.Name;
-  System.Windows.Automation.AutomationProperties.SetName(button,"Eliminar "+file.Name);
-  if(compact){button.Content=Glyph("\uE74D",15);button.Padding=new(8);button.VerticalAlignment=VerticalAlignment.Center;}
-  return button;
- }
- void ChooseFolder(){
-  var d=new Microsoft.Win32.OpenFolderDialog();if(d.ShowDialog()==true){cfg.Folder=d.FolderName;Commit(true);}
- }
- void Library()=>_=SafeRun("Library",()=>LibraryAsync());
- async Task LibraryAsync(){
-  var c=Card();
-  Row(c,Strings.Texto86,Line(Choice(new[]{"Todos","Clips","Grabaciones","Fotos"},filter,v=>{filter=v;ShowPage(4);},130),Btn(Strings.Texto87,()=>ShowPage(4)),Btn(Strings.Texto68,()=>Open(Directory.CreateDirectory(cfg.Folder).FullName),true)),cfg.Folder);
-  try{
-   var selected=new HashSet<string>();
-   var search=new TextBox{Text=searchText,Width=210,Foreground=Brushes.White,Background=ColorOf("#171819"),Padding=new(6)};
-   void Find(){searchText=search.Text.Trim();ShowPage(4);}
-   search.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter)Find();};
-   var erase=Btn("Eliminar selección",()=>{});
-   erase.IsEnabled=false;
-   erase.Click+=(_,_)=>{
-    if(MessageBox.Show(this,$"¿Mover {selected.Count} archivos a la Papelera?","Biblioteca",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-    try{foreach(var path in selected)if(path!=editingPath){DeleteLocal(path);library.Forget(new FileInfo(path));}}
-    catch(Exception ex){Log.Write("Borrado",ex);Tell(ex.Message);}
-    ShowPage(4);
-   };
-   Row(c,"Nombre o juego",Line(search,Btn("Buscar",Find),Choice(new[]{"Fecha","Tamaño","Juego"},sort,x=>{sort=x;ShowPage(4);},110),erase));
-   var source=Files(filter,int.MaxValue).Where(f=>f.Name.Contains(searchText,StringComparison.OrdinalIgnoreCase));
-   var files=(sort=="Tamaño"?source.OrderByDescending(f=>f.Length):sort=="Juego"?source.OrderBy(f=>f.Name.Replace("Grabación - ","")):source).Take(100).ToArray();
-   if(files.Length==0){var blank=Card();blank.Children.Add(T(Strings.Texto88,15,"White",true));return;}
-   var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=Body.ActualWidth>=740?3:2};
-   grid.SizeChanged+=(_,_)=>grid.Columns=grid.ActualWidth>=740?3:2;
-   Body.Children.Add(grid);
-   var items=new List<(FileInfo file,Image thumbnail)>();
-   previews=new();
-   var token=previews.Token;
-   foreach(var f in files){
-    var card=new StackPanel();
-    var frame=new Grid{Background=Brushes.Black,ClipToBounds=true};
-    frame.SizeChanged+=(_,_)=>frame.Height=frame.ActualWidth*9/16;
-    var image=new Image{Stretch=Stretch.UniformToFill};
-    items.Add((f,image));frame.Children.Add(image);
-    if(Category(f)!="Fotos")frame.Children.Add(new Border{Background=ColorOf("#202122"),CornerRadius=new(3),Width=44,Height=44,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Child=new TextBlock{FontFamily=new("Segoe MDL2 Assets"),Text="\uE768",FontSize=19,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}});
-    card.Children.Add(frame);
-    var caption=T(Path.GetFileNameWithoutExtension(f.Name),14,"White",true);
-    caption.TextWrapping=TextWrapping.NoWrap;caption.TextTrimming=TextTrimming.CharacterEllipsis;caption.Margin=new(5,9,5,4);
-    card.Children.Add(caption);
-    var weight=f.Length<104858?$"{Math.Max(1,f.Length/1024)} KB":$"{f.Length/1048576.0:N1} MB";
-    var info=Mono($"{f.LastWriteTime:dd/MM HH:mm}   ·   {weight}   ·   {f.Extension[1..].ToUpper()}",12,dim);
-    info.Margin=new(5,0,0,5);card.Children.Add(info);
-    var button=Btn("",()=>PlayClip(f));button.Content=card;button.ToolTip=f.Name;
-    button.Padding=new(8);button.Margin=new(0,0,10,12);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-    button.Background=ColorOf("#232527");
-    var tile=new Grid();tile.Children.Add(button);
-    var check=new CheckBox{HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,20,66,0),ToolTip="Seleccionar"};
-    check.Click+=(_,_)=>{if(check.IsChecked==true)selected.Add(f.FullName);else selected.Remove(f.FullName);erase.IsEnabled=selected.Count>0;};
-    tile.Children.Add(check);
-    if(Category(f)!="Fotos"){
-     var length=Mono("",12);length.Background=Brushes.Black;length.HorizontalAlignment=HorizontalAlignment.Right;length.VerticalAlignment=VerticalAlignment.Bottom;length.Margin=new(6);frame.Children.Add(length);
-     _=SafeRun("Duración",()=>DurationLabel(f,length,token));
-     var cut=Btn(Strings.Texto41,()=>PlayClip(f,true));cut.HorizontalAlignment=HorizontalAlignment.Left;cut.VerticalAlignment=VerticalAlignment.Top;
-     cut.Margin=new(14,14,0,0);cut.Padding=new(10,6,10,6);tile.Children.Add(cut);
+public partial class MainWindow
+{
+    CancellationTokenSource? previews;
+    LibVLC? engine;
+    MediaPlayer? player;
+    VideoView? view;
+    DispatcherTimer? playback;
+    void ClosePlayer()
+    {
+        previews?.Cancel();
+        previews?.Dispose();
+        previews = null;
+        playback?.Stop();
+        playback = null;
+        if (view != null)
+            view.MediaPlayer = null;
+        player?.Stop();
+        player?.Dispose();
+        player = null;
+        view?.Dispose();
+        view = null;
+
     }
-    var remove=RemoveButton(f,true);
-    remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;
-    remove.Margin=new(0,14,24,0);tile.Children.Add(remove);grid.Children.Add(tile);
-   }
-   try{await Task.WhenAll(items.Select(item=>Preview(item.file,item.thumbnail,token)));}catch(OperationCanceledException){}
-  }catch(Exception ex){Log.Write("Library.cs",ex);Tell(ex.Message);}
- }
- static string TimeLabel(long ms)=>TimeSpan.FromMilliseconds(Math.Max(0,ms)).ToString(@"hh\:mm\:ss");
- void PlayClip(FileInfo file,bool openEditor=false){
-  showingStudio=false;ClosePlayer();Body.Children.Clear();Scroll.ScrollToTop();Heading.Text="Vista previa";
-  var top=Card();
-  var edit=Btn(Strings.Texto41,()=>{},true);if(Category(file)=="Fotos")edit.Visibility=Visibility.Collapsed;
-  Row(top,Path.GetFileNameWithoutExtension(file.Name),Line(edit,Btn("Enviar a Discord",()=>Share(file)),RemoveButton(file,false),Btn(page==0?"Volver al estudio":"Volver a biblioteca",()=>ShowPage(page))),file.LastWriteTime.ToString("g"));
-  try{
-   if(Category(file)=="Fotos"){
-    var image=LoadPhoto(file);
-    Body.Children.Add(new Image{Source=image,Height=Math.Clamp(ActualHeight-385,260,750),Stretch=Stretch.Uniform});
-    Row(Card(),$"{image.PixelWidth} × {image.PixelHeight} px",Btn(Strings.Texto89,()=>Process.Start("explorer.exe","/select,\""+file.FullName+"\"")),file.FullName);return;
-   }
-   Core.Initialize(Path.Combine(AppContext.BaseDirectory,"libvlc","win-x64"));
-   engine??=new LibVLC("--no-video-title-show","--no-snapshot-preview","--no-metadata-network-access");
-   var mp=player=new MediaPlayer(engine);
-   var screen=view=new VideoView{MediaPlayer=mp,Height=Math.Clamp(ActualHeight-422,200,760)};
-   Body.Children.Add(screen);
-   var panel=Card();
-   var seek=new Slider{Minimum=0,Maximum=1000,IsMoveToPointEnabled=true,Margin=new(0,0,0,9)};
-   var volume=new Slider{Minimum=0,Maximum=100,Value=70,Width=90,VerticalAlignment=VerticalAlignment.Center};
-   var clock=Mono("00:00 / 00:00",13,dim);
-   var play=Btn(Strings.Texto90,()=>{
-    if(mp.State==VLCState.Ended){mp.Stop();mp.Play();}
-    else if(mp.IsPlaying)mp.SetPause(true);else mp.Play();
-   },true);
-   var locate=Btn(Strings.Texto89,()=>Process.Start("explorer.exe","/select,\""+file.FullName+"\""));
-   panel.Children.Add(seek);
-   panel.Children.Add(Pair(Line(play,clock,T(Strings.Texto91,13,dim),volume),locate));
-   bool moving=false;
-   long holdUntil=0;
-   seek.PreviewMouseLeftButtonDown+=(_,_)=>moving=true;
-   void Seek(){
-    moving=false;holdUntil=Environment.TickCount64+400;
-    if(mp.State==VLCState.Ended){mp.Stop();mp.Play();mp.SetPause(true);}
-    mp.Time=(long)(seek.Value*mp.Length/1000);
-   }
-   seek.PreviewMouseLeftButtonUp+=(_,_)=>Seek();
-   seek.LostMouseCapture+=(_,_)=>{if(moving)Seek();};
-   seek.KeyUp+=(_,_)=>Seek();
-   volume.ValueChanged+=(_,_)=>mp.Volume=(int)volume.Value;
-   playback=new(){Interval=TimeSpan.FromMilliseconds(60)};
-   CutControls(file,mp,seek,volume,screen,edit);
-   playback.Tick+=(_,_)=>{
-    if(mp!=player)return;
-    if(openEditor&&mp.Length>0&&mp.IsPlaying){openEditor=false;if(Heading.Text!="Editar video")edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
-    if(!moving&&mp.IsPlaying&&Environment.TickCount64>=holdUntil)seek.Value=Math.Max(0,mp.Position*1000);
-    play.Content=mp.IsPlaying?"Pausar":"Reproducir";
-    clock.Text=TimeLabel((long)(seek.Value*mp.Length/1000))+" / "+TimeLabel(mp.Length);
-   };
-   screen.Loaded+=(_,_)=>{
-    if(mp!=player)return;
-    using var media=new Media(engine,file.FullName,FromType.FromPath);
-    mp.EncounteredError+=(_,_)=>Dispatcher.InvokeAsync(()=>Tell(Strings.Texto92));
-    mp.Volume=(int)volume.Value;
-    mp.Play(media);playback.Start();
-   };
-  }catch(Exception ex){Log.Write("Library.cs",ex);ClosePlayer();Tell(Strings.Texto93+ex.Message);}
- }
+    readonly LibraryService library = new();
+    async Task Preview(FileInfo f, Image image, CancellationToken token)
+    {
+        var result = await library.Preview(f, token);
+        if (!token.IsCancellationRequested)
+            image.Source = result;
+    }
+    FileInfo[] Files(string category = "Todos", int count = 100) => LibraryService.Files(cfg.Folder, category, count);
+    string searchText = "", sort = "Fecha";
+    static readonly SemaphoreSlim probeSlots = new(2);
+    async Task DurationLabel(FileInfo f, TextBlock label, CancellationToken token)
+    {
+        await probeSlots.WaitAsync(token);
+        try
+        {
+            var value = await DeliveryCopy.Tool("ffprobe.exe", token, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f.FullName);
+            if (double.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out double seconds))
+                label.Text = TimeLabel((long)(seconds * 1000));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) { Log.Write("Duración", e); }
+        finally { probeSlots.Release(); }
+    }
+    void Share(FileInfo f)
+    {
+        if (cfg.Webhook == "")
+        {
+            Tell("Configura un webhook en Discord.");
+            return;
+        }
+        if (MessageBox.Show(this, "¿Enviar " + f.Name + " al canal configurado en Discord?", "Compartir", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            Upload(f.FullName);
+    }
+    string filter = "Todos";
+    void Recent(StackPanel list) => _ = SafeRun("Recent", () => RecentAsync(list));
+    async Task RecentAsync(StackPanel list)
+    {
+        try
+        {
+            var items = Files(count: 12);
+            if (items.Length == 0)
+            {
+                var message = new StackPanel { Margin = new(0, 28, 0, 0) };
+                message.Children.Add(T(Strings.Texto79, 15, "White", true));
+                message.Children.Add(T(Strings.Texto80, 13, dim));
+                var path = Mono(cfg.Folder, 12, dim);
+                path.Margin = new(0, 16, 0, 15);
+                message.Children.Add(path);
+                message.Children.Add(Btn(Strings.Texto53, ChooseFolder));
+                list.Children.Add(message);
+                return;
+            }
+            previews = new();
+            var token = previews.Token;
+            var tiles = new List<(FileInfo f, Image image)>();
+            foreach (var f in items)
+            {
+                var img = new Image { Width = 84, Height = 52, Stretch = Stretch.UniformToFill };
+                tiles.Add((f, img));
+                var labels = new StackPanel { Width = 122, VerticalAlignment = VerticalAlignment.Center };
+                var title = T(Category(f) + "   /   " + f.LastWriteTime.ToString("HH:mm:ss"), 12, "White", true);
+                title.TextTrimming = TextTrimming.CharacterEllipsis;
+                title.TextWrapping = TextWrapping.NoWrap;
+                labels.Children.Add(title);
+                labels.Children.Add(Mono($"{f.LastWriteTime:dd/MM/yyyy}   {f.Extension[1..].ToUpper()}", 12, dim));
+                var b = Btn("", () => PlayClip(f));
+                b.Content = Line(img, labels);
+                b.Padding = new(6);
+                b.ToolTip = f.Name;
+                b.Margin = new(0, 0, 0, 5);
+                b.HorizontalContentAlignment = HorizontalAlignment.Left;
+                list.Children.Add(Pair(b, RemoveButton(f, true)));
+            }
+            try
+            {
+                await Task.WhenAll(tiles.Select(item => Preview(item.f, item.image, token)));
+            }
+            catch (OperationCanceledException) { }
+        }
+        catch (Exception e) { Tell(e.Message); }
+    }
+    internal static void DeleteLocal(string path) => Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+    Button RemoveButton(FileInfo file, bool compact)
+    {
+        var button = Btn(Strings.Texto81, () =>
+        {
+            if (editingPath == file.FullName)
+            {
+                Tell(Strings.Texto82);
+                return;
+            }
+            if (MessageBox.Show(this, "¿Mover este archivo a la Papelera de reciclaje?\n\n" + file.FullName, "Mover a la Papelera",
+             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+            ClosePlayer();
+            try
+            {
+                DeleteLocal(file.FullName);
+                library.Forget(file);
+                Tell(Strings.Texto83 + file.Name);
+            }
+            catch (OperationCanceledException) { Tell(Strings.Texto84); }
+            catch (Exception ex) { Log.Write("Library.cs", ex); Tell(Strings.Texto85 + ex.Message); }
+            ShowPage(page);
+        });
+        button.ToolTip = "Mover a la Papelera · " + file.Name;
+        System.Windows.Automation.AutomationProperties.SetName(button, "Eliminar " + file.Name);
+        if (compact)
+        {
+            button.Content = Glyph("\uE74D", 15);
+            button.Padding = new(8);
+            button.VerticalAlignment = VerticalAlignment.Center;
+        }
+        return button;
+    }
+    void ChooseFolder()
+    {
+        var d = new Microsoft.Win32.OpenFolderDialog();
+        if (d.ShowDialog() == true)
+        {
+            cfg.Folder = d.FolderName;
+            Commit(true);
+        }
+    }
+    void Library() => _ = SafeRun("Library", () => LibraryAsync());
+    async Task LibraryAsync()
+    {
+        var c = Card();
+        Row(c, Strings.Texto86, Line(Choice(new[] { "Todos", "Clips", "Grabaciones", "Fotos" }, filter, v => { filter = v; ShowPage(4); }, 130), Btn(Strings.Texto87, () => ShowPage(4)), Btn(Strings.Texto68, () => Open(Directory.CreateDirectory(cfg.Folder).FullName), true)), cfg.Folder);
+        try
+        {
+            var selected = new HashSet<string>();
+            var search = new TextBox { Text = searchText, Width = 210, Foreground = Brushes.White, Background = ColorOf("#171819"), Padding = new(6) };
+            void Find()
+            {
+                searchText = search.Text.Trim();
+                ShowPage(4);
+            }
+            search.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Find(); };
+            var erase = Btn("Eliminar selección", () => { });
+            erase.IsEnabled = false;
+            erase.Click += (_, _) =>
+            {
+                if (MessageBox.Show(this, $"¿Mover {selected.Count} archivos a la Papelera?", "Biblioteca", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                    return;
+                try
+                {
+                    foreach (var path in selected)
+                    if (path != editingPath)
+                    {
+                        DeleteLocal(path);
+                        library.Forget(new FileInfo(path));
+                    }
+                }
+                catch (Exception ex) { Log.Write("Borrado", ex); Tell(ex.Message); }
+                ShowPage(4);
+            };
+            Row(c, "Nombre o juego", Line(search, Btn("Buscar", Find), Choice(new[] { "Fecha", "Tamaño", "Juego" }, sort, x => { sort = x; ShowPage(4); }, 110), erase));
+            var source = Files(filter, int.MaxValue).Where(f => f.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+            var files = (sort == "Tamaño" ? source.OrderByDescending(f => f.Length) : sort == "Juego" ? source.OrderBy(f => f.Name.Replace("Grabación - ", "")) : source).Take(100).ToArray();
+            if (files.Length == 0)
+            {
+                var blank = Card();
+                blank.Children.Add(T(Strings.Texto88, 15, "White", true));
+                return;
+            }
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = Body.ActualWidth >= 740 ? 3 : 2 };
+            grid.SizeChanged += (_, _) => grid.Columns = grid.ActualWidth >= 740 ? 3 : 2;
+            Body.Children.Add(grid);
+            var items = new List<(FileInfo file, Image thumbnail)>();
+            previews = new();
+            var token = previews.Token;
+            foreach (var f in files)
+            {
+                var card = new StackPanel();
+                var frame = new Grid { Background = Brushes.Black, ClipToBounds = true };
+                frame.SizeChanged += (_, _) => frame.Height = frame.ActualWidth * 9 / 16;
+                var image = new Image { Stretch = Stretch.UniformToFill };
+                items.Add((f, image));
+                frame.Children.Add(image);
+                if (Category(f) != "Fotos")
+                    frame.Children.Add(new Border { Background = ColorOf("#202122"), CornerRadius = new(3), Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { FontFamily = new("Segoe MDL2 Assets"), Text = "\uE768", FontSize = 19, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+                card.Children.Add(frame);
+                var caption = T(Path.GetFileNameWithoutExtension(f.Name), 14, "White", true);
+                caption.TextWrapping = TextWrapping.NoWrap;
+                caption.TextTrimming = TextTrimming.CharacterEllipsis;
+                caption.Margin = new(5, 9, 5, 4);
+                card.Children.Add(caption);
+                var weight = f.Length < 104858 ? $"{Math.Max(1, f.Length / 1024)} KB" : $"{f.Length / 1048576.0:N1} MB";
+                var info = Mono($"{f.LastWriteTime:dd/MM HH:mm}   ·   {weight}   ·   {f.Extension[1..].ToUpper()}", 12, dim);
+                info.Margin = new(5, 0, 0, 5);
+                card.Children.Add(info);
+                var button = Btn("", () => PlayClip(f));
+                button.Content = card;
+                button.ToolTip = f.Name;
+                button.Padding = new(8);
+                button.Margin = new(0, 0, 10, 12);
+                button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                button.Background = ColorOf("#232527");
+                var tile = new Grid();
+                tile.Children.Add(button);
+                var check = new CheckBox { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 20, 66, 0), ToolTip = "Seleccionar" };
+                check.Click += (_, _) => { if (check.IsChecked == true) selected.Add(f.FullName); else selected.Remove(f.FullName); erase.IsEnabled = selected.Count > 0; };
+                tile.Children.Add(check);
+                if (Category(f) != "Fotos")
+                {
+                    var length = Mono("", 12);
+                    length.Background = Brushes.Black;
+                    length.HorizontalAlignment = HorizontalAlignment.Right;
+                    length.VerticalAlignment = VerticalAlignment.Bottom;
+                    length.Margin = new(6);
+                    frame.Children.Add(length);
+                    _ = SafeRun("Duración", () => DurationLabel(f, length, token));
+                    var cut = Btn(Strings.Texto41, () => PlayClip(f, true));
+                    cut.HorizontalAlignment = HorizontalAlignment.Left;
+                    cut.VerticalAlignment = VerticalAlignment.Top;
+                    cut.Margin = new(14, 14, 0, 0);
+                    cut.Padding = new(10, 6, 10, 6);
+                    tile.Children.Add(cut);
+                }
+                var remove = RemoveButton(f, true);
+                remove.HorizontalAlignment = HorizontalAlignment.Right;
+                remove.VerticalAlignment = VerticalAlignment.Top;
+                remove.Margin = new(0, 14, 24, 0);
+                tile.Children.Add(remove);
+                grid.Children.Add(tile);
+            }
+            try
+            {
+                await Task.WhenAll(items.Select(item => Preview(item.file, item.thumbnail, token)));
+            }
+            catch (OperationCanceledException) { }
+        }
+        catch (Exception ex) { Log.Write("Library.cs", ex); Tell(ex.Message); }
+    }
+    static string TimeLabel(long ms) => TimeSpan.FromMilliseconds(Math.Max(0, ms)).ToString(@"hh\:mm\:ss");
+    void PlayClip(FileInfo file, bool openEditor = false)
+    {
+        showingStudio = false;
+        ClosePlayer();
+        Body.Children.Clear();
+        Scroll.ScrollToTop();
+        Heading.Text = "Vista previa";
+        var top = Card();
+        var edit = Btn(Strings.Texto41, () => { }, true);
+        if (Category(file) == "Fotos")
+            edit.Visibility = Visibility.Collapsed;
+        Row(top, Path.GetFileNameWithoutExtension(file.Name), Line(edit, Btn("Enviar a Discord", () => Share(file)), RemoveButton(file, false), Btn(page == 0 ? "Volver al estudio" : "Volver a biblioteca", () => ShowPage(page))), file.LastWriteTime.ToString("g"));
+        try
+        {
+            if (Category(file) == "Fotos")
+            {
+                var image = LoadPhoto(file);
+                Body.Children.Add(new Image { Source = image, Height = Math.Clamp(ActualHeight - 385, 260, 750), Stretch = Stretch.Uniform });
+                Row(Card(), $"{image.PixelWidth} × {image.PixelHeight} px", Btn(Strings.Texto89, () => Process.Start("explorer.exe", "/select,\"" + file.FullName + "\"")), file.FullName);
+                return;
+            }
+            Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
+            engine ??= new LibVLC("--no-video-title-show", "--no-snapshot-preview", "--no-metadata-network-access");
+            var mp = player = new MediaPlayer(engine);
+            var screen = view = new VideoView { MediaPlayer = mp, Height = Math.Clamp(ActualHeight - 422, 200, 760) };
+            Body.Children.Add(screen);
+            var panel = Card();
+            var seek = new Slider { Minimum = 0, Maximum = 1000, IsMoveToPointEnabled = true, Margin = new(0, 0, 0, 9) };
+            var volume = new Slider { Minimum = 0, Maximum = 100, Value = 70, Width = 90, VerticalAlignment = VerticalAlignment.Center };
+            var clock = Mono("00:00 / 00:00", 13, dim);
+            var play = Btn(Strings.Texto90, () =>
+            {
+                if (mp.State == VLCState.Ended)
+                {
+                    mp.Stop();
+                    mp.Play();
+                }
+                else if (mp.IsPlaying)
+                    mp.SetPause(true);
+                else
+                    mp.Play();
+            }, true);
+            var locate = Btn(Strings.Texto89, () => Process.Start("explorer.exe", "/select,\"" + file.FullName + "\""));
+            panel.Children.Add(seek);
+            panel.Children.Add(Pair(Line(play, clock, T(Strings.Texto91, 13, dim), volume), locate));
+            bool moving = false;
+            long holdUntil = 0;
+            seek.PreviewMouseLeftButtonDown += (_, _) => moving = true;
+            void Seek()
+            {
+                moving = false;
+                holdUntil = Environment.TickCount64 + 400;
+                if (mp.State == VLCState.Ended)
+                {
+                    mp.Stop();
+                    mp.Play();
+                    mp.SetPause(true);
+                }
+                mp.Time = (long)(seek.Value * mp.Length / 1000);
+            }
+            seek.PreviewMouseLeftButtonUp += (_, _) => Seek();
+            seek.LostMouseCapture += (_, _) => { if (moving) Seek(); };
+            seek.KeyUp += (_, _) => Seek();
+            volume.ValueChanged += (_, _) => mp.Volume = (int)volume.Value;
+            playback = new()
+            {
+                Interval = TimeSpan.FromMilliseconds(60)
+            };
+            CutControls(file, mp, seek, volume, screen, edit);
+            playback.Tick += (_, _) =>
+            {
+                if (mp != player)
+                    return;
+                if (openEditor && mp.Length > 0 && mp.IsPlaying)
+                {
+                    openEditor = false;
+                    if (Heading.Text != "Editar video")
+                        edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+                if (!moving && mp.IsPlaying && Environment.TickCount64 >= holdUntil)
+                    seek.Value = Math.Max(0, mp.Position * 1000);
+                play.Content = mp.IsPlaying ? "Pausar" : "Reproducir";
+                clock.Text = TimeLabel((long)(seek.Value * mp.Length / 1000)) + " / " + TimeLabel(mp.Length);
+            };
+            screen.Loaded += (_, _) =>
+            {
+                if (mp != player)
+                    return;
+                using var media = new Media(engine, file.FullName, FromType.FromPath);
+                mp.EncounteredError += (_, _) => Dispatcher.InvokeAsync(() => Tell(Strings.Texto92));
+                mp.Volume = (int)volume.Value;
+                mp.Play(media);
+                playback.Start();
+            };
+        }
+        catch (Exception ex) { Log.Write("Library.cs", ex); ClosePlayer(); Tell(Strings.Texto93 + ex.Message); }
+    }
 }
 
 

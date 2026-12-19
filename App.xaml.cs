@@ -1,9 +1,11 @@
 using System.Windows;
 namespace NexoClips;
+
 public partial class App : Application
 {
- System.Threading.Mutex? instance;
- protected override async void OnStartup(StartupEventArgs e){
+    System.Threading.Mutex? instance;
+    protected override async void OnStartup(StartupEventArgs e)
+    {
 
 #if QA
   if(e.Args.Length>0)Config.Root=Path.Combine(Path.GetTempPath(),"NexoQASandbox");
@@ -61,12 +63,17 @@ public partial class App : Application
   }
 
 #endif
-  await Task.CompletedTask;
-  instance=new System.Threading.Mutex(true,"Local\\NexoClipsDesktop",out bool first);
-  if(!first){MessageBox.Show("Nexo Clips ya está abierto. Revisa la bandeja del sistema.");Shutdown();return;}
-  base.OnStartup(e);
-  new MainWindow{BackgroundClose=true}.Launch();
- }
+        await Task.CompletedTask;
+        instance = new System.Threading.Mutex(true, "Local\\NexoClipsDesktop", out bool first);
+        if (!first)
+        {
+            MessageBox.Show("Nexo Clips ya está abierto. Revisa la bandeja del sistema.");
+            Shutdown();
+            return;
+        }
+        base.OnStartup(e);
+        new MainWindow { BackgroundClose = true }.Launch();
+    }
 }
 
 

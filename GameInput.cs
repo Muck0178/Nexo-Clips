@@ -1,23 +1,37 @@
 using System.Runtime.InteropServices;
 using System.Windows.Controls;
 namespace NexoClips;
-public partial class MainWindow {
- string lastAction="Sin atajos recibidos en esta sesión";
- TextBlock? diagnostic;
- void Status(string message){
-  lastAction=$"{DateTime.Now:HH:mm:ss}   {message}";
-  if(diagnostic!=null)diagnostic.Text=lastAction;
- }
- bool alternate=>capture.Alternate;
- int retries{get=>capture.Retries;set=>capture.Retries=value;}
- long retryAt{get=>capture.RetryAt;set=>capture.RetryAt=value;}
- bool Recover(string error){
-  if(!armed||tracked!=0||!capture.Recover(error,System.Windows.Forms.Screen.AllScreens.Length==1))return false;
-  Stop();capture.State=CaptureState.Reconnecting;
-  Tell("Cambio de pantalla · Reconectando la captura…");
-  Status("Reconectando monitor · intento "+retries);
-  Update();return true;
- }
+
+public partial class MainWindow
+{
+    string lastAction = "Sin atajos recibidos en esta sesión";
+    TextBlock? diagnostic;
+    void Status(string message)
+    {
+        lastAction = $"{DateTime.Now:HH:mm:ss}   {message}";
+        if (diagnostic != null)
+            diagnostic.Text = lastAction;
+    }
+    bool alternate => capture.Alternate;
+    int retries
+    {
+        get => capture.Retries; set => capture.Retries = value;
+    }
+    long retryAt
+    {
+        get => capture.RetryAt; set => capture.RetryAt = value;
+    }
+    bool Recover(string error)
+    {
+        if (!armed || tracked != 0 || !capture.Recover(error, System.Windows.Forms.Screen.AllScreens.Length == 1))
+            return false;
+        Stop();
+        capture.State = CaptureState.Reconnecting;
+        Tell("Cambio de pantalla · Reconectando la captura…");
+        Status("Reconectando monitor · intento " + retries);
+        Update();
+        return true;
+    }
 
 #if QA
  internal async Task CheckRecovery(){

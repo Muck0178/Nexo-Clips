@@ -3,17 +3,51 @@ using System.IO;
 using System.Linq;
 using System.Windows.Input;
 namespace NexoClips.Tests;
-public class Core{
- [Fact] public void Rate(){Assert.Equal(2040,DeliveryCopy.Rate(9000000,30));Assert.Equal(720,DeliveryCopy.Ladder(3600,true).First().h);}
- [Fact] public void Packet(){var bytes=new byte[188];Assert.Throws<InvalidDataException>(()=>Recorder.PacketPid(bytes,0));bytes[0]=71;bytes[1]=65;Assert.Equal(256,Recorder.PacketPid(bytes,0));}
- [Fact] public void Shortcut(){Assert.Equal("Ctrl + 9",HotkeyService.Shortcut("Ctrl + D9"));}
- [Fact] public void Chord(){Assert.Equal("Ctrl + Alt + K",HotkeyService.ApplyChord(75,ModifierKeys.Control|ModifierKeys.Alt));}
- [Fact] public void Migration(){
- var original=Config.Root;var dir=Directory.CreateTempSubdirectory();
- try{Config.Root=dir.FullName;var file=Path.Combine(Config.Root,"config.json");
- File.WriteAllText(file,"""{"Modifier":"Alt","SaveKey":"F8","ToggleKey":"F9","Profiles":[{"Seconds":45}]}""");
- var c=Config.Read();Assert.Equal("Alt + F8",c.SaveKey);Assert.Equal(45,c.Profiles[0].Seconds);
- File.WriteAllText(file,"{");Config.Read();Assert.Single(dir.GetFiles("*.bak-*"));
- }finally{Config.Root=original;dir.Delete(true);}
- }
+
+public class Core
+{
+    [Fact]
+    public void Rate()
+    {
+        Assert.Equal(2040, DeliveryCopy.Rate(9000000, 30));
+        Assert.Equal(720, DeliveryCopy.Ladder(3600, true).First().h);
+    }
+    [Fact]
+    public void Packet()
+    {
+        var bytes = new byte[188];
+        Assert.Throws<InvalidDataException>(() => Recorder.PacketPid(bytes, 0));
+        bytes[0] = 71;
+        bytes[1] = 65;
+        Assert.Equal(256, Recorder.PacketPid(bytes, 0));
+    }
+    [Fact]
+    public void Shortcut()
+    {
+        Assert.Equal("Ctrl + 9", HotkeyService.Shortcut("Ctrl + D9"));
+    }
+    [Fact]
+    public void Chord()
+    {
+        Assert.Equal("Ctrl + Alt + K", HotkeyService.ApplyChord(75, ModifierKeys.Control | ModifierKeys.Alt));
+    }
+    [Fact]
+    public void Migration()
+    {
+        var original = Config.Root;
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            Config.Root = dir.FullName;
+            var file = Path.Combine(Config.Root, "config.json");
+            File.WriteAllText(file, """{"Modifier":"Alt","SaveKey":"F8","ToggleKey":"F9","Profiles":[{"Seconds":45}]}""");
+            var c = Config.Read();
+            Assert.Equal("Alt + F8", c.SaveKey);
+            Assert.Equal(45, c.Profiles[0].Seconds);
+            File.WriteAllText(file, "{");
+            Config.Read();
+            Assert.Single(dir.GetFiles("*.bak-*"));
+        }
+        finally { Config.Root = original; dir.Delete(true); }
+    }
 }
