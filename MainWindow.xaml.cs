@@ -273,10 +273,15 @@ public partial class MainWindow : Window {
  void ProfilePicker(StackPanel s){
   Row(s,Strings.Texto16,Choice(cfg.Profiles.Select(x=>x.Name),Current.Name,x=>{pinned=null;cfg.Selected=cfg.Profiles.FindIndex(p=>p.Name==x);Commit(true);}),"Los cambios se guardan automáticamente.");
  }
+ void Preset(int index){
+  Current.Size=new[]{"720p","1080p","Nativa"}[index];
+  Current.Fps=60;Current.Rate=new[]{10,18,30}[index];Commit(true);
+ }
  void Settings(int i){
   var p=Current;ProfilePicker(Card());var c=Card();
   ComboBox Pick<V>(V[] values,V value,Action<V> set)=>Choice(values,value,x=>{set(x);Commit(true);});
   if(i==1){
+   Row(c,"Calidad",Line(Btn("Ligero",()=>Preset(0)),Btn("Equilibrado",()=>Preset(1)),Btn("Alta calidad",()=>Preset(2))),"60 FPS · 720p, 1080p o nativa");
    c.Children.Add(Mono(Ram(p),13,accent));
    Row(c,Strings.Texto17,Line(Choice(new[]{10,15,30,45,60,90,120,180,300},p.Seconds,x=>{p.Seconds=x;Commit(true);},120),Mono("s",13,dim)),"Tiempo que se guarda al pulsar el atajo.");
    if(p.Exe=="")Row(c,Strings.Texto18,Flag(cfg.OnlyGames,x=>{cfg.OnlyGames=x;Commit();}));
