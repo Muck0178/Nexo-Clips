@@ -41,6 +41,8 @@ public class Config {
  public string Folder {get;set;}=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),"Nexo Clips");
  public bool Auto {get;set;}=true;
  public bool OnlyGames {get;set;}
+ public string ToastSize {get;set;}="Normal";
+ public int ToastOpacity {get;set;}=82;
  public bool Notify {get;set;}=true;
  public string Corner {get;set;}="Arriba a la izquierda";
  public int ToastSeconds {get;set;}=3;

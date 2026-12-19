@@ -265,7 +265,7 @@ public partial class MainWindow : Window {
    var folder=cfg.Folder;
    string path=await Task.Run(()=>r.Save(folder));
    Saved(path,MediaKind.Clip);
-   Popup(Alert.Saved,$"{Math.Max(1,Math.Round(r.SavedSeconds))} s  ·  {name}  ·  Mis clips",display);
+   Popup(Alert.Saved,$"{Math.Max(1,Math.Round(r.SavedSeconds))} s  ·  {name}  ·  {new FileInfo(path).Length/1048576d:N1} MB",display);
 
   }catch(Exception e){Tell(Strings.Texto15+e.Message);Popup(Alert.Failure,Notice.Text,display);}
   finally{busy=false;Update();}

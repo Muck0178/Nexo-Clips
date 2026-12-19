@@ -79,6 +79,9 @@ sealed class ClipToast : Window {
   message.TextWrapping=TextWrapping.Wrap;message.TextTrimming=TextTrimming.None;message.LineHeight=18;message.MaxHeight=36;
   message.Measure(new Size(272,36));Height=76+message.DesiredSize.Height;
   labels.Children.Add(message);
+  double zoom=config.ToastSize=="Grande"?1.2:config.ToastSize=="Pequeño"?.85:1;
+  Width=362*zoom;Height*=zoom;grid.LayoutTransform=new ScaleTransform(zoom,zoom);
+  shell.Background=Paint($"#{(int)(Math.Clamp(config.ToastOpacity,30,100)*2.55):X2}1A1B1C");
   Grid.SetColumn(labels,1);grid.Children.Add(labels);
   var line=new Border{Background=color,Height=2,Margin=new(0,0,0,1),VerticalAlignment=VerticalAlignment.Bottom,RenderTransform=time};
   Grid.SetColumnSpan(line,2);grid.Children.Add(line);shell.Child=grid;
@@ -123,6 +126,8 @@ public partial class MainWindow {
   var c=Card();
   Row(c,Strings.Texto70,Flag(cfg.Notify,on=>{cfg.Notify=on;if(!on)toast?.Dismiss();Commit(true);}),"Se muestran encima del juego sin quitarle el foco.");
   if(!cfg.Notify)return;
+  Row(c,"Tamaño",Choice(new[]{"Pequeño","Normal","Grande"},cfg.ToastSize,v=>{cfg.ToastSize=v;Commit();}));
+  Row(c,"Opacidad (%)",Choice(Enumerable.Range(30,71),cfg.ToastOpacity,v=>{cfg.ToastOpacity=v;Commit();}));
   Row(c,Strings.Texto71,Choice(new[]{"Arriba a la izquierda","Arriba a la derecha","Abajo a la izquierda","Abajo a la derecha"},cfg.Corner,v=>{cfg.Corner=v;Commit();},212));
   Row(c,Strings.Texto72,Choice(new[]{1,2,3,4,5,7,10},cfg.ToastSeconds,v=>{cfg.ToastSeconds=v;Commit();},108));
   Row(c,Strings.Texto73,Flag(cfg.NotifySaved,v=>{cfg.NotifySaved=v;Commit();}));
