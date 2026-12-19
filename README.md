@@ -2,13 +2,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.3.4-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.4/NexoClips-Setup-1.3.4-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.3.5-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.5/NexoClips-Setup-1.3.5-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.4-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.5-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.3.4](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.4)
+[What's new in 1.3.5](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.5)
 
 ![Capture studio showing a synthetic test signal](Estudio.png)
 
@@ -63,7 +63,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.3.4 is required.** Earlier versions use their previous updater for this upgrade, so you may still see a Setup window. The new installation flow applies to updates started from 1.3.4 onward.
+**1.3.5 is optional.** Choose **Later** to postpone it. The in-app download progress and startup check are available from 1.3.4 onward.
 
 ## Development
 
