@@ -16,6 +16,18 @@ sealed class ClipToast : Window {
  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr handle,IntPtr order,int x,int y,int width,int height,uint flags);
  [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr handle,uint affinity);
  readonly DispatcherTimer expire=new();
+ readonly LinkedList<(Alert kind,string detail,Screen screen,Config config)> queue=new();
+ (Alert kind,string text)? active;
+ public void Enqueue(Alert kind,string detail,Screen screen,Config config){
+  if(queue.Last!=null?queue.Last.Value.kind==kind&&queue.Last.Value.detail==detail:active==(kind,detail))return;
+  if(!IsVisible){Present(kind,detail,screen,config);return;}
+  if(kind==Alert.Failure)queue.AddFirst((kind,detail,screen,config));else queue.AddLast((kind,detail,screen,config));
+ }
+ void Advance(){
+  var next=queue.First;Dismiss();
+  if(next==null)return;
+  var x=next.Value;queue.RemoveFirst();Present(x.kind,x.detail,x.screen,x.config);
+ }
  readonly ScaleTransform time=new(1,1);
  readonly TranslateTransform slide=new();
  readonly Border shell=new();
@@ -33,16 +45,16 @@ sealed class ClipToast : Window {
    SetStyle(handle,-20,GetStyle(handle,-20)|0x080000A0);
    SetWindowDisplayAffinity(handle,0x11);
   };
-  expire.Tick+=(_,_)=>Dismiss();
+  expire.Tick+=(_,_)=>Advance();
   Closed+=(_,_)=>expire.Stop();
  }
  static Brush Paint(string hex)=>(Brush)new BrushConverter().ConvertFromString(hex)!;
  static TextBlock Label(string text,double size,Brush color,FontWeight weight)=>new(){
   Text=text,Foreground=color,FontSize=size,FontWeight=weight,TextTrimming=TextTrimming.CharacterEllipsis,
   TextWrapping=TextWrapping.NoWrap,FontFamily=new("Segoe UI")};
- public void Dismiss(){expire.Stop();Hide();shell.BeginAnimation(OpacityProperty,null);time.BeginAnimation(ScaleTransform.ScaleXProperty,null);}
+ public void Dismiss(){active=null;expire.Stop();Hide();shell.BeginAnimation(OpacityProperty,null);time.BeginAnimation(ScaleTransform.ScaleXProperty,null);}
  public void Present(Alert kind,string detail,Screen screen,Config config){
-  expire.Stop();
+  active=(kind,detail);expire.Stop();
   var (title,glyph,tint)=kind switch {
    Alert.Recording=>("Grabación iniciada","\uE7C8","#F3B449"),
    Alert.MovieSaved=>("Grabación guardada","\uE73E","#F3B449"),
@@ -100,7 +112,7 @@ public partial class MainWindow {
   })))return;
   try{
    var display=screen??(tracked!=0?Screen.FromHandle(tracked):captureScreen)??Screen.FromHandle(hwnd);
-   (toast??=new()).Present(type,detail,display,cfg);
+   (toast??=new()).Enqueue(type,detail,display,cfg);
   }catch(Exception ex){Notice.Text="No se pudo mostrar el aviso. "+ex.Message;}
  }
  void NotificationSettings(){
