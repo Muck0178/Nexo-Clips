@@ -54,12 +54,18 @@ public class Config {
  public bool SendPhotos {get;set;}
  public bool SendMovies {get;set;}
  public int Selected {get;set;}
+ static bool blocked;
  public void Write(){
+  if(blocked)throw new IOException(Warning);
   Directory.CreateDirectory(Root);
   File.WriteAllText(FileName+".tmp",JsonSerializer.Serialize(this,new JsonSerializerOptions{WriteIndented=true}));
   File.Move(FileName+".tmp",FileName,true);
  }
+ public static string? Warning;
+ public static bool FirstRun;
  public static Config Read(){
+  Warning=null;FirstRun=!File.Exists(FileName);
+  if(FirstRun)return new();
   try {
    var raw=File.ReadAllText(FileName);
    var c=JsonSerializer.Deserialize<Config>(raw)!;
@@ -71,8 +77,14 @@ public class Config {
     c.Profiles.RemoveAll(p=>(p.Name,p.Exe) is ("Fortnite","FortniteClient-Win64-Shipping") or ("Valorant","VALORANT-Win64-Shipping") or ("Minecraft","javaw") or ("Counter-Strike 2","cs2"));
     c.Selected=selected==null?0:Math.Max(0,c.Profiles.IndexOf(selected));
    }
-   if(c.Profiles.Count>0){c.Selected=Math.Clamp(c.Selected,0,c.Profiles.Count-1);return c;}}catch{}
-  return new();
+   if(c.Profiles.Count>0){c.Selected=Math.Clamp(c.Selected,0,c.Profiles.Count-1);return c;}
+   throw new InvalidDataException("Faltan perfiles");
+  }catch(Exception ex){
+   string backup=FileName+".bak-"+DateTime.Now.ToString("yyyyMMdd-HHmmss");
+   try{File.Move(FileName,backup);Warning="Configuración dañada. Copia guardada en "+backup;}
+   catch{Warning="No se pudo respaldar la configuración. "+ex.Message;blocked=true;}
+   return new();
+  }
  }
 }
 class Sound : IDisposable {
