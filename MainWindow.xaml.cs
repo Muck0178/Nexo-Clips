@@ -18,7 +18,10 @@ public partial class MainWindow : Window {
  readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(500)};
  readonly string[] titles=["Estudio","Video","Audio","Perfiles","Biblioteca","Ajustes","Discord"];
  int page;
- bool armed,busy;
+ bool armed{get=>capture.State is not (CaptureState.Idle or CaptureState.Failed);set=>capture.State=value?CaptureState.Starting:CaptureState.Idle;}
+ bool busy{get=>capture.Transfer==CaptureState.Saving;set=>capture.Transfer=value?CaptureState.Saving:CaptureState.Idle;}
+ bool pendingActive{get=>capture.State==CaptureState.Starting;set{if(value)capture.State=CaptureState.Starting;else if(armed)capture.State=CaptureState.Active;}}
+ bool waiting{get=>capture.State==CaptureState.Waiting;set{if(value)capture.State=CaptureState.Waiting;else if(waiting)capture.State=CaptureState.Starting;}}
  readonly CaptureService capture=new();
  Recorder? rec{get=>capture.Recorder;set=>capture.Recorder=value;}
  Profile Current=>cfg.Profiles[cfg.Selected];
@@ -197,7 +200,7 @@ public partial class MainWindow : Window {
    Tell(tracked==0?"Capturando el monitor "+(target.Monitor+1):"Capturando solo "+target.Exe+".exe · Puedes cambiar de ventana.");Update();
   }catch(Exception ex){Log.Write("MainWindow.xaml.cs",ex);Fail(ex.Message);}
  }
- bool waiting;
+
  void Waiting(){
   if(waiting)return;
   waiting=true;
@@ -205,7 +208,7 @@ public partial class MainWindow : Window {
   Tell(detail);Popup(Alert.Wait,detail);
  }
  void Fail(string reason){
-  armed=false;waiting=false;Stop();
+  armed=false;waiting=false;Stop();capture.State=CaptureState.Failed;
   Popup(Alert.Failure,"Captura detenida · "+reason.Trim());
   Log.Write("Captura",reason);
   Update();

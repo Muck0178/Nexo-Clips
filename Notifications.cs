@@ -92,7 +92,7 @@ sealed class ClipToast : Window {
 
 public partial class MainWindow {
  ClipToast? toast;
- bool pendingActive;
+
  Screen? captureScreen;
  void Popup(Alert type,string detail,Screen? screen=null){
   if(type!=Alert.Preview && (!cfg.Notify || !(type switch{

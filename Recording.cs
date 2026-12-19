@@ -58,7 +58,9 @@ public partial class MainWindow {
  Recorder? movie;
  IntPtr movieWindow;
  int moviePid;
- bool finishing,selecting,closeAfter;
+ bool closeAfter;
+ bool finishing{get=>capture.Movie==MovieState.Finishing;set=>capture.Movie=value?MovieState.Finishing:MovieState.Idle;}
+ bool selecting{get=>capture.Photo==PhotoState.Selecting;set=>capture.Photo=value?PhotoState.Selecting:PhotoState.Idle;}
  Profile? manualProfile;
  string movieSource="";
  void Record(){
@@ -75,6 +77,7 @@ public partial class MainWindow {
    if(free<5L*1024*1024*1024&&MessageBox.Show("Quedan menos de 5 GB. ¿Continuar grabando?","Nexo Clips",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
    manualProfile=p with{};
    movie=new Recorder(manualProfile,window:movieWindow,pid:moviePid,destination:cfg.Folder);
+   capture.Movie=MovieState.Recording;
    movieSource=p.Exe==""?"Monitor "+(p.Monitor+1):p.Name;
    Tell("Grabando "+movieSource);Popup(Alert.Recording,movieSource+"  ·  "+Shortcut(cfg.RecordKey)+" para detener");
   }catch(Exception ex){Log.Write("Recording.cs",ex);Tell(ex.Message);Popup(Alert.Failure,ex.Message);}

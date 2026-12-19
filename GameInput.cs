@@ -13,7 +13,7 @@ public partial class MainWindow {
  long retryAt{get=>capture.RetryAt;set=>capture.RetryAt=value;}
  bool Recover(string error){
   if(!armed||tracked!=0||!capture.Recover(error,System.Windows.Forms.Screen.AllScreens.Length==1))return false;
-  Stop();
+  Stop();capture.State=CaptureState.Reconnecting;
   Tell("Cambio de pantalla · Reconectando la captura…");
   Status("Reconectando monitor · intento "+retries);
   Update();return true;

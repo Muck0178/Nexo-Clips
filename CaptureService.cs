@@ -1,5 +1,12 @@
 namespace NexoClips;
+enum CaptureState {Idle,Waiting,Starting,Active,Reconnecting,Saving,Failed}
+enum MovieState {Idle,Recording,Finishing}
+enum PhotoState {Idle,Selecting}
 sealed class CaptureService{
+ internal CaptureState State;
+ internal CaptureState Transfer;
+ internal MovieState Movie;
+ internal PhotoState Photo;
  internal Recorder? Recorder;
  internal Profile? Running;
  internal bool Alternate;
