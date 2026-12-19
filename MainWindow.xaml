@@ -70,6 +70,12 @@
     <StackPanel Name="Nav" Orientation="Horizontal" VerticalAlignment="Stretch"/>
    </DockPanel>
   </Border>
+  <Border Name="UpdateBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="#262729" BorderBrush="#F3B449" BorderThickness="3,0,0,0" Padding="18,9">
+   <DockPanel>
+    <StackPanel Name="UpdateActions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
+    <TextBlock Name="UpdateMessage" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+   </DockPanel>
+  </Border>
   <Border DockPanel.Dock="Bottom" Padding="20,7" Background="#171819" BorderThickness="0,1,0,0" BorderBrush="#383A3C">
    <DockPanel>
     <TextBlock Name="Network" DockPanel.Dock="Right" FontFamily="Consolas" Foreground="#BFC1C4" VerticalAlignment="Center" Margin="14,0,0,0"/>

@@ -33,10 +33,29 @@ public partial class MainWindow
         }
         catch { initializing = null; throw; }
     }
+    Task releasingPlayers = Task.CompletedTask;
     void DisposeEngine()
     {
         if (initializing is { } task)
-            _ = task.ContinueWith(t => t.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await releasingPlayers;
+                    (await task).Dispose();
+                }
+                catch (Exception ex) { Log.Write("LibVLC", ex); }
+            });
+    }
+    static async Task ReleasePlayer(Task previous, MediaPlayer old)
+    {
+        // Stop can wait for decoder threads. Never block the WPF message pump.
+        await previous.ConfigureAwait(false);
+        try
+        {
+            using (old) old.Stop();
+        }
+        catch (Exception ex) { Log.Write("LibVLC", ex); }
     }
     MediaPlayer? player;
     VideoView? view;
@@ -49,14 +68,20 @@ public partial class MainWindow
         previews = null;
         playback?.Stop();
         playback = null;
-        if (view != null)
-            view.MediaPlayer = null;
-        player?.Stop();
-        player?.Dispose();
+        var old = player;
         player = null;
-        view?.Dispose();
+        var screen = view;
         view = null;
-
+        if (screen != null)
+        {
+            screen.MediaPlayer = null;
+            screen.Dispose();
+        }
+        if (old != null)
+        {
+            var previous = releasingPlayers;
+            releasingPlayers = Task.Run(() => ReleasePlayer(previous, old));
+        }
     }
     readonly LibraryService library = new();
     async Task Preview(FileInfo f, Image image, CancellationToken token)
@@ -153,15 +178,20 @@ public partial class MainWindow
              MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
             ClosePlayer();
-            try
+            Body.Children.Clear();
+            int version = playerVersion;
+            _ = SafeRun("Delete", async () =>
             {
-                DeleteLocal(file.FullName);
-                library.Forget(file);
-                Tell(Strings.Texto83 + file.Name);
-            }
-            catch (OperationCanceledException) { Tell(Strings.Texto84); }
-            catch (Exception ex) { Log.Write("Library.cs", ex); Tell(Strings.Texto85 + ex.Message); }
-            ShowPage(page);
+                try
+                {
+                    await releasingPlayers.WaitAsync(TimeSpan.FromSeconds(8));
+                    DeleteLocal(file.FullName);
+                    library.Forget(file);
+                    Tell(Strings.Texto83 + file.Name);
+                }
+                catch (Exception ex) { Log.Write("Library.cs", ex); Tell(Strings.Texto85 + ex.Message); }
+                finally { if (playerVersion == version) ShowPage(page); }
+            });
         });
         button.ToolTip = Local("Eliminar definitivamente · ", "Delete permanently · ") + file.Name;
         System.Windows.Automation.AutomationProperties.SetName(button, Local("Eliminar ", "Delete ") + file.Name);
@@ -216,8 +246,14 @@ public partial class MainWindow
                 ShowPage(4);
             };
             Row(c, Local("Nombre o juego", "Name or game"), Line(search, Btn(Local("Buscar", "Search"), Find), Choice(new[] { "Fecha", "Tamaño", "Juego" }, sort, x => { sort = x; ShowPage(4); }, 110), erase));
-            var source = Files(filter, int.MaxValue).Where(f => f.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase));
-            var files = (sort == "Tamaño" ? source.OrderByDescending(f => f.Length) : sort == "Juego" ? source.OrderBy(f => f.Name.Replace("Grabación - ", "").Replace("Recording - ", "")) : source).Take(100).ToArray();
+            int version = playerVersion;
+            var (folder, category, query, ordering) = (cfg.Folder, filter, searchText, sort);
+            var files = await Task.Run(() =>
+            {
+                var source = LibraryService.Files(folder, category, int.MaxValue).Where(f => f.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
+                return (ordering == "Tamaño" ? source.OrderByDescending(f => f.Length) : ordering == "Juego" ? source.OrderBy(f => f.Name.Replace("Grabación - ", "").Replace("Recording - ", "")) : source).Take(100).ToArray();
+            });
+            if (playerVersion != version) return;
             if (files.Length == 0)
             {
                 var blank = Card();
@@ -284,6 +320,11 @@ public partial class MainWindow
                 remove.Margin = new(0, 14, 24, 0);
                 tile.Children.Add(remove);
                 grid.Children.Add(tile);
+                if (items.Count % 10 == 0)
+                {
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    if (token.IsCancellationRequested) return;
+                }
             }
             try
             {
@@ -353,6 +394,7 @@ public partial class MainWindow
             seek.PreviewMouseLeftButtonDown += (_, _) => moving = true;
             void Seek()
             {
+                if (mp != player) return;
                 moving = false;
                 holdUntil = Environment.TickCount64 + 400;
                 if (mp.State == VLCState.Ended)
@@ -366,7 +408,7 @@ public partial class MainWindow
             seek.PreviewMouseLeftButtonUp += (_, _) => Seek();
             seek.LostMouseCapture += (_, _) => { if (moving) Seek(); };
             seek.KeyUp += (_, _) => Seek();
-            volume.ValueChanged += (_, _) => mp.Volume = (int)volume.Value;
+            volume.ValueChanged += (_, _) => { if (mp == player) mp.Volume = (int)volume.Value; };
             playback = new()
             {
                 Interval = TimeSpan.FromMilliseconds(60)
@@ -392,7 +434,7 @@ public partial class MainWindow
                 if (mp != player)
                     return;
                 using var media = new Media(engine, file.FullName, FromType.FromPath);
-                mp.EncounteredError += (_, _) => Dispatcher.InvokeAsync(() => Tell(Strings.Texto92));
+                mp.EncounteredError += (_, _) => Dispatcher.InvokeAsync(() => { if (mp == player) Tell(Strings.Texto92); });
                 mp.Volume = (int)volume.Value;
                 media.AddOption(":file-caching=100");
                 mp.Play(media);

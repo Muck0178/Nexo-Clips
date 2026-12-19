@@ -2,7 +2,7 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**[Download Nexo Clips 1.3.1 for Windows x64](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.1/NexoClips-Setup-1.3.1-win-x64.exe)** · [Release notes and checksums](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.1)
+**[Download Nexo Clips 1.3.2 for Windows x64](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.2/NexoClips-Setup-1.3.2-win-x64.exe)** · [Release notes and checksums](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.2)
 
 ![Capture studio showing a synthetic test signal](Estudio.png)
 
@@ -46,9 +46,13 @@ Discord uploads are optional. No webhook is preconfigured. Keep the URL private.
 
 ## Updates
 
-Installed versions starting at 1.3.0 check GitHub on startup and every six hours. The updater verifies the ECDSA signature and SHA-256 checksum, then waits for capture, playback, exports and uploads to finish before restarting. Disable clips when ready to apply a pending update. See **Settings → General** for status.
+Nexo checks GitHub at startup and every six hours. Starting with 1.3.2, a banner shows the available version. Click **Update and restart** to download it or **Later** to keep working. Reopen a dismissed offer in **Settings → General → Review update**. Checking alone never downloads an installer or closes the app.
 
-For manual installation, download only the setup executable. The accompanying `.sig` and `.sha256` files are for verification. The update signature is separate from Windows Authenticode. The 1.3.1 installer has no Authenticode certificate. Use Windows Installed apps to uninstall. Your media and preferences remain.
+Disable clips and finish playback, recording, exports and uploads before updating. Keep Nexo in the foreground during the download. If it becomes busy or loses focus, click the button again when ready. The updater verifies the ECDSA signature and SHA-256 checksum before launching Setup with a visible progress window.
+
+Versions 1.3.0 and 1.3.1 still use the previous automatic installer when upgrading to 1.3.2.
+
+For manual installation, download only the setup executable. The accompanying `.sig` and `.sha256` files are for verification. The update signature is separate from Windows Authenticode. The 1.3.2 installer has no Authenticode certificate. Use Windows Installed apps to uninstall. Your media and preferences remain.
 
 ## Development
 

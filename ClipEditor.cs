@@ -238,6 +238,7 @@ public partial class MainWindow
         c.Children.Add(bottom);
         write.Click += async (_, _) =>
         {
+            if (player != mp) return;
             if (export != null)
             {
                 Tell(Strings.Texto125);
@@ -249,18 +250,17 @@ public partial class MainWindow
             export = cancel;
             editingPath = file.FullName;
             stop.Visibility = Visibility.Visible;
-            strip.IsEnabled = controls.IsEnabled = gain.IsEnabled = edit.IsEnabled = write.IsEnabled = false;
+            strip.IsEnabled = controls.IsEnabled = gain.IsEnabled = mode.IsEnabled = edit.IsEnabled = write.IsEnabled = false;
             write.Content = Local("Exportando…", "Exporting…");
             Tell(Strings.Texto126);
+            string? saved = null;
+            int version = playerVersion;
             try
             {
-                string path = await ExportCut(file, start, end, Gain(), cancel.Token, fast);
-                if (player == mp)
-                {
-                    filter = "Todos";
-                    ShowPage(4);
-                }
-                Tell(Strings.Texto127 + Path.GetFileName(path));
+                int level = Gain();
+                long from = start, to = end;
+                bool copy = fast;
+                saved = await Task.Run(() => ExportCut(file, from, to, level, cancel.Token, copy));
             }
             catch (OperationCanceledException) { Tell(Strings.Texto128); }
             catch (Exception ex) { Log.Write("ClipEditor.cs", ex); Tell(Strings.Texto129 + ex.Message); }
@@ -268,10 +268,24 @@ public partial class MainWindow
             {
                 export = null;
                 editingPath = null;
-                stop.Visibility = Visibility.Collapsed;
-                strip.IsEnabled = controls.IsEnabled = gain.IsEnabled = edit.IsEnabled = write.IsEnabled = true;
-                gain.IsEnabled = !fast;
-                write.Content = Local("Exportar copia", "Export copy");
+                if (version == playerVersion)
+                {
+                    stop.Visibility = Visibility.Collapsed;
+                    strip.IsEnabled = controls.IsEnabled = mode.IsEnabled = edit.IsEnabled = write.IsEnabled = true;
+                    gain.IsEnabled = !fast;
+                    write.Content = Strings.Texto121;
+                }
+            }
+            if (saved == null) return;
+            Tell(Strings.Texto127 + Path.GetFileName(saved));
+            // A finished file stays a success even if refreshing the library fails.
+            if (version == playerVersion && player == mp)
+            {
+                filter = "Todos";
+                sort = "Fecha";
+                searchText = "";
+                try { ShowPage(4); }
+                catch (Exception ex) { Log.Write("Library refresh", ex); }
             }
         };
     }

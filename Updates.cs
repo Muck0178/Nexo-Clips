@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Windows.Controls;
+using System.Windows;
 
 namespace NexoClips;
 
@@ -28,13 +29,15 @@ static class Updates
         key.ImportSubjectPublicKeyInfo(publicKey,out _);
         return key.VerifyData(Encoding.ASCII.GetBytes(version+":"+hash),signature,HashAlgorithmName.SHA256);
     }
-    internal static async Task<(string path,string digest)?> Fetch(Action<Func<string>> status,CancellationToken token)
+    internal static async Task<Version?> Check(CancellationToken token)
     {
         using var json=JsonDocument.Parse(await client.GetStringAsync(Latest,token));
         var root=json.RootElement;
         if(root.GetProperty("draft").GetBoolean()||root.GetProperty("prerelease").GetBoolean())return null;
-        var next=Newer(root.GetProperty("tag_name").GetString());
-        if(next==null)return null;
+        return Newer(root.GetProperty("tag_name").GetString());
+    }
+    internal static async Task<(string path, string digest)> Download(Version next, CancellationToken token)
+    {
         string version=next.ToString();
         string file=$"NexoClips-Setup-{version}-win-x64.exe";
         string url=Repo+"v"+version+"/"+file;
@@ -45,7 +48,11 @@ static class Updates
         if(digest.Length!=64||!Valid(version,digest,signature,key))throw new CryptographicException(Local("Firma de actualización no válida.", "Invalid update signature."));
         var dir=Directory.CreateDirectory(Path.Combine(Config.Root,"updates"));
         var target=Path.Combine(dir.FullName,file);
-        status(()=>Local("Descargando ", "Downloading ")+version);
+        if (File.Exists(target))
+        {
+            await using var cached = File.OpenRead(target);
+            if (Convert.ToHexString(await SHA256.HashDataAsync(cached, token)) == digest) return (target, digest);
+        }
         var part=target+".part";
         try
         {
@@ -69,51 +76,138 @@ public partial class MainWindow
     readonly CancellationTokenSource updates=new();
     TextBlock? updateLabel;
     Func<string> updateText=()=>Local("Versión ", "Version ")+Updates.Current;
-    bool checkingUpdates;
+    Button? reviewUpdate;
+    Version? available, deferred;
+    bool checkingUpdates, installing;
+
     void SetUpdateText(Func<string> text)
     {
-        updateText=text;
-        if(updateLabel!=null)updateLabel.Text=text();
+        updateText = text;
+        if (updateLabel != null) updateLabel.Text = text();
     }
+
+    void OfferUpdate(Version? version)
+    {
+        available = version;
+        SetUpdateText(version == null
+            ? () => Local("Al día · v", "Up to date · v") + Updates.Current
+            : () => Local("Disponible · v", "Available · v") + version);
+        DrawUpdate();
+    }
+
+    void DrawUpdate()
+    {
+        if (reviewUpdate != null)
+            reviewUpdate.Visibility = available != null && available == deferred ? Visibility.Visible : Visibility.Collapsed;
+        UpdateActions.Children.Clear();
+        UpdateBar.Visibility = available != null && available != deferred ? Visibility.Visible : Visibility.Collapsed;
+        if (UpdateBar.Visibility != Visibility.Visible) return;
+        if (installing)
+        {
+            UpdateMessage.Text = updateText();
+            return;
+        }
+        UpdateMessage.Text = Local(
+            $"Nexo Clips {available} disponible. Al actualizar, Nexo descargará la versión, se cerrará y volverá a abrirse.",
+            $"Nexo Clips {available} is available. Updating will download the new version, close Nexo and reopen it.");
+        UpdateActions.Children.Add(Line(
+            Btn(Local("Más tarde", "Later"), () => { deferred = available; DrawUpdate(); }),
+            Btn(Local("Actualizar y reiniciar", "Update and restart"), () => _ = InstallUpdate(), true)));
+    }
+
+    bool ReadyToUpdate() => IsVisible && IsActive && IsEnabled && !armed && movie == null &&
+        !busy && !finishing && !selecting && pending == 0 && export == null && player == null &&
+        releasingPlayers.IsCompleted && editing == 0 && welcome == 0 &&
+        Application.Current.Windows.OfType<Window>().All(w => w == this || !w.IsActive);
+
     void StartUpdates()
     {
-        if(checkingUpdates||!File.Exists(Path.Combine(AppContext.BaseDirectory,"unins000.exe")))return;
-        checkingUpdates=true;
-        _=UpdateLoop(updates.Token);
+        if (checkingUpdates || !File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"))) return;
+        checkingUpdates = true;
+        _ = UpdateLoop(updates.Token);
     }
+
     async Task UpdateLoop(CancellationToken token)
     {
-        try{
-            await Task.Delay(TimeSpan.FromSeconds(8),token);
-            while(!token.IsCancellationRequested)
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(8), token);
+            while (!token.IsCancellationRequested)
             {
-                try{
-                    SetUpdateText(()=>Local("Buscando actualizaciones…", "Checking for updates…"));
-                    var file=await Updates.Fetch(SetUpdateText,token);
-                    if(file==null)SetUpdateText(()=>Local("Versión ", "Version ")+Updates.Current+Local(" · Al día", " · Up to date"));
-                    else{
-                        SetUpdateText(()=>Local("Actualización lista · Se aplicará en reposo", "Update ready · Will install when idle"));
-                        bool Ready()=>!armed&&movie==null&&!busy&&!finishing&&!selecting&&pending==0&&export==null&&player==null&&editing==0&&welcome==0&&IsEnabled&&System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w=>w==this||!w.IsActive);
-                        while(!Ready())await Task.Delay(3000,token);
-                        Popup(Alert.Preview,Local("Actualización lista. Nexo se reiniciará en unos segundos.", "Update ready. Nexo will restart in a few seconds."));
-                        await Task.Delay(5000,token);
-                        while(!Ready())await Task.Delay(3000,token);
-                        token.ThrowIfCancellationRequested();
-                        using var locked=File.Open(file.Value.path,FileMode.Open,FileAccess.Read,FileShare.Read);
-                        if(Convert.ToHexString(await SHA256.HashDataAsync(locked,token))!=file.Value.digest)throw new CryptographicException(Local("Archivo de actualización modificado.", "Update file changed."));
-                        if(!Ready())continue;
-                        var info=new ProcessStartInfo(file.Value.path){UseShellExecute=false};
-                        foreach(var arg in new[]{"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/NOCLOSEAPPLICATIONS","/NEXOUPDATE=1","/DIR="+Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)})info.ArgumentList.Add(arg);
-                        using var installer=Process.Start(info)??throw new IOException(Local("No se pudo abrir el instalador.", "Could not open the installer."));
-                        Quit();
-                        return;
+                if (!installing)
+                {
+                    try
+                    {
+                        if (available == null) SetUpdateText(() => Local("Buscando actualizaciones…", "Checking for updates…"));
+                        var next = await Updates.Check(token);
+                        if (!installing && !token.IsCancellationRequested) OfferUpdate(next);
                     }
-                }catch(Exception e)when(!token.IsCancellationRequested){
-                    Log.Write(Local("Actualización", "Update"),e);
-                    SetUpdateText(()=>Local("Se reintentará más tarde · v", "Will retry later · v")+Updates.Current);
+                    catch (Exception ex)
+                    {
+                        if (token.IsCancellationRequested) return;
+                        Log.Write("Update check", ex);
+                        if (available == null) SetUpdateText(() => Local("Se reintentará más tarde", "Will retry later"));
+                    }
                 }
-                await Task.Delay(TimeSpan.FromHours(6),token);
+                await Task.Delay(TimeSpan.FromHours(6), token);
             }
-        }catch(OperationCanceledException){}
+        }
+        catch (OperationCanceledException) { }
+    }
+
+#if QA
+    Func<Version, CancellationToken, Task<(string path, string digest)>> downloadUpdate = Updates.Download;
+#else
+    static Task<(string path, string digest)> downloadUpdate(Version version, CancellationToken token)
+        => Updates.Download(version, token);
+#endif
+
+    async Task InstallUpdate()
+    {
+        if (installing || available is not Version version || version == deferred) return;
+        var token = updates.Token;
+        string WaitMessage() => Local(
+            "Para actualizar, desactiva los clips, cierra el reproductor y termina las tareas activas. Luego vuelve a pulsar Actualizar y reiniciar.",
+            "To update, disable clips, close the player and finish active tasks. Then click Update and restart again.");
+        if (!ReadyToUpdate())
+        {
+            UpdateMessage.Text = WaitMessage();
+            return;
+        }
+        installing = true;
+        try
+        {
+            SetUpdateText(() => Local("Descargando y verificando ", "Downloading and verifying ") + version +
+                Local(" · Nexo se reiniciará al terminar.", " · Nexo will restart when ready."));
+            DrawUpdate();
+            var file = await downloadUpdate(version, token);
+            using var locked = File.Open(file.path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (Convert.ToHexString(await SHA256.HashDataAsync(locked, token)) != file.digest)
+                throw new CryptographicException(Local("Archivo de actualización modificado.", "Update file changed."));
+            token.ThrowIfCancellationRequested();
+            if (!ReadyToUpdate())
+            {
+                installing = false;
+                OfferUpdate(version);
+                UpdateMessage.Text = !IsVisible || !IsActive
+                    ? Local("Descarga lista. Pulsa Actualizar y reiniciar cuando estés listo.", "Download ready. Click Update and restart when ready.")
+                    : WaitMessage();
+                return;
+            }
+            var info = new ProcessStartInfo(file.path) { UseShellExecute = false };
+            foreach (var arg in new[] { "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCLOSEAPPLICATIONS",
+                "/NEXOUPDATE=1", "/DIR=" + Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory) })
+                info.ArgumentList.Add(arg);
+            using var installer = Process.Start(info) ?? throw new IOException("Setup");
+            Quit();
+        }
+        catch (Exception ex)
+        {
+            if (token.IsCancellationRequested) return;
+            Log.Write("Update", ex);
+            installing = false;
+            OfferUpdate(version);
+            UpdateMessage.Text = Local("No se pudo actualizar. Puedes volver a intentarlo.", "Update failed. You can try again.");
+        }
     }
 }

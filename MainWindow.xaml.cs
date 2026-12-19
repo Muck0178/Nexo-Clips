@@ -215,6 +215,7 @@ public partial class MainWindow : Window
     {
         Spanish = value == "Español";
         cfg.Language = Spanish ? "es" : "en";
+        DrawUpdate();
         BuildTray();
         BuildTransport();
         lastAction = Local("Sin atajos recibidos en esta sesión", "No shortcuts received this session");
@@ -733,8 +734,10 @@ public partial class MainWindow : Window
         if (settingsTab == 0)
         {
             Row(c, Local("Idioma", "Language"), Choice(new[] { "English", "Español" }, Spanish ? "Español" : "English", ChangeLanguage));
-            updateLabel=Mono(updateText(),12,dim);
-            Row(c,Local("Actualizaciones automáticas", "Automatic updates"),updateLabel);
+            updateLabel = Mono(updateText(), 12, dim);
+            reviewUpdate = Btn(Local("Ver actualización", "Review update"), () => { deferred = null; DrawUpdate(); });
+            Row(c, Local("Actualizaciones", "Updates"), Line(updateLabel, reviewUpdate));
+            DrawUpdate();
             Row(c, Local("Carpeta de guardado", "Save folder"), Btn(Local("Cambiar carpeta", "Change folder"), ChooseFolder), cfg.Folder);
             Row(c, Local("Iniciar con Windows", "Start with Windows"), Flag(cfg.AutoStart, Login));
             Row(c, Local("Abrir en segundo plano", "Start in background"), Flag(cfg.StartHidden, x => { cfg.StartHidden = x; Commit(); }));

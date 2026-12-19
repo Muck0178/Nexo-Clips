@@ -37,7 +37,7 @@ sealed class LibraryService
             {
                 try
                 {
-                    var hit = LoadPhoto(new FileInfo(path));
+                    var hit = await Task.Run(() => LoadPhoto(new FileInfo(path)));
                     Cache(key, hit);
                     return hit;
                 }
@@ -45,7 +45,7 @@ sealed class LibraryService
             }
             if (Category(f) == "Fotos")
             {
-                var photo = LoadPhoto(f, 480);
+                var photo = await Task.Run(() => LoadPhoto(f, 480));
                 Cache(key, photo);
                 return photo;
             }
