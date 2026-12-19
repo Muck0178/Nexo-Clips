@@ -8,7 +8,7 @@ namespace NexoClips;
 public partial class MainWindow {
  CancellationTokenSource? export;
  string? editingPath;
- internal static async Task<string> ExportCut(FileInfo source,long start,long end,int volume,CancellationToken token){
+ internal static async Task<string> ExportCut(FileInfo source,long start,long end,int volume,CancellationToken token,bool fast=false,bool cpu=false){
   if(start<0||end-start<100||volume<0||volume>200)throw new ArgumentException("Selecciona al menos 0,1 segundos.");
   string prefix=Category(source)=="Grabaciones"?"Grabación - ":"";
   string result=Path.Combine(source.DirectoryName!,prefix+$"Edición {DateTime.Now:yyyy-MM-dd HH-mm-ss} "+Guid.NewGuid().ToString("N")[..6]+".mp4");
@@ -19,9 +19,16 @@ public partial class MainWindow {
    CreateNoWindow=true,UseShellExecute=false,RedirectStandardError=true,
    ArgumentList={"-nostdin","-v","error","-ss",Seconds(start),"-i",source.FullName,"-t",Seconds(end-start),"-map","0:v:0","-c:v","libx264","-threads","4","-preset","veryfast","-crf","18","-vf","pad=ceil(iw/2)*2:ceil(ih/2)*2","-pix_fmt","yuv420p","-movflags","+faststart"}
   };
-  if(volume>0){
+  if(fast){
+   options.ArgumentList.Clear();
+   foreach(var arg in new[]{"-nostdin","-v","error","-ss",Seconds(start),"-i",source.FullName,"-t",Seconds(end-start),"-map","0:v:0","-map","0:a?","-c","copy","-avoid_negative_ts","make_zero"})options.ArgumentList.Add(arg);
+  }else if(!cpu){
+   var list=options.ArgumentList;
+   list[list.IndexOf("libx264")]="h264_nvenc";list[list.IndexOf("veryfast")]="p4";list[list.IndexOf("-crf")]="-cq";
+  }
+  if(!fast&&volume>0){
    foreach(var arg in new[]{"-map","0:a:0?","-c:a","aac","-b:a","192k","-af","volume="+volume+"/100"})options.ArgumentList.Add(arg);
-  }else options.ArgumentList.Add("-an");
+  }else if(!fast)options.ArgumentList.Add("-an");
   options.ArgumentList.Add(temp);
   try{
    token.ThrowIfCancellationRequested();
@@ -29,6 +36,7 @@ public partial class MainWindow {
    using var registration=token.Register(()=>{try{task.Kill();}catch{}});
    var errors=await task.StandardError.ReadToEndAsync();
    await task.WaitForExitAsync();token.ThrowIfCancellationRequested();
+   if(task.ExitCode!=0&&!fast&&!cpu)return await ExportCut(source,start,end,volume,token,false,true);
    if(task.ExitCode!=0)throw new IOException(errors);
    File.Move(temp,result);return result;
   }finally{try{File.Delete(temp);}catch{}}
@@ -117,7 +125,9 @@ public partial class MainWindow {
   c.Children.Add(controls);
   var write=Btn("Exportar copia",()=>{},true);
   var stop=Btn("Cancelar",()=>export?.Cancel());stop.Visibility=Visibility.Collapsed;
-  var bottom=Pair(Line(T("Audio de salida",13,dim),gain,Mono("MP4   /   H.264",12,dim)),Line(stop,write));
+  bool fast=false;
+  var mode=Choice(new[]{"Preciso","Corte rápido sin recodificar"},"Preciso",v=>{fast=v!="Preciso";gain.IsEnabled=!fast;if(fast){gain.SelectedIndex=4;Tell("Corte ajustado a fotogramas clave. El audio se conserva.");}},215);
+  var bottom=Pair(Line(T("Audio de salida",13,dim),gain,mode),Line(stop,write));
   bottom.Margin=new(0,8,0,0);c.Children.Add(bottom);
   write.Click+=async (_,_)=>{
    if(export!=null){Tell("Ya hay una exportación en curso.");return;}
@@ -127,13 +137,13 @@ public partial class MainWindow {
    stop.Visibility=Visibility.Visible;strip.IsEnabled=controls.IsEnabled=gain.IsEnabled=edit.IsEnabled=write.IsEnabled=false;
    write.Content="Exportando…";Tell("Exportando copia local…");
    try{
-    string path=await ExportCut(file,start,end,Gain(),cancel.Token);
+    string path=await ExportCut(file,start,end,Gain(),cancel.Token,fast);
     if(player==mp){filter="Todos";ShowPage(4);}
     Tell("Copia guardada · "+Path.GetFileName(path));
    }catch(OperationCanceledException){Tell("Exportación cancelada.");}
    catch(Exception ex){Log.Write("ClipEditor.cs",ex);Tell("No se pudo exportar. "+ex.Message);}
    finally{
-    export=null;editingPath=null;stop.Visibility=Visibility.Collapsed;strip.IsEnabled=controls.IsEnabled=gain.IsEnabled=edit.IsEnabled=write.IsEnabled=true;write.Content="Exportar copia";
+    export=null;editingPath=null;stop.Visibility=Visibility.Collapsed;strip.IsEnabled=controls.IsEnabled=gain.IsEnabled=edit.IsEnabled=write.IsEnabled=true;gain.IsEnabled=!fast;write.Content="Exportar copia";
    }
   };
  }
