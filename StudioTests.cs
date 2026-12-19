@@ -4,11 +4,11 @@ namespace NexoClips;
 
 static class StudioTests {
  static async Task CheckPackage(string path){
-  using var data=DiscordHook.Package(path);
+  using var data=DeliveryService.Package(path);
   var payload=data.Single(x=>x.Headers.ContentDisposition!.Name!.Contains("payload_json"));
   using var json=System.Text.Json.JsonDocument.Parse(await payload.ReadAsStringAsync());
   if(json.RootElement.GetProperty("username").GetString()!="Nexo Clips"||!data.Any(x=>x.Headers.ContentDisposition!.Name!.Contains("files[0]")))throw new InvalidDataException();
-  using var avatar=System.Text.Json.JsonDocument.Parse(DiscordHook.AvatarBody());
+  using var avatar=System.Text.Json.JsonDocument.Parse(DeliveryService.AvatarBody());
   var uri=avatar.RootElement.GetProperty("avatar").GetString()!;
   using var png=new MemoryStream(Convert.FromBase64String(uri.Split(',')[1]));
   using var icon=new Bitmap(png);
