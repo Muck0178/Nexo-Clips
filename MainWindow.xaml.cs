@@ -225,7 +225,7 @@ public partial class MainWindow : Window {
  void Fail(string reason){
   armed=false;waiting=false;Stop();
   Popup(Alert.Failure,"Captura detenida · "+reason.Trim());
-  try{Directory.CreateDirectory(Config.Root);File.WriteAllText(Path.Combine(Config.Root,"error.txt"),reason);}catch{}
+  Log.Write("Captura",reason);
   Update();
   Tell("Captura detenida. "+reason.Trim()[..Math.Min(reason.Trim().Length,165)]+" · Consulta el registro en Ajustes.");
  }
@@ -379,7 +379,7 @@ public partial class MainWindow : Window {
   Row(c,"Minimizar a la bandeja",Flag(cfg.Tray,x=>{cfg.Tray=x;Commit();}));
 
   NotificationSettings();
-  Row(c,"Configuración y registro",Btn("Abrir ubicación",()=>Open(Directory.CreateDirectory(Config.Root).FullName)),"El último error de captura se guarda en error.txt.");
+  Row(c,"Registro de errores",Btn("Abrir registro",()=>Open(Directory.CreateDirectory(Log.Folder).FullName)),"Se conservan los últimos 14 días.");
  }
 }
 
