@@ -47,7 +47,7 @@ public partial class App : Application
    var dir=Path.Combine(Path.GetTempPath(),"NexoTests");
    Directory.CreateDirectory(dir);
    try{
-    foreach(string codec in new[]{"NVENC H.264","CPU H.264","NVENC HEVC"}){
+    foreach(string codec in Hardware.Codecs.Where(x=>x.StartsWith("CPU")||x.Split()[0]==Hardware.Default.Split()[0])){
      using var recorder=new Recorder(new(){Name=codec,Codec=codec,Seconds=3,Desktop=100,Mic=codec=="NVENC HEVC"?60:0,Rate=4,Container=codec=="CPU H.264"?"mkv":"mp4"},true);
      await Task.Delay(5500);
      if(recorder.Error!=null)throw new Exception(recorder.Error);

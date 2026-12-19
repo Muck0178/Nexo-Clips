@@ -196,9 +196,11 @@ public partial class MainWindow : Window {
   return id!=0 && id==processId;
  }
  void Stop(){resetPreview?.Invoke();pendingActive=false;rec?.Dispose();rec=null;running=null;tracked=0;processId=0;}
+ Profile? cpuFallback;
  void Sync(){
   if(retryAt>Environment.TickCount64)return;
   var target=Target();
+  if(cpuFallback!=null&&target==cpuFallback)target=target with{Codec="CPU H.264"};
   var expected=pinned?.Handle??(automatic!=null&&automatic.Exe==target?.Exe?automatic.Handle:tracked);
   if(target==running&&(tracked==0||StillOpen()&&tracked==expected))return;
   Stop();
@@ -230,7 +232,7 @@ public partial class MainWindow : Window {
   Tell("Captura detenida. "+reason.Trim()[..Math.Min(reason.Trim().Length,165)]+" · Consulta el registro en Ajustes.");
  }
  void Toggle(){
-  retryAt=0;retries=0;armed=!armed;
+  cpuFallback=null;retryAt=0;retries=0;armed=!armed;
   if(armed){
    captureScreen=null;Sync();if(armed&&rec==null)Waiting();
   }else{
@@ -241,7 +243,11 @@ public partial class MainWindow : Window {
  void Tick(){
   MonitorMovie();Detect();
   if(tracked!=0&&!StillOpen()){Stop();Tell("Juego cerrado. Esperando su ventana.");}
-  else if(rec?.Error is string err){if(Recover(err))return;Fail(err);}
+  else if(rec?.Error is string err){if(Recover(err))return;
+   if(running!=null&&!running.Codec.StartsWith("CPU")&&Environment.TickCount64-started<8000){
+    cpuFallback=running;Log.Write("GPU",err);Stop();Sync();Popup(Alert.Failure,"El codificador falló. Usando CPU H.264.");return;
+   }
+   Fail(err);}
   else if(rec?.AudioError is string audio)Fail(audio);
   else if(rec!=null && rec.Duration==0 && Environment.TickCount64-started>12000)Fail("No llegaron imágenes. Revisa el monitor y el codificador.");
   if(armed){

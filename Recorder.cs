@@ -22,7 +22,7 @@ public record Profile {
  public int Fps {get;set;}=60;
  public int Monitor {get;set;}
  public string Size {get;set;}="Nativa";
- public string Codec {get;set;}="NVENC H.264";
+ public string Codec {get;set;}=Hardware.Default;
  public string Speed {get;set;}="Equilibrado";
  public bool Cursor {get;set;}=false;
  public int Desktop {get;set;}=100;
