@@ -94,12 +94,12 @@ public partial class MainWindow {
   };
   strip.LostMouseCapture+=(_,_)=>drag=0;
   seek.PreviewMouseLeftButtonDown+=(_,_)=>{if(panel.IsVisible){preview=false;mp.SetPause(true);}};
-  c.Children.Add(Pair(T("Arrastra los extremos para recortar",13,dim),range));
+  c.Children.Add(Pair(T(Strings.Texto113,13,dim),range));
   c.Children.Add(strip);
   void Reset(){preview=false;start=0;end=mp.Length;gain.SelectedIndex=4;Refresh();mp.Volume=(int)volume.Value;}
   void Mark(bool first){
    long pos=(long)Math.Round(seek.Value*mp.Length/1000);
-   if((first?end-pos:pos-start)<100){Tell("El final debe estar al menos 0,1 s después del inicio.");return;}
+   if((first?end-pos:pos-start)<100){Tell(Strings.Texto114);return;}
    if(first)start=pos;else end=pos;
    preview=false;Refresh();
   }
@@ -107,13 +107,13 @@ public partial class MainWindow {
    if(panel.Visibility==Visibility.Visible){
     panel.Visibility=Visibility.Collapsed;edit.Content="Editar";Heading.Text="Vista previa";screen.Height=Math.Clamp(ActualHeight-422,200,760);preview=false;mp.Volume=(int)volume.Value;return;
    }
-   if(mp.Length<=0){Tell("Espera a que se cargue el video.");return;}
+   if(mp.Length<=0){Tell(Strings.Texto115);return;}
    if(end==0)Reset();
    mp.SetPause(true);panel.Visibility=Visibility.Visible;edit.Content="Cerrar editor";Heading.Text="Editar video";
    screen.Height=Math.Clamp(ActualHeight-592,110,650);Refresh();Sound();
-   Tell("Se exportará el tramo ámbar. El archivo original se conserva.");
+   Tell(Strings.Texto116);
   };
-  var listen=Btn("Probar corte",()=>{
+  var listen=Btn(Strings.Texto117,()=>{
    if(mp.State==VLCState.Ended){mp.Stop();mp.Play();}
    mp.Time=start;seek.Value=start*1000d/mp.Length;settling=Environment.TickCount64+120;preview=true;Sound();mp.SetPause(false);
   });
@@ -121,27 +121,27 @@ public partial class MainWindow {
    if(!preview||player!=mp||Environment.TickCount64<settling)return;
    if(mp.Time>=end||mp.State==VLCState.Ended){mp.SetPause(true);preview=false;seek.Value=end*1000d/Math.Max(1,mp.Length);}
   };
-  var controls=Line(Btn("Marcar inicio",()=>Mark(true)),Btn("Marcar final",()=>Mark(false)),listen,Btn("Restablecer",Reset));
+  var controls=Line(Btn(Strings.Texto118,()=>Mark(true)),Btn(Strings.Texto119,()=>Mark(false)),listen,Btn(Strings.Texto120,Reset));
   c.Children.Add(controls);
-  var write=Btn("Exportar copia",()=>{},true);
-  var stop=Btn("Cancelar",()=>export?.Cancel());stop.Visibility=Visibility.Collapsed;
+  var write=Btn(Strings.Texto121,()=>{},true);
+  var stop=Btn(Strings.Texto122,()=>export?.Cancel());stop.Visibility=Visibility.Collapsed;
   bool fast=false;
-  var mode=Choice(new[]{"Preciso","Corte rápido sin recodificar"},"Preciso",v=>{fast=v!="Preciso";gain.IsEnabled=!fast;if(fast){gain.SelectedIndex=4;Tell("Corte ajustado a fotogramas clave. El audio se conserva.");}},215);
-  var bottom=Pair(Line(T("Audio de salida",13,dim),gain,mode),Line(stop,write));
+  var mode=Choice(new[]{"Preciso","Corte rápido sin recodificar"},"Preciso",v=>{fast=v!="Preciso";gain.IsEnabled=!fast;if(fast){gain.SelectedIndex=4;Tell(Strings.Texto123);}},215);
+  var bottom=Pair(Line(T(Strings.Texto124,13,dim),gain,mode),Line(stop,write));
   bottom.Margin=new(0,8,0,0);c.Children.Add(bottom);
   write.Click+=async (_,_)=>{
-   if(export!=null){Tell("Ya hay una exportación en curso.");return;}
+   if(export!=null){Tell(Strings.Texto125);return;}
    mp.SetPause(true);preview=false;
    using var cancel=new CancellationTokenSource();
    export=cancel;editingPath=file.FullName;
    stop.Visibility=Visibility.Visible;strip.IsEnabled=controls.IsEnabled=gain.IsEnabled=edit.IsEnabled=write.IsEnabled=false;
-   write.Content="Exportando…";Tell("Exportando copia local…");
+   write.Content="Exportando…";Tell(Strings.Texto126);
    try{
     string path=await ExportCut(file,start,end,Gain(),cancel.Token,fast);
     if(player==mp){filter="Todos";ShowPage(4);}
-    Tell("Copia guardada · "+Path.GetFileName(path));
-   }catch(OperationCanceledException){Tell("Exportación cancelada.");}
-   catch(Exception ex){Log.Write("ClipEditor.cs",ex);Tell("No se pudo exportar. "+ex.Message);}
+    Tell(Strings.Texto127+Path.GetFileName(path));
+   }catch(OperationCanceledException){Tell(Strings.Texto128);}
+   catch(Exception ex){Log.Write("ClipEditor.cs",ex);Tell(Strings.Texto129+ex.Message);}
    finally{
     export=null;editingPath=null;stop.Visibility=Visibility.Collapsed;strip.IsEnabled=controls.IsEnabled=gain.IsEnabled=edit.IsEnabled=write.IsEnabled=true;gain.IsEnabled=!fast;write.Content="Exportar copia";
    }

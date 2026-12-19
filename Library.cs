@@ -35,10 +35,10 @@ public partial class MainWindow {
    var items=Files(count:12);
    if(items.Length==0){
     var message=new StackPanel{Margin=new(0,28,0,0)};
-    message.Children.Add(T("Sin archivos todavía",15,"White",true));
-    message.Children.Add(T("Activa los clips, inicia una grabación o selecciona una región para hacer una foto.",13,dim));
+    message.Children.Add(T(Strings.Texto79,15,"White",true));
+    message.Children.Add(T(Strings.Texto80,13,dim));
     var path=Mono(cfg.Folder,12,dim);path.Margin=new(0,16,0,15);message.Children.Add(path);
-    message.Children.Add(Btn("Cambiar carpeta",ChooseFolder));list.Children.Add(message);return;
+    message.Children.Add(Btn(Strings.Texto53,ChooseFolder));list.Children.Add(message);return;
    }
    previews=new();var token=previews.Token;
    var tiles=new List<(FileInfo f,Image image)>();
@@ -56,17 +56,17 @@ public partial class MainWindow {
  }
  internal static void DeleteLocal(string path)=>Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
  Button RemoveButton(FileInfo file,bool compact){
-  var button=Btn("Eliminar",()=>{
-   if(editingPath==file.FullName){Tell("Espera a que termine la exportación.");return;}
+  var button=Btn(Strings.Texto81,()=>{
+   if(editingPath==file.FullName){Tell(Strings.Texto82);return;}
    if(MessageBox.Show(this,"¿Mover este archivo a la Papelera de reciclaje?\n\n"+file.FullName,"Mover a la Papelera",
     MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
    ClosePlayer();
    try{
     DeleteLocal(file.FullName);
     library.Forget(file);
-    Tell("Enviado a la Papelera · "+file.Name);
-   }catch(OperationCanceledException){Tell("Eliminación cancelada.");}
-   catch(Exception ex){Log.Write("Library.cs",ex);Tell("No se pudo eliminar el archivo. "+ex.Message);}
+    Tell(Strings.Texto83+file.Name);
+   }catch(OperationCanceledException){Tell(Strings.Texto84);}
+   catch(Exception ex){Log.Write("Library.cs",ex);Tell(Strings.Texto85+ex.Message);}
    ShowPage(page);
   });
   button.ToolTip="Mover a la Papelera · "+file.Name;
@@ -80,10 +80,10 @@ public partial class MainWindow {
  void Library()=>_=SafeRun("Library",()=>LibraryAsync());
  async Task LibraryAsync(){
   var c=Card();
-  Row(c,"Medios locales",Line(Choice(new[]{"Todos","Clips","Grabaciones","Fotos"},filter,v=>{filter=v;ShowPage(4);},130),Btn("Actualizar",()=>ShowPage(4)),Btn("Abrir carpeta",()=>Open(Directory.CreateDirectory(cfg.Folder).FullName),true)),cfg.Folder);
+  Row(c,Strings.Texto86,Line(Choice(new[]{"Todos","Clips","Grabaciones","Fotos"},filter,v=>{filter=v;ShowPage(4);},130),Btn(Strings.Texto87,()=>ShowPage(4)),Btn(Strings.Texto68,()=>Open(Directory.CreateDirectory(cfg.Folder).FullName),true)),cfg.Folder);
   try{
    var files=Files(filter);
-   if(files.Length==0){var blank=Card();blank.Children.Add(T("No hay archivos en esta vista.",15,"White",true));return;}
+   if(files.Length==0){var blank=Card();blank.Children.Add(T(Strings.Texto88,15,"White",true));return;}
    var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=Body.ActualWidth>=740?3:2};
    grid.SizeChanged+=(_,_)=>grid.Columns=grid.ActualWidth>=740?3:2;
    Body.Children.Add(grid);
@@ -109,7 +109,7 @@ public partial class MainWindow {
     button.Background=ColorOf("#232527");
     var tile=new Grid();tile.Children.Add(button);
     if(Category(f)!="Fotos"){
-     var cut=Btn("Editar",()=>PlayClip(f,true));cut.HorizontalAlignment=HorizontalAlignment.Left;cut.VerticalAlignment=VerticalAlignment.Top;
+     var cut=Btn(Strings.Texto41,()=>PlayClip(f,true));cut.HorizontalAlignment=HorizontalAlignment.Left;cut.VerticalAlignment=VerticalAlignment.Top;
      cut.Margin=new(14,14,0,0);cut.Padding=new(10,6,10,6);tile.Children.Add(cut);
     }
     var remove=RemoveButton(f,true);
@@ -123,13 +123,13 @@ public partial class MainWindow {
  void PlayClip(FileInfo file,bool openEditor=false){
   showingStudio=false;ClosePlayer();Body.Children.Clear();Scroll.ScrollToTop();Heading.Text="Vista previa";
   var top=Card();
-  var edit=Btn("Editar",()=>{},true);if(Category(file)=="Fotos")edit.Visibility=Visibility.Collapsed;
+  var edit=Btn(Strings.Texto41,()=>{},true);if(Category(file)=="Fotos")edit.Visibility=Visibility.Collapsed;
   Row(top,Path.GetFileNameWithoutExtension(file.Name),Line(edit,RemoveButton(file,false),Btn(page==0?"Volver al estudio":"Volver a biblioteca",()=>ShowPage(page))),file.LastWriteTime.ToString("g"));
   try{
    if(Category(file)=="Fotos"){
     var image=LoadPhoto(file);
     Body.Children.Add(new Image{Source=image,Height=Math.Clamp(ActualHeight-385,260,750),Stretch=Stretch.Uniform});
-    Row(Card(),$"{image.PixelWidth} × {image.PixelHeight} px",Btn("Ubicar",()=>Process.Start("explorer.exe","/select,\""+file.FullName+"\"")),file.FullName);return;
+    Row(Card(),$"{image.PixelWidth} × {image.PixelHeight} px",Btn(Strings.Texto89,()=>Process.Start("explorer.exe","/select,\""+file.FullName+"\"")),file.FullName);return;
    }
    Core.Initialize(Path.Combine(AppContext.BaseDirectory,"libvlc","win-x64"));
    engine??=new LibVLC("--no-video-title-show","--no-snapshot-preview","--no-metadata-network-access");
@@ -140,13 +140,13 @@ public partial class MainWindow {
    var seek=new Slider{Minimum=0,Maximum=1000,IsMoveToPointEnabled=true,Margin=new(0,0,0,9)};
    var volume=new Slider{Minimum=0,Maximum=100,Value=70,Width=90,VerticalAlignment=VerticalAlignment.Center};
    var clock=Mono("00:00 / 00:00",13,dim);
-   var play=Btn("Pausar",()=>{
+   var play=Btn(Strings.Texto90,()=>{
     if(mp.State==VLCState.Ended){mp.Stop();mp.Play();}
     else if(mp.IsPlaying)mp.SetPause(true);else mp.Play();
    },true);
-   var locate=Btn("Ubicar",()=>Process.Start("explorer.exe","/select,\""+file.FullName+"\""));
+   var locate=Btn(Strings.Texto89,()=>Process.Start("explorer.exe","/select,\""+file.FullName+"\""));
    panel.Children.Add(seek);
-   panel.Children.Add(Pair(Line(play,clock,T("Vol.",13,dim),volume),locate));
+   panel.Children.Add(Pair(Line(play,clock,T(Strings.Texto91,13,dim),volume),locate));
    bool moving=false;
    long holdUntil=0;
    seek.PreviewMouseLeftButtonDown+=(_,_)=>moving=true;
@@ -171,11 +171,11 @@ public partial class MainWindow {
    screen.Loaded+=(_,_)=>{
     if(mp!=player)return;
     using var media=new Media(engine,file.FullName,FromType.FromPath);
-    mp.EncounteredError+=(_,_)=>Dispatcher.InvokeAsync(()=>Tell("No se pudo reproducir este clip."));
+    mp.EncounteredError+=(_,_)=>Dispatcher.InvokeAsync(()=>Tell(Strings.Texto92));
     mp.Volume=(int)volume.Value;
     mp.Play(media);playback.Start();
    };
-  }catch(Exception ex){Log.Write("Library.cs",ex);ClosePlayer();Tell("No se pudo abrir el reproductor. "+ex.Message);}
+  }catch(Exception ex){Log.Write("Library.cs",ex);ClosePlayer();Tell(Strings.Texto93+ex.Message);}
  }
 }
 

@@ -79,7 +79,7 @@ public partial class MainWindow {
    movie=new Recorder(manualProfile,window:movieWindow,pid:moviePid,destination:cfg.Folder);
    capture.Movie=MovieState.Recording;
    movieSource=p.Exe==""?"Monitor "+(p.Monitor+1):p.Name;
-   Tell("Grabando "+movieSource);Popup(Alert.Recording,movieSource+"  ·  "+Shortcut(cfg.RecordKey)+" para detener");
+   Tell(Strings.Texto136+movieSource);Popup(Alert.Recording,movieSource+"  ·  "+Shortcut(cfg.RecordKey)+" para detener");
   }catch(Exception ex){Log.Write("Recording.cs",ex);Tell(ex.Message);Popup(Alert.Failure,ex.Message);}
   Update();
  }
@@ -88,7 +88,7 @@ public partial class MainWindow {
   GetWindowThreadProcessId(movieWindow,out int id);
   if(movie.Ended&&movie.Elapsed.TotalSeconds<8&&manualProfile!=null&&!manualProfile.Codec.StartsWith("CPU")&&(movieWindow==0||moviePid==id)){
    movie.Dispose();movie=null;
-   try{manualProfile.Codec="CPU H.264";movie=new Recorder(manualProfile,window:movieWindow,pid:moviePid,destination:cfg.Folder);Popup(Alert.Failure,"Grabación reiniciada con CPU H.264.");}
+   try{manualProfile.Codec="CPU H.264";movie=new Recorder(manualProfile,window:movieWindow,pid:moviePid,destination:cfg.Folder);Popup(Alert.Failure,Strings.Texto137);}
    catch(Exception ex){Log.Write("Grabación",ex);Tell(ex.Message);}
    Update();return;
   }
@@ -105,7 +105,7 @@ public partial class MainWindow {
    Saved(path,MediaKind.Movie);
    Popup(Alert.MovieSaved,Path.GetFileName(path));
    if(reason!="")Tell(reason+" Se guardó la parte disponible.");
-  }catch(Exception ex){Log.Write("Recording.cs",ex);Tell("No se pudo finalizar. "+ex.Message);Popup(Alert.Failure,Notice.Text);}
+  }catch(Exception ex){Log.Write("Recording.cs",ex);Tell(Strings.Texto138+ex.Message);Popup(Alert.Failure,Notice.Text);}
   finally{finishing=false;Update();if(closeAfter){closeAfter=false;_=Dispatcher.InvokeAsync(Quit);}}
  }
  void Photo()=>_=SafeRun("Photo",()=>PhotoAsync());

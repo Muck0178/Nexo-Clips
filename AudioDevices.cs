@@ -24,7 +24,7 @@ record Endpoint(string Id,string Label){
 }
 public partial class MainWindow {
  void DevicePanel(StackPanel panel,Profile profile){
-  Row(panel,"Dispositivos del perfil",Btn("Actualizar lista",()=>ShowPage(2)),"Conecta el dispositivo y actualiza la lista.");
+  Row(panel,Strings.Texto109,Btn(Strings.Texto110,()=>ShowPage(2)),"Conecta el dispositivo y actualiza la lista.");
   void Select(bool mic){
    try{
     var devices=Endpoint.List(mic);
@@ -37,10 +37,10 @@ public partial class MainWindow {
     },340);
     chooser.ToolTip=selected.Label;
     Row(panel,mic?"Entrada de micrófono":"Salida que se graba",chooser);
-   }catch(Exception ex){panel.Children.Add(T("No se pudo leer la lista de audio. "+ex.Message,13,"#F3B449"));}
+   }catch(Exception ex){panel.Children.Add(T(Strings.Texto111+ex.Message,13,"#F3B449"));}
   }
   Select(true);
   if(profile.Exe=="")Select(false);
-  else panel.Children.Add(T("La salida se captura directamente desde "+profile.Exe+".exe, aunque cambies de auriculares.",13,dim));
+  else panel.Children.Add(T(Strings.Texto112+profile.Exe+".exe, aunque cambies de auriculares.",13,dim));
  }
 }

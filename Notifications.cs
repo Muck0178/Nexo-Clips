@@ -105,13 +105,13 @@ public partial class MainWindow {
  }
  void NotificationSettings(){
   var c=Card();
-  Row(c,"Notificaciones flotantes",Flag(cfg.Notify,on=>{cfg.Notify=on;if(!on)toast?.Dismiss();Commit(true);}),"Se muestran encima del juego sin quitarle el foco.");
+  Row(c,Strings.Texto70,Flag(cfg.Notify,on=>{cfg.Notify=on;if(!on)toast?.Dismiss();Commit(true);}),"Se muestran encima del juego sin quitarle el foco.");
   if(!cfg.Notify)return;
-  Row(c,"Posición",Choice(new[]{"Arriba a la izquierda","Arriba a la derecha","Abajo a la izquierda","Abajo a la derecha"},cfg.Corner,v=>{cfg.Corner=v;Commit();},212));
-  Row(c,"Duración en segundos",Choice(new[]{1,2,3,4,5,7,10},cfg.ToastSeconds,v=>{cfg.ToastSeconds=v;Commit();},108));
-  Row(c,"Clips, grabaciones y fotos",Flag(cfg.NotifySaved,v=>{cfg.NotifySaved=v;Commit();}));
-  Row(c,"Detección y estado de los clips",Flag(cfg.NotifyState,v=>{cfg.NotifyState=v;Commit();}));
-  Row(c,"Errores de captura y guardado",Flag(cfg.NotifyError,v=>{cfg.NotifyError=v;Commit();}));
-  Row(c,"Vista previa",Btn("Probar aviso",()=>Popup(Alert.Preview,"Así se verán los avisos durante el juego.",Screen.FromHandle(hwnd)),true));
+  Row(c,Strings.Texto71,Choice(new[]{"Arriba a la izquierda","Arriba a la derecha","Abajo a la izquierda","Abajo a la derecha"},cfg.Corner,v=>{cfg.Corner=v;Commit();},212));
+  Row(c,Strings.Texto72,Choice(new[]{1,2,3,4,5,7,10},cfg.ToastSeconds,v=>{cfg.ToastSeconds=v;Commit();},108));
+  Row(c,Strings.Texto73,Flag(cfg.NotifySaved,v=>{cfg.NotifySaved=v;Commit();}));
+  Row(c,Strings.Texto74,Flag(cfg.NotifyState,v=>{cfg.NotifyState=v;Commit();}));
+  Row(c,Strings.Texto75,Flag(cfg.NotifyError,v=>{cfg.NotifyError=v;Commit();}));
+  Row(c,Strings.Texto76,Btn(Strings.Texto77,()=>Popup(Alert.Preview,Strings.Texto78,Screen.FromHandle(hwnd)),true));
  }
 }

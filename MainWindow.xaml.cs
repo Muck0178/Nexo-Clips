@@ -90,7 +90,7 @@ public partial class MainWindow : Window {
   Closing+=(_,e)=>{
    if(BackgroundClose&&!exiting){e.Cancel=true;_=Dispatcher.InvokeAsync(ToTray);return;}
    if(export!=null){e.Cancel=true;if(MessageBox.Show(this,"¿Cancelar la exportación en curso?","Nexo Clips",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)export.Cancel();return;}
-   if(busy||finishing||selecting){e.Cancel=true;Tell("Espera a que termine la operación.");return;}
+   if(busy||finishing||selecting){e.Cancel=true;Tell(Strings.Texto1);return;}
    if(movie!=null){e.Cancel=true;closeAfter=true;EndMovie();return;}
    if(pending>0&&MessageBox.Show("Hay envíos a Discord en curso. ¿Cancelarlos y salir?","Nexo Clips",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;closeAfter=false;return;}
    CancelUploads();
@@ -132,7 +132,7 @@ public partial class MainWindow : Window {
    if(previous==id)return;
    Unbind();
    editing=id;recording=b;b.Content="Pulsa las teclas…";b.Focus();
-   Tell("Pulsa una tecla o combinación. Esc cancela.");
+   Tell(Strings.Texto2);
   };
   return b;
  }
@@ -152,8 +152,8 @@ public partial class MainWindow : Window {
  }
  void ApplyChord(int vk,ModifierKeys mods){
   string chord=HotkeyService.ApplyChord(vk,mods);
-  if(Enumerable.Range(1,4).Any(i=>i!=editing&&BindingFor(i)==chord)){Tell("La otra acción ya usa ese atajo. Prueba otra tecla.");return;}
-  if(!Register(editing,chord)){Tell("Windows u otra aplicación usa esa combinación. Prueba otra.");return;}
+  if(Enumerable.Range(1,4).Any(i=>i!=editing&&BindingFor(i)==chord)){Tell(Strings.Texto3);return;}
+  if(!Register(editing,chord)){Tell(Strings.Texto4);return;}
   UnregisterHotKey(hwnd,editing);
   if(editing==1)cfg.SaveKey=chord;else if(editing==2)cfg.ToggleKey=chord;else if(editing==3)cfg.RecordKey=chord;else cfg.PhotoKey=chord;
   BuildTransport();
@@ -164,9 +164,9 @@ public partial class MainWindow : Window {
 
  }
  void Commit(bool refresh=false){
-  try{cfg.Write();Tell("Configuración guardada.");}catch(Exception e){Tell(e.Message);}
+  try{cfg.Write();Tell(Strings.Texto5);}catch(Exception e){Tell(e.Message);}
   nextScan=0;
-  if(armed){Sync();if(rec==null)Tell("Esperando la ventana del juego.");}
+  if(armed){Sync();if(rec==null)Tell(Strings.Texto6);}
   if(refresh)ShowPage(page);
   Update();
  }
@@ -208,26 +208,26 @@ public partial class MainWindow : Window {
  }
  void Fail(string reason){
   armed=false;waiting=false;Stop();capture.State=CaptureState.Failed;
-  Popup(Alert.Failure,"Captura detenida · "+reason.Trim());
+  Popup(Alert.Failure,Strings.Texto7+reason.Trim());
   Log.Write("Captura",reason);
   Update();
-  Tell("Captura detenida. "+reason.Trim()[..Math.Min(reason.Trim().Length,165)]+" · Consulta el registro en Ajustes.");
+  Tell(Strings.Texto8+reason.Trim()[..Math.Min(reason.Trim().Length,165)]+" · Consulta el registro en Ajustes.");
  }
  void Toggle(){
   cpuFallback=null;retryAt=0;retries=0;armed=!armed;
   if(armed){
    captureScreen=null;Sync();if(armed&&rec==null)Waiting();
   }else{
-   waiting=false;Popup(Alert.Off,"Se descartó el historial temporal.");Stop();Tell("Captura detenida. Se descartó el historial temporal.");
+   waiting=false;Popup(Alert.Off,Strings.Texto9);Stop();Tell(Strings.Texto10);
   }
   Update();
  }
  void Tick(){
   MonitorMovie();Detect();
-  if(tracked!=0&&!StillOpen()){Stop();Tell("Juego cerrado. Esperando su ventana.");}
+  if(tracked!=0&&!StillOpen()){Stop();Tell(Strings.Texto11);}
   else if(rec?.Error is string err){if(Recover(err))return;
    if(running!=null&&!running.Codec.StartsWith("CPU")&&Environment.TickCount64-started<8000){
-    cpuFallback=running;Log.Write("GPU",err);Stop();Sync();Popup(Alert.Failure,"El codificador falló. Usando CPU H.264.");return;
+    cpuFallback=running;Log.Write("GPU",err);Stop();Sync();Popup(Alert.Failure,Strings.Texto12);return;
    }
    Fail(err);}
   else if(rec?.AudioError is string audio)Fail(audio);
@@ -260,41 +260,41 @@ public partial class MainWindow : Window {
   try{
    int delay=running!.Delay;
    if(delay>0){Tell($"Incluyendo {delay} s adicionales…");await Task.Delay(delay*1000);}
-   if(rec!=r){Tell("Cambió la captura antes de guardar el clip.");Popup(Alert.Failure,Notice.Text,display);return;}
-   Tell("Guardando clip…");
+   if(rec!=r){Tell(Strings.Texto13);Popup(Alert.Failure,Notice.Text,display);return;}
+   Tell(Strings.Texto14);
    var folder=cfg.Folder;
    string path=await Task.Run(()=>r.Save(folder));
    Saved(path,MediaKind.Clip);
    Popup(Alert.Saved,$"{Math.Max(1,Math.Round(r.SavedSeconds))} s  ·  {name}  ·  Mis clips",display);
 
-  }catch(Exception e){Tell("No se pudo guardar. "+e.Message);Popup(Alert.Failure,Notice.Text,display);}
+  }catch(Exception e){Tell(Strings.Texto15+e.Message);Popup(Alert.Failure,Notice.Text,display);}
   finally{busy=false;Update();}
  }
  void ProfilePicker(StackPanel s){
-  Row(s,"Perfil seleccionado",Choice(cfg.Profiles.Select(x=>x.Name),Current.Name,x=>{pinned=null;cfg.Selected=cfg.Profiles.FindIndex(p=>p.Name==x);Commit(true);}),"Los cambios se guardan automáticamente.");
+  Row(s,Strings.Texto16,Choice(cfg.Profiles.Select(x=>x.Name),Current.Name,x=>{pinned=null;cfg.Selected=cfg.Profiles.FindIndex(p=>p.Name==x);Commit(true);}),"Los cambios se guardan automáticamente.");
  }
  void Settings(int i){
   var p=Current;ProfilePicker(Card());var c=Card();
   ComboBox Pick<V>(V[] values,V value,Action<V> set)=>Choice(values,value,x=>{set(x);Commit(true);});
   if(i==1){
    c.Children.Add(Mono(Ram(p),13,accent));
-   Row(c,"Duración del clip",Line(Choice(new[]{10,15,30,45,60,90,120,180,300},p.Seconds,x=>{p.Seconds=x;Commit(true);},120),Mono("s",13,dim)),"Tiempo que se guarda al pulsar el atajo.");
-   if(p.Exe=="")Row(c,"Solo juegos registrados",Flag(cfg.OnlyGames,x=>{cfg.OnlyGames=x;Commit();}));
-   if(p.Exe!="")Row(c,"Ventana fija",T(p.Exe+".exe",14,accent),"Se mantiene al cambiar de aplicación.");
-   else Row(c,"Monitor",Pick(Enumerable.Range(1,Math.Max(1,Forms.Screen.AllScreens.Length)).ToArray(),p.Monitor+1,x=>p.Monitor=x-1),"Orden de salida de DirectX");
-   Row(c,"Codificador",Pick(Hardware.Codecs,p.Codec,x=>p.Codec=x),"NVENC utiliza la GPU de NVIDIA.");
-   Row(c,"Resolución",Pick(["Nativa","720p","900p","1080p","1440p","2160p"],p.Size,x=>p.Size=x),"Nativa evita el escalado por CPU.");
-   Row(c,"Fotogramas por segundo",Pick([24,30,45,60,90,120,144],p.Fps,x=>p.Fps=x));
-   Row(c,"Tasa de bits · Mbps",Pick([4,6,8,10,12,16,18,20,22,25,30,40,50,60,80,100],p.Rate,x=>p.Rate=x));
-   Row(c,"Preajuste",Pick(["Rápido","Equilibrado","Calidad"],p.Speed,x=>p.Speed=x));
-   Row(c,"Formato",Pick(["mp4","mkv"],p.Container,x=>p.Container=x));
-   Row(c,"Mostrar cursor",Flag(p.Cursor,x=>{p.Cursor=x;Commit();}));
-   Row(c,"Segundos después del atajo",Pick([0,1,2,3,5],p.Delay,x=>p.Delay=x),"Se incluyen dentro de la duración elegida en Inicio.");
+   Row(c,Strings.Texto17,Line(Choice(new[]{10,15,30,45,60,90,120,180,300},p.Seconds,x=>{p.Seconds=x;Commit(true);},120),Mono("s",13,dim)),"Tiempo que se guarda al pulsar el atajo.");
+   if(p.Exe=="")Row(c,Strings.Texto18,Flag(cfg.OnlyGames,x=>{cfg.OnlyGames=x;Commit();}));
+   if(p.Exe!="")Row(c,Strings.Texto19,T(p.Exe+".exe",14,accent),"Se mantiene al cambiar de aplicación.");
+   else Row(c,Strings.Texto20,Pick(Enumerable.Range(1,Math.Max(1,Forms.Screen.AllScreens.Length)).ToArray(),p.Monitor+1,x=>p.Monitor=x-1),"Orden de salida de DirectX");
+   Row(c,Strings.Texto21,Pick(Hardware.Codecs,p.Codec,x=>p.Codec=x),"NVENC utiliza la GPU de NVIDIA.");
+   Row(c,Strings.Texto22,Pick(["Nativa","720p","900p","1080p","1440p","2160p"],p.Size,x=>p.Size=x),"Nativa evita el escalado por CPU.");
+   Row(c,Strings.Texto23,Pick([24,30,45,60,90,120,144],p.Fps,x=>p.Fps=x));
+   Row(c,Strings.Texto24,Pick([4,6,8,10,12,16,18,20,22,25,30,40,50,60,80,100],p.Rate,x=>p.Rate=x));
+   Row(c,Strings.Texto25,Pick(["Rápido","Equilibrado","Calidad"],p.Speed,x=>p.Speed=x));
+   Row(c,Strings.Texto26,Pick(["mp4","mkv"],p.Container,x=>p.Container=x));
+   Row(c,Strings.Texto27,Flag(p.Cursor,x=>{p.Cursor=x;Commit();}));
+   Row(c,Strings.Texto28,Pick([0,1,2,3,5],p.Delay,x=>p.Delay=x),"Se incluyen dentro de la duración elegida en Inicio.");
   }else{
    DevicePanel(c,p);
-   Row(c,"Pistas separadas",Flag(p.Separate,x=>{p.Separate=x;Commit();}),"Juego o sistema y micrófono en pistas independientes.");
-   Row(c,"Desfase de audio (ms)",Choice(Enumerable.Range(-300,601),p.OffsetMs,x=>{p.OffsetMs=x;Commit();}),"Valores positivos retrasan el audio.");c=Card();
-   c.Children.Add(T("Configuración de audio",16,"White",true));
+   Row(c,Strings.Texto29,Flag(p.Separate,x=>{p.Separate=x;Commit();}),"Juego o sistema y micrófono en pistas independientes.");
+   Row(c,Strings.Texto30,Choice(Enumerable.Range(-300,601),p.OffsetMs,x=>{p.OffsetMs=x;Commit();}),"Valores positivos retrasan el audio.");c=Card();
+   c.Children.Add(T(Strings.Texto31,16,"White",true));
    foreach(bool mic in new[]{false,true}){
     int v=mic?p.Mic:p.Desktop;var label=Mono(v+" %",14,accent);label.Width=54;
     var slider=new Slider{Minimum=0,Maximum=100,TickFrequency=5,IsSnapToTickEnabled=true,Value=v,Width=175,VerticalAlignment=VerticalAlignment.Center};
@@ -334,20 +334,20 @@ public partial class MainWindow : Window {
 #endif
  void Games(){
   var c=Card();
-  Row(c,"Detección automática",Flag(cfg.Auto,x=>{cfg.Auto=x;if(x){cfg.Selected=0;pinned=null;}Commit(true);}),"Con General, fija el juego detectado aunque cambies de ventana.");
-  if(Current.Exe!=""||pinned!=null)Row(c,"Volver al modo automático",Btn("Usar General",()=>{pinned=null;cfg.Selected=0;cfg.Auto=true;Commit(true);}),"Un perfil seleccionado manualmente tiene prioridad.");
-  Row(c,"Ventanas abiertas",Line(Btn("Fijar ventana",PickWindow),Btn("Liberar",()=>Pin(null))),pinned?.Title??"La selección manual tiene prioridad.");
-  Row(c,"Añadir un juego",Btn("+  Elegir .exe",()=>{
+  Row(c,Strings.Texto32,Flag(cfg.Auto,x=>{cfg.Auto=x;if(x){cfg.Selected=0;pinned=null;}Commit(true);}),"Con General, fija el juego detectado aunque cambies de ventana.");
+  if(Current.Exe!=""||pinned!=null)Row(c,Strings.Texto33,Btn(Strings.Texto34,()=>{pinned=null;cfg.Selected=0;cfg.Auto=true;Commit(true);}),"Un perfil seleccionado manualmente tiene prioridad.");
+  Row(c,Strings.Texto35,Line(Btn(Strings.Texto36,PickWindow),Btn(Strings.Texto37,()=>Pin(null))),pinned?.Title??"La selección manual tiene prioridad.");
+  Row(c,Strings.Texto38,Btn(Strings.Texto39,()=>{
    var dialog=new OpenFileDialog{Filter="Aplicación (*.exe)|*.exe"};
    if(dialog.ShowDialog()!=true)return;
    var exe=Path.GetFileNameWithoutExtension(dialog.FileName);
-   if(cfg.Profiles.Any(x=>x.Exe.Equals(exe,StringComparison.OrdinalIgnoreCase)||x.Name.Equals(exe,StringComparison.OrdinalIgnoreCase))){Msg("Ese juego ya existe.");return;}
+   if(cfg.Profiles.Any(x=>x.Exe.Equals(exe,StringComparison.OrdinalIgnoreCase)||x.Name.Equals(exe,StringComparison.OrdinalIgnoreCase))){Msg(Strings.Texto40);return;}
    cfg.Profiles.Add(Current with{Name=exe,Exe=exe,ExePath=dialog.FileName});pinned=null;cfg.Selected=cfg.Profiles.Count-1;Commit(true);
   },true),"El nuevo perfil copia los ajustes del seleccionado.");
   var list=Card();
   foreach(var p in cfg.Profiles.ToArray()){
-   var buttons=Line(Btn(Current==p?"Seleccionado":"Seleccionar",()=>{pinned=null;cfg.Selected=cfg.Profiles.IndexOf(p);Commit(true);},Current==p),Btn("Editar",()=>{pinned=null;cfg.Selected=cfg.Profiles.IndexOf(p);Commit();ShowPage(1);}));
-   if(p.Exe!="")buttons.Children.Add(Btn("Quitar",()=>{
+   var buttons=Line(Btn(Current==p?"Seleccionado":"Seleccionar",()=>{pinned=null;cfg.Selected=cfg.Profiles.IndexOf(p);Commit(true);},Current==p),Btn(Strings.Texto41,()=>{pinned=null;cfg.Selected=cfg.Profiles.IndexOf(p);Commit();ShowPage(1);}));
+   if(p.Exe!="")buttons.Children.Add(Btn(Strings.Texto42,()=>{
     if(MessageBox.Show("¿Quitar el perfil de "+p.Name+"? Los clips se conservarán.","Nexo Clips",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
     var old=Current;cfg.Profiles.Remove(p);pinned=null;cfg.Selected=Math.Max(0,cfg.Profiles.IndexOf(old));Commit(true);
    }));
@@ -357,26 +357,26 @@ public partial class MainWindow : Window {
  static void Open(string path)=>Process.Start(new ProcessStartInfo(path){UseShellExecute=true});
  void Preferences(){
   var c=Card();
-  c.Children.Add(T("Atajos globales",16,"White",true));
-  c.Children.Add(T("Haz clic en un atajo y pulsa una tecla sola o con Ctrl, Shift, Alt o Win. Esc cancela.",13,dim));
+  c.Children.Add(T(Strings.Texto43,16,"White",true));
+  c.Children.Add(T(Strings.Texto44,13,dim));
   diagnostic=Mono(lastAction,13,accent);
-  Row(c,"Último evento",diagnostic);
-  Row(c,"Guardar clip",BindButton(1));
-  Row(c,"Activar o detener clips",BindButton(2));
-  Row(c,"Iniciar o detener grabación",BindButton(3));
-  Row(c,"Foto de región",BindButton(4));
+  Row(c,Strings.Texto45,diagnostic);
+  Row(c,Strings.Texto46,BindButton(1));
+  Row(c,Strings.Texto47,BindButton(2));
+  Row(c,Strings.Texto48,BindButton(3));
+  Row(c,Strings.Texto49,BindButton(4));
   c=Card();
-  Row(c,"Límite de medios en GB",Choice(new[]{0,1,2,5,10,20,50,100,200,500},cfg.LimitGB,x=>{cfg.LimitGB=x;Commit();}),"0 desactiva el límite.");
-  Row(c,"Ofrecer limpieza de archivos antiguos",Flag(cfg.CleanOld,x=>{cfg.CleanOld=x;Commit();}));
-  Row(c,"Carpeta de medios",Btn("Cambiar carpeta",()=>{
+  Row(c,Strings.Texto50,Choice(new[]{0,1,2,5,10,20,50,100,200,500},cfg.LimitGB,x=>{cfg.LimitGB=x;Commit();}),"0 desactiva el límite.");
+  Row(c,Strings.Texto51,Flag(cfg.CleanOld,x=>{cfg.CleanOld=x;Commit();}));
+  Row(c,Strings.Texto52,Btn(Strings.Texto53,()=>{
    var d=new OpenFolderDialog();if(d.ShowDialog()==true){cfg.Folder=d.FolderName;Commit(true);}
   }),cfg.Folder);
-  Row(c,"Compatibilidad con juegos",Flag(cfg.GameKeys,x=>{cfg.GameKeys=x;Commit();Keys();}),"Usa la entrada directa de Windows para los atajos cuando juegas.");
-  Row(c,"Cerrar con la X",Btn("Salir de Nexo Clips",Quit),"La X oculta Nexo en la bandeja y mantiene la captura activa.");
-  Row(c,"Minimizar a la bandeja",Flag(cfg.Tray,x=>{cfg.Tray=x;Commit();}));
+  Row(c,Strings.Texto54,Flag(cfg.GameKeys,x=>{cfg.GameKeys=x;Commit();Keys();}),"Usa la entrada directa de Windows para los atajos cuando juegas.");
+  Row(c,Strings.Texto55,Btn(Strings.Texto56,Quit),"La X oculta Nexo en la bandeja y mantiene la captura activa.");
+  Row(c,Strings.Texto57,Flag(cfg.Tray,x=>{cfg.Tray=x;Commit();}));
 
   NotificationSettings();
-  Row(c,"Registro de errores",Btn("Abrir registro",()=>Open(Directory.CreateDirectory(Log.Folder).FullName)),"Se conservan los últimos 14 días.");
+  Row(c,Strings.Texto58,Btn(Strings.Texto59,()=>Open(Directory.CreateDirectory(Log.Folder).FullName)),"Se conservan los últimos 14 días.");
  }
 }
 

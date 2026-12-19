@@ -17,7 +17,7 @@ public partial class MainWindow {
  async Task DetectAsync(){
   if(pinned!=null&&!pinned.Open){
    pinned=null;armed=false;waiting=false;Stop();if(showingStudio)ShowPage(0);Update();
-   Tell("La ventana fijada se cerró. Clips desactivados.");Popup(Alert.Off,Notice.Text);
+   Tell(Strings.Texto130);Popup(Alert.Off,Notice.Text);
   }
   if(scanning||Environment.TickCount64<nextScan)return;
   var profiles=cfg.Profiles.Skip(1).ToArray();
@@ -40,7 +40,7 @@ public partial class MainWindow {
   var opened=fresh.FirstOrDefault(w=>w.Handle==focused)??fresh.FirstOrDefault();
   if(opened!=null&&(cfg.Auto||cfg.OnlyGames||Current.Exe==opened.Exe)){
    string detail=opened.Title+(pinned==null&&(Current.Exe==opened.Exe||Current.Exe==""&&automatic==opened)?" · Ventana fija":"");
-   Tell("Juego detectado · "+detail);
+   Tell(Strings.Texto131+detail);
    Popup(Alert.Detected,detail,Forms.Screen.FromHandle(opened.Handle));
    detectedUntil=Environment.TickCount64+cfg.ToastSeconds*1000;
   }
@@ -69,7 +69,7 @@ public partial class MainWindow {
   return Locate(profile);
  }
  void Pin(Source? choice){
-  if(choice!=null&&!choice.Open){Tell("La ventana ya no está disponible.");return;}
+  if(choice!=null&&!choice.Open){Tell(Strings.Texto132);return;}
   if(pinned==null&&choice==null)return;
   pinned=choice;
   if(choice==null&&armed){Stop();armed=false;waiting=false;}
@@ -162,11 +162,11 @@ public partial class MainWindow {
     var b=Btn("",()=>{dialog.Close();Pin(win);});b.Content=line;b.ToolTip=win.Title;b.Margin=new(0,0,6,5);b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
     items.Children.Add(b);
    }
-   if(items.Children.Count==0)items.Children.Add(T("No hay ventanas que coincidan.",13,dim));
+   if(items.Children.Count==0)items.Children.Add(T(Strings.Texto133,13,dim));
   }
-  var head=T("Buscar por título o ejecutable",14,"White",true);DockPanel.SetDock(head,Dock.Top);root.Children.Add(head);
-  var tools=Pair(search,Btn("Actualizar",()=>{windows=SourceService.Windows();Render();}));tools.Margin=new(0,8,0,12);DockPanel.SetDock(tools,Dock.Top);root.Children.Add(tools);
-  var footer=T("Solo se fija la ventana elegida. El audio incluye el proceso y sus subprocesos. Si cierras la ventana, se detiene la captura.",12,dim);
+  var head=T(Strings.Texto134,14,"White",true);DockPanel.SetDock(head,Dock.Top);root.Children.Add(head);
+  var tools=Pair(search,Btn(Strings.Texto87,()=>{windows=SourceService.Windows();Render();}));tools.Margin=new(0,8,0,12);DockPanel.SetDock(tools,Dock.Top);root.Children.Add(tools);
+  var footer=T(Strings.Texto135,12,dim);
   footer.Margin=new(0,10,0,0);DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
   root.Children.Add(new ScrollViewer{Content=items,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
   dialog.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape)dialog.Close();};

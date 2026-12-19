@@ -100,7 +100,7 @@ public partial class MainWindow {
   var source=new StackPanel();
   var profile=SourcePicker();
   summary=Mono("",14);summary.TextTrimming=TextTrimming.CharacterEllipsis;summary.TextWrapping=TextWrapping.NoWrap;
-  source.Children.Add(Pair(Line(Section("FUENTE"),profile),Line(pinned==null?Btn("Fijar ventana",PickWindow):Btn("Liberar",()=>Pin(null)),Btn("Configurar",()=>ShowPage(1)))));
+  source.Children.Add(Pair(Line(Section(Strings.Texto60),profile),Line(pinned==null?Btn(Strings.Texto36,PickWindow):Btn(Strings.Texto37,()=>Pin(null)),Btn(Strings.Texto61,()=>ShowPage(1)))));
   var monitor=new Grid{Background=ColorOf("#101112"),Margin=new(0,12,0,10),ClipToBounds=true};
   void Resize()=>monitor.Height=Math.Clamp(ActualHeight-448,180,680);
   Resize();
@@ -116,24 +116,24 @@ public partial class MainWindow {
   var image=new Image{Stretch=Stretch.Uniform};monitor.Children.Add(image);
   source.Children.Add(monitor);
   resetPreview=()=>{image.Source=null;empty.Visibility=Visibility.Visible;};
-  snapshotButton=Btn("Ver fotograma",asyncSnapshot);
+  snapshotButton=Btn(Strings.Texto62,asyncSnapshot);
   void asyncSnapshot()=>LoadSnapshot(image,empty);
-  source.Children.Add(Pair(Line(Mono(Current.Desktop>0?"Audio "+Current.Desktop+" %":"Sin audio",12,dim),Mono(Current.Mic>0?"Mic "+Current.Mic+" %":"Mic apagado",12,dim),Btn("Configuración de audio",()=>ShowPage(2))),snapshotButton));
+  source.Children.Add(Pair(Line(Mono(Current.Desktop>0?"Audio "+Current.Desktop+" %":"Sin audio",12,dim),Mono(Current.Mic>0?"Mic "+Current.Mic+" %":"Mic apagado",12,dim),Btn(Strings.Texto31,()=>ShowPage(2))),snapshotButton));
   deck.Children.Add(PanelBox(source));
   var buffer=new StackPanel();
   counter=Mono("",24);estimate=Mono("",15,dim);
-  buffer.Children.Add(Pair(Line(Section("REPETICIÓN"),counter,Mono("/",14,dim),estimate),ramLabel=Mono("",12,dim)));
+  buffer.Children.Add(Pair(Line(Section(Strings.Texto63),counter,Mono("/",14,dim),estimate),ramLabel=Mono("",12,dim)));
   var track=new Grid{Height=18,Margin=new(0,11,0,10),Background=ColorOf("#393B3D")};
   fill=new Border{Background=ColorOf(accent),RenderTransform=new ScaleTransform(0,1)};track.Children.Add(fill);
   var ticks=new System.Windows.Controls.Primitives.UniformGrid{Rows=1};
   for(int i=0;i<40;i++)ticks.Children.Add(new Border{BorderBrush=ColorOf("#202123"),BorderThickness=new(0,0,1,0)});
   track.Children.Add(ticks);buffer.Children.Add(track);
   var durationProfile=cfg.Profiles.FirstOrDefault(x=>x==Target())??Current;
-  buffer.Children.Add(Pair(Line(T("Duración",13,dim),Choice(new[]{10,15,30,45,60,90,120,180,300},durationProfile.Seconds,x=>{durationProfile.Seconds=x;Commit();},76),Mono("s",13,dim)),Current.Exe==""&&pinned==null?Line(T("Solo juegos",13,dim),Flag(cfg.OnlyGames,x=>{cfg.OnlyGames=x;Commit(true);})):T("Ventana fija",13,dim)));
+  buffer.Children.Add(Pair(Line(T(Strings.Texto64,13,dim),Choice(new[]{10,15,30,45,60,90,120,180,300},durationProfile.Seconds,x=>{durationProfile.Seconds=x;Commit();},76),Mono("s",13,dim)),Current.Exe==""&&pinned==null?Line(T(Strings.Texto65,13,dim),Flag(cfg.OnlyGames,x=>{cfg.OnlyGames=x;Commit(true);})):T(Strings.Texto19,13,dim)));
   var buf=PanelBox(buffer);buf.Margin=new(0,12,0,0);deck.Children.Add(buf);
   var recent=new DockPanel();
-  var head=Pair(Section("ÚLTIMOS ARCHIVOS"),Btn("Biblioteca",()=>ShowPage(4)));DockPanel.SetDock(head,Dock.Top);recent.Children.Add(head);
-  var folder=Btn("Abrir carpeta",()=>Open(Directory.CreateDirectory(cfg.Folder).FullName));DockPanel.SetDock(folder,Dock.Bottom);recent.Children.Add(folder);
+  var head=Pair(Section(Strings.Texto66),Btn(Strings.Texto67,()=>ShowPage(4)));DockPanel.SetDock(head,Dock.Top);recent.Children.Add(head);
+  var folder=Btn(Strings.Texto68,()=>Open(Directory.CreateDirectory(cfg.Folder).FullName));DockPanel.SetDock(folder,Dock.Bottom);recent.Children.Add(folder);
   var list=new StackPanel{Margin=new(0,12,0,12)};
   var area=new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
   recent.Children.Add(area);var panel=PanelBox(recent);
@@ -145,7 +145,7 @@ public partial class MainWindow {
   var r=rec;if(r==null)return;
   try{
    var frame=await r.Snapshot();
-   if(rec==r&&page==0){image.Source=frame;empty.Visibility=Visibility.Collapsed;Tell("Fotograma del búfer · Pulsa Ver fotograma para actualizarlo.");}
+   if(rec==r&&page==0){image.Source=frame;empty.Visibility=Visibility.Collapsed;Tell(Strings.Texto69);}
   }catch(Exception ex){Log.Write("Studio.cs",ex);Tell(ex.Message);}
  }
 }
