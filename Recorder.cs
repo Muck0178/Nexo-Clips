@@ -256,9 +256,13 @@ partial class Recorder : IDisposable {
  }
  // Keep the transport stream tables with the first independently decodable frame.
  readonly MemoryStream tables=new();
+ internal static int PacketPid(byte[] b,int i){
+  if(b.Length-i<188||b[i]!=71)throw new InvalidDataException();
+  return ((b[i+1]&31)<<8)+b[i+2];
+ }
  void Packet(byte[] b,int i){
   if(b[i]!=71)throw new InvalidDataException("Flujo de video inválido.");
-  int pid=((b[i+1]&31)<<8)+b[i+2];
+  int pid=PacketPid(b,i);
   if(pid!=256){if(tables.Length<188*16)tables.Write(b,i,188);return;}
   if((b[i+1]&64)!=0){
    if((b[i+3]&32)!=0 && b[i+4]>0 && (b[i+5]&64)!=0 && frames>0){

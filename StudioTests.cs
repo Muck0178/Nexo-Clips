@@ -1,3 +1,4 @@
+#if QA
 using System.Drawing;
 using System.Net.Http;
 namespace NexoClips;
@@ -58,3 +59,5 @@ static class StudioTests {
   }catch(Exception ex){Log(ex.ToString());}
  }
 }
+
+#endif

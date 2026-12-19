@@ -151,8 +151,7 @@ public partial class MainWindow : Window {
   ApplyChord(vk,Keyboard.Modifiers);
  }
  void ApplyChord(int vk,ModifierKeys mods){
-  string chord=(mods.HasFlag(ModifierKeys.Control)?"Ctrl + ":"")+(mods.HasFlag(ModifierKeys.Shift)?"Shift + ":"")+
-   (mods.HasFlag(ModifierKeys.Alt)?"Alt + ":"")+(mods.HasFlag(ModifierKeys.Windows)?"Win + ":"")+(Forms.Keys)vk;
+  string chord=HotkeyService.ApplyChord(vk,mods);
   if(Enumerable.Range(1,4).Any(i=>i!=editing&&BindingFor(i)==chord)){Tell("La otra acción ya usa ese atajo. Prueba otra tecla.");return;}
   if(!Register(editing,chord)){Tell("Windows u otra aplicación usa esa combinación. Prueba otra.");return;}
   UnregisterHotKey(hwnd,editing);
@@ -307,6 +306,8 @@ public partial class MainWindow : Window {
    c.Children.Add(T(p.Exe!=""?"El nivel 0 desactiva la fuente. El micrófono se añade solo si lo activas.":"El nivel 0 desactiva la fuente. La salida incluye todas las aplicaciones que suenen por ese dispositivo.",13,dim));
   }
  }
+
+#if QA
  public async Task CheckPages(bool sample){
   if(sample){
    cfg.Folder=Path.Combine(Path.GetTempPath(),"NexoStudioTests");
@@ -329,6 +330,8 @@ public partial class MainWindow : Window {
    using var f=File.Create(Path.Combine(Path.GetTempPath(),(sample?"nexo-demo":"nexo-page")+i+".png"));png.Save(f);
   }
  }
+
+#endif
  void Games(){
   var c=Card();
   Row(c,"Detección automática",Flag(cfg.Auto,x=>{cfg.Auto=x;if(x){cfg.Selected=0;pinned=null;}Commit(true);}),"Con General, fija el juego detectado aunque cambies de ventana.");

@@ -1,5 +1,6 @@
 global using static NexoClips.HotkeyService;
 using System.Runtime.InteropServices;
+using System.Windows.Input;
 using Forms=System.Windows.Forms;
 namespace NexoClips;
 sealed class HotkeyService {
@@ -12,6 +13,9 @@ sealed class HotkeyService {
   foreach(var k in keys.SkipLast(1))mod|=k switch{"Ctrl"=>2u,"Alt"=>1u,"Shift"=>4u,"Win"=>8u,_=>0u};
   if(!Enum.TryParse<Forms.Keys>(keys.Last(),out var code)||!RegisterHotKey(hwnd,id,mod,(uint)code))return false;
   shortcuts[id]=((int)code,(int)mod&15);held[id]=Down((int)code);return true;
+ }
+ internal static string ApplyChord(int vk,ModifierKeys mods){  return (mods.HasFlag(ModifierKeys.Control)?"Ctrl + ":"")+(mods.HasFlag(ModifierKeys.Shift)?"Shift + ":"")+
+   (mods.HasFlag(ModifierKeys.Alt)?"Alt + ":"")+(mods.HasFlag(ModifierKeys.Windows)?"Win + ":"")+(Forms.Keys)vk;
  }
  internal static string Shortcut(string key){
   var names=key.Split(" + ");

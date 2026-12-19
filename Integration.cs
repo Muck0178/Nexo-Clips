@@ -1,3 +1,4 @@
+#if QA
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -51,3 +52,5 @@ public partial class MainWindow {
  }
 }
 
+
+#endif

@@ -5,10 +5,13 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
+    <DefineConstants Condition="'$(QA)' == 'true'">$(DefineConstants);QA</DefineConstants>
     <UseWindowsForms>true</UseWindowsForms><UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="NexoClips.Tests/**/*.cs" />
+    <InternalsVisibleTo Include="NexoClips.Tests"/>
     <EmbeddedResource Include="Nexo.ico" LogicalName="Nexo.ico" />
     <PackageReference Include="LibVLCSharp.WPF" Version="3.9.4" />
     <PackageReference Include="NAudio" Version="2.2.1" />

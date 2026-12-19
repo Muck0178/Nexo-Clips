@@ -18,6 +18,8 @@ public partial class MainWindow {
   Status("Reconectando monitor · intento "+retries);
   Update();return true;
  }
+
+#if QA
  internal async Task CheckRecovery(){
   cfg.Profiles=[new(){Desktop=0,Mic=0}];cfg.Selected=0;cfg.Auto=false;cfg.OnlyGames=false;cfg.Notify=false;cfg.GameKeys=true;
   ShowActivated=false;ShowInTaskbar=false;
@@ -34,5 +36,7 @@ public partial class MainWindow {
   armed=false;Trigger(1);if(!lastAction.Contains("Sin captura"))throw new Exception("Shortcut failed");
   Unbind();
  }
+#endif
+
 }
 

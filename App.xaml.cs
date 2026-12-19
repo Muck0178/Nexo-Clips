@@ -4,6 +4,8 @@ public partial class App : Application
 {
  System.Threading.Mutex? instance;
  protected override async void OnStartup(StartupEventArgs e){
+
+#if QA
   if(e.Args.Contains("--recovery-test")){
    ShutdownMode=ShutdownMode.OnExplicitShutdown;
    var log=Path.Combine(Path.GetTempPath(),"nexo-recovery.txt");
@@ -56,6 +58,9 @@ public partial class App : Application
    }catch(Exception ex){File.AppendAllText(Path.Combine(dir,"result.txt"),ex.ToString());}
    Shutdown();return;
   }
+
+#endif
+  await Task.CompletedTask;
   instance=new System.Threading.Mutex(true,"Local\\NexoClipsDesktop",out bool first);
   if(!first){MessageBox.Show("Nexo Clips ya está abierto. Revisa la bandeja del sistema.");Shutdown();return;}
   base.OnStartup(e);

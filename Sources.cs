@@ -77,6 +77,8 @@ public partial class MainWindow {
   ShowPage(page);
   Tell(choice==null?"Ventana liberada. Activa los clips para reanudar.":"Ventana fija · "+choice.Title);
  }
+
+#if QA
  internal void TestSources(){
   timer.Stop();cfg.Notify=false;cfg.Auto=true;cfg.OnlyGames=false;
   using var self=Process.GetCurrentProcess();
@@ -110,6 +112,8 @@ public partial class MainWindow {
    if(Target()!=Current)throw new Exception("General");
   }finally{one.Close();if(two.IsVisible)two.Close();}
  }
+
+#endif
  ComboBox SourcePicker(bool testing=false){
   var box=new ComboBox{Width=198,VerticalAlignment=VerticalAlignment.Center};
   bool rebuilding=false;

@@ -1,3 +1,4 @@
+#if QA
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -38,3 +39,5 @@ public partial class MainWindow {
   File.WriteAllLines(Path.Combine(folder,"alerts.txt"),checks);
  }
 }
+
+#endif
