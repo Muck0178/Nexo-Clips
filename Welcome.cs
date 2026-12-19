@@ -23,6 +23,7 @@ public partial class MainWindow
             ShowPage(0);
             return;
         }
+        settingsTab = welcome==3 ? 1 : 0;
         ShowPage(new[] { 0, 5, 3, 5, 1 }[welcome]);
         var c = Card();
         var parent = (Border)c.Parent;

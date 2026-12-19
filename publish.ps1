@@ -3,18 +3,21 @@ Set-Location $PSScriptRoot
 $ff=(Get-Command ffmpeg.exe).Source
 $probe=(Get-Command ffprobe.exe).Source
 if(-not (ffmpeg -hide_banner -filters 2>&1 | Select-String gfxcapture)){throw "Falta gfxcapture"}
-dotnet publish NexoClips.csproj -p:QA=false -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -o Programa
+dotnet publish NexoClips.csproj -p:QA=false -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -o obj/installer
 if($LASTEXITCODE){throw "Error de publicación"}
-Copy-Item -LiteralPath $ff,$probe -Destination Programa
-Copy-Item (Join-Path (Split-Path (Split-Path $ff)) LICENSE) Programa/FFmpeg-LICENSE.txt
-Copy-Item THIRD-PARTY.md Programa
+Copy-Item -LiteralPath $ff,$probe -Destination obj/installer
+Copy-Item (Join-Path (Split-Path (Split-Path $ff)) LICENSE) obj/installer/FFmpeg-LICENSE.txt
+Copy-Item THIRD-PARTY.md,README.md,LICENSE obj/installer
 
-Copy-Item licenses/*.txt Programa
-$exe=Join-Path $PSScriptRoot 'Programa\NexoClips.exe'
+Copy-Item licenses/*.txt obj/installer
+$runtime=Split-Path (Get-Command dotnet.exe).Source
+Copy-Item (Join-Path $runtime LICENSE.txt) obj/installer/DotNet-LICENSE.txt
+Copy-Item (Join-Path $runtime ThirdPartyNotices.txt) obj/installer/DotNet-ThirdPartyNotices.txt
+$exe=Join-Path $PSScriptRoot 'obj/installer\NexoClips.exe'
 foreach($file in 'NexoClips.exe','ffmpeg.exe','ffprobe.exe','libvlc\win-x64\libvlc.dll','libvlc\win-x64\libvlccore.dll','NAudio-LICENSE.txt','LGPL-2.1.txt','FFmpeg-LICENSE.txt','THIRD-PARTY.md'){
- if(!(Test-Path -LiteralPath (Join-Path Programa $file) -PathType Leaf)){throw "Falta $file"}
+ if(!(Test-Path -LiteralPath (Join-Path obj/installer $file) -PathType Leaf)){throw "Falta $file"}
 }
-if(Get-ChildItem Programa -Recurse -File | Where-Object {$_.Name -match '\.pdb$|\.pfx$|\.user$|\.Tests\.dll$|^config\.json'}){throw 'Contenido no distribuible'}
+if(Get-ChildItem obj/installer -Recurse -File | Where-Object {$_.Name -match '\.pdb$|\.pfx$|\.user$|\.Tests\.dll$|^config\.json'}){throw 'Contenido no distribuible'}
 
 function Set-NexoSignature {
  $sdk=Get-Command signtool.exe -ErrorAction SilentlyContinue
@@ -35,14 +38,20 @@ function Set-NexoSignature {
  & $tool verify /pa /v $exe
  if($LASTEXITCODE -or !(Get-AuthenticodeSignature -LiteralPath $exe).TimeStamperCertificate){throw 'Firma o sello de tiempo inválido'}
 }
-if($env:NEXO_CERT_THUMBPRINT -or $env:NEXO_CERT_PATH){Set-NexoSignature}else{
+$sign=[bool]($env:NEXO_CERT_THUMBPRINT -or $env:NEXO_CERT_PATH)
+if($sign){Set-NexoSignature}else{
  Write-Warning 'Sin certificado de firma configurado. NexoClips.exe se distribuye sin firma.'
 }
 
-$version=([xml](Get-Content NexoClips.csproj -Raw)).Project.PropertyGroup.Version
-$name="NexoClips-v$version-win-x64.zip"
-$zip=Join-Path $PSScriptRoot $name
-Compress-Archive -Path Programa,README.md,LICENSE,THIRD-PARTY.md -DestinationPath $zip -CompressionLevel Fastest -Force
-$hash=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-"$hash  $name"|Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
+
+$env:NEXO_VERSION=([xml](Get-Content NexoClips.csproj -Raw)).Project.PropertyGroup.Version
+$compiler=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
+if(!(Test-Path $compiler)){$compiler=(Get-Command ISCC.exe).Source}
+& $compiler /Q setup.iss
+if($LASTEXITCODE){throw 'Error de Inno Setup'}
+$name="NexoClips-Setup-$env:NEXO_VERSION-win-x64.exe"
+$exe=Join-Path $PSScriptRoot "dist\$name"
+if($sign){Set-NexoSignature}
+$hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+"$hash  $name"|Set-Content -LiteralPath "$exe.sha256" -Encoding ascii
 Write-Output "$name $hash"

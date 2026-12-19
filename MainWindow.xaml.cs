@@ -124,7 +124,7 @@ public partial class MainWindow : Window
     {
         Loaded += (_, _) => { if (BackgroundClose && Config.Warning != null) { Tell(Config.Warning); Popup(Alert.Failure, Config.Warning); } };
         Loaded += (_, _) => { if (BackgroundClose) _ = SafeRun("Inicio", InspectTools); };
-        Loaded += (_, _) => { if (BackgroundClose) Intro(); };
+        Loaded += (_, _) => { _ = SafeRun("Reproductor", WarmPlayer); if (BackgroundClose) Intro(); };
         InitializeComponent();
         BuildTransport();
         PreviewKeyDown += RecordKey;
@@ -185,7 +185,7 @@ public partial class MainWindow : Window
             }
             CancelUploads();
         };
-        Closed += (_, _) => { timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); engine?.Dispose(); Stop(); tray.Dispose(); Unbind(); };
+        Closed += (_, _) => { timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); DisposeEngine(); Stop(); tray.Dispose(); Unbind(); };
         timer.Tick += (_, _) => Tick();
         timer.Start();
         ShowPage(0);
@@ -687,41 +687,52 @@ public partial class MainWindow : Window
         }
     }
     static void Open(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    int settingsTab;
     void Preferences()
     {
+        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 0, 0, 14) };
+        Body.Children.Add(tabs);
+        string[] sections = ["General", "Atajos", "Notificaciones", "HUD", "Avanzado"];
+        for (int i = 0; i < sections.Length; i++)
+        {
+            int tab = i;
+            var button = Btn(sections[i], () => { settingsTab = tab; ShowPage(5); }, settingsTab == i);
+            button.Margin = new(0, 0, 6, 0);
+            tabs.Children.Add(button);
+        }
+        if (settingsTab is 2 or 3)
+        {
+            NotificationSettings(settingsTab == 3);
+            return;
+        }
         var c = Card();
-        c.Children.Add(T(Strings.Texto43, 16, "White", true));
-        c.Children.Add(T(Strings.Texto44, 13, dim));
-        diagnostic = Mono(lastAction, 13, accent);
-        Row(c, Strings.Texto45, diagnostic);
-        Row(c, Strings.Texto46, BindButton(1));
-        Row(c, "Segundo clip", Line(Choice(new[] { 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300 }, cfg.SecondSeconds, v => { cfg.SecondSeconds = v; Commit(); }, 85), Mono("s"), BindButton(5)), "Hasta la duración disponible en el búfer.");
-        Row(c, Strings.Texto47, BindButton(2));
-        Row(c, Strings.Texto48, BindButton(3));
-        Row(c, Strings.Texto49, BindButton(4));
-        c = Card();
+        if (settingsTab == 0)
+        {
+            Row(c, "Carpeta de guardado", Btn("Cambiar carpeta", ChooseFolder), cfg.Folder);
+            Row(c, "Iniciar con Windows", Flag(cfg.AutoStart, Login));
+            Row(c, "Abrir en segundo plano", Flag(cfg.StartHidden, x => { cfg.StartHidden = x; Commit(); }));
+            Row(c, Strings.Texto57, Flag(cfg.Tray, x => { cfg.Tray = x; Commit(); }));
+            Row(c, "Salir de la aplicación", Btn(Strings.Texto56, Quit), "La X oculta Nexo en la bandeja y mantiene la captura activa.");
+
+            return;
+        }
+        if (settingsTab == 1)
+        {
+            c.Children.Add(T(Strings.Texto43, 16, "White", true));
+            c.Children.Add(T(Strings.Texto44, 13, dim));
+            diagnostic = Mono(lastAction, 13, accent);
+            Row(c, Strings.Texto45, diagnostic);
+            Row(c, Strings.Texto46, BindButton(1));
+            Row(c, "Segundo clip", Line(Choice(new[] { 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300 }, cfg.SecondSeconds, v => { cfg.SecondSeconds = v; Commit(); }, 85), Mono("s"), BindButton(5)), "Se guarda hasta el tiempo disponible.");
+            Row(c, Strings.Texto47, BindButton(2));
+            Row(c, Strings.Texto48, BindButton(3));
+            Row(c, Strings.Texto49, BindButton(4));
+            return;
+        }
         Row(c, Strings.Texto50, Choice(new[] { 0, 1, 2, 5, 10, 20, 50, 100, 200, 500 }, cfg.LimitGB, x => { cfg.LimitGB = x; Commit(); }), "0 desactiva el límite.");
         Row(c, Strings.Texto51, Flag(cfg.CleanOld, x => { cfg.CleanOld = x; Commit(); }));
-        Row(c, Strings.Texto52, Btn(Strings.Texto53, () =>
-        {
-            var d = new OpenFolderDialog();
-            if (d.ShowDialog() == true)
-            {
-                cfg.Folder = d.FolderName;
-                Commit(true);
-            }
-        }), cfg.Folder);
         Row(c, Strings.Texto54, Flag(cfg.GameKeys, x => { cfg.GameKeys = x; Commit(); Keys(); }), "Usa la entrada directa de Windows para los atajos cuando juegas.");
-        Row(c, Strings.Texto55, Btn(Strings.Texto56, Quit), "La X oculta Nexo en la bandeja y mantiene la captura activa.");
-        Row(c, "Iniciar con Windows", Flag(cfg.AutoStart, Login));
-        Row(c, "Iniciar minimizado en la bandeja", Flag(cfg.StartHidden, x => { cfg.StartHidden = x; Commit(); }));
-        Row(c, Strings.Texto57, Flag(cfg.Tray, x => { cfg.Tray = x; Commit(); }));
-
-        NotificationSettings();
-        SystemPanel();
         Row(c, Strings.Texto58, Btn(Strings.Texto59, () => Open(Directory.CreateDirectory(Log.Folder).FullName)), "Se conservan los últimos 14 días.");
+        SystemPanel();
     }
 }
-
-
-

@@ -6,6 +6,17 @@ public partial class App : Application
     System.Threading.Mutex? instance;
     protected override async void OnStartup(StartupEventArgs e)
     {
+        if (e.Args.Contains("--prepare-player"))
+        {
+            try
+            {
+                NexoClips.MainWindow.PreparePlayer();
+                Shutdown(0);
+            }
+            catch (Exception ex) { Log.Write("Caché VLC", ex); Shutdown(1); }
+            return;
+        }
+
 
 #if QA
   if(e.Args.Length>0)Config.Root=Path.Combine(Path.GetTempPath(),"NexoQASandbox");
@@ -75,8 +86,3 @@ public partial class App : Application
         new MainWindow { BackgroundClose = true }.Launch();
     }
 }
-
-
-
-
-

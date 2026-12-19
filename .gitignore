@@ -6,3 +6,4 @@ Programa/
 *.sha256
 *.pfx
 *.p12
+dist/

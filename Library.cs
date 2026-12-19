@@ -12,12 +12,38 @@ namespace NexoClips;
 public partial class MainWindow
 {
     CancellationTokenSource? previews;
-    LibVLC? engine;
+    int playerVersion;
+    Task<LibVLC>? initializing;
+    internal static void PreparePlayer()
+    {
+        string directory = Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64");
+        Core.Initialize(directory);
+        using var cache = new LibVLC("--reset-plugins-cache", "--no-metadata-network-access");
+    }
+    Task<LibVLC> GetPlayerEngine() => initializing ??= Task.Run(() =>
+    {
+        Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
+        return new LibVLC("--no-video-title-show", "--no-snapshot-preview", "--no-metadata-network-access", "--file-caching=100", "--no-sub-autodetect-file");
+    });
+    async Task WarmPlayer()
+    {
+        try
+        {
+            await GetPlayerEngine();
+        }
+        catch { initializing = null; throw; }
+    }
+    void DisposeEngine()
+    {
+        if (initializing is { } task)
+            _ = task.ContinueWith(t => t.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
+    }
     MediaPlayer? player;
     VideoView? view;
     DispatcherTimer? playback;
     void ClosePlayer()
     {
+        playerVersion++;
         previews?.Cancel();
         previews?.Dispose();
         previews = null;
@@ -113,7 +139,7 @@ public partial class MainWindow
         }
         catch (Exception e) { Tell(e.Message); }
     }
-    internal static void DeleteLocal(string path) => Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+    internal static void DeleteLocal(string path) => File.Delete(path);
     Button RemoveButton(FileInfo file, bool compact)
     {
         var button = Btn(Strings.Texto81, () =>
@@ -123,7 +149,7 @@ public partial class MainWindow
                 Tell(Strings.Texto82);
                 return;
             }
-            if (MessageBox.Show(this, "¿Mover este archivo a la Papelera de reciclaje?\n\n" + file.FullName, "Mover a la Papelera",
+            if (MessageBox.Show(this, "¿Eliminar definitivamente este archivo? No se podrá recuperar desde la Papelera.\n\n" + file.FullName, "Eliminar definitivamente",
              MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
             ClosePlayer();
@@ -137,7 +163,7 @@ public partial class MainWindow
             catch (Exception ex) { Log.Write("Library.cs", ex); Tell(Strings.Texto85 + ex.Message); }
             ShowPage(page);
         });
-        button.ToolTip = "Mover a la Papelera · " + file.Name;
+        button.ToolTip = "Eliminar definitivamente · " + file.Name;
         System.Windows.Automation.AutomationProperties.SetName(button, "Eliminar " + file.Name);
         if (compact)
         {
@@ -175,16 +201,16 @@ public partial class MainWindow
             erase.IsEnabled = false;
             erase.Click += (_, _) =>
             {
-                if (MessageBox.Show(this, $"¿Mover {selected.Count} archivos a la Papelera?", "Biblioteca", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                if (MessageBox.Show(this, $"¿Eliminar definitivamente {selected.Count} archivos? Esta acción no se puede deshacer.", "Biblioteca", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                     return;
                 try
                 {
                     foreach (var path in selected)
-                    if (path != editingPath)
-                    {
-                        DeleteLocal(path);
-                        library.Forget(new FileInfo(path));
-                    }
+                        if (path != editingPath)
+                        {
+                            DeleteLocal(path);
+                            library.Forget(new FileInfo(path));
+                        }
                 }
                 catch (Exception ex) { Log.Write("Borrado", ex); Tell(ex.Message); }
                 ShowPage(4);
@@ -268,7 +294,8 @@ public partial class MainWindow
         catch (Exception ex) { Log.Write("Library.cs", ex); Tell(ex.Message); }
     }
     static string TimeLabel(long ms) => TimeSpan.FromMilliseconds(Math.Max(0, ms)).ToString(@"hh\:mm\:ss");
-    void PlayClip(FileInfo file, bool openEditor = false)
+    void PlayClip(FileInfo file, bool openEditor = false) => _ = SafeRun("Reproductor", () => PlayAsync(file, openEditor));
+    async Task PlayAsync(FileInfo file, bool openEditor)
     {
         showingStudio = false;
         ClosePlayer();
@@ -289,8 +316,15 @@ public partial class MainWindow
                 Row(Card(), $"{image.PixelWidth} × {image.PixelHeight} px", Btn(Strings.Texto89, () => Process.Start("explorer.exe", "/select,\"" + file.FullName + "\"")), file.FullName);
                 return;
             }
-            Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
-            engine ??= new LibVLC("--no-video-title-show", "--no-snapshot-preview", "--no-metadata-network-access");
+            var version = playerVersion;
+            var ready = GetPlayerEngine();
+            if (!ready.IsCompleted)
+                Tell("Preparando reproductor…");
+            var engine = await ready;
+            if (version != playerVersion)
+                return;
+            if (Notice.Text == "Preparando reproductor…")
+                Tell(file.Name);
             var mp = player = new MediaPlayer(engine);
             var screen = view = new VideoView { MediaPlayer = mp, Height = Math.Clamp(ActualHeight - 422, 200, 760) };
             Body.Children.Add(screen);
@@ -359,6 +393,7 @@ public partial class MainWindow
                 using var media = new Media(engine, file.FullName, FromType.FromPath);
                 mp.EncounteredError += (_, _) => Dispatcher.InvokeAsync(() => Tell(Strings.Texto92));
                 mp.Volume = (int)volume.Value;
+                media.AddOption(":file-caching=100");
                 mp.Play(media);
                 playback.Start();
             };

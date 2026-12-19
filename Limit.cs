@@ -27,7 +27,7 @@ public partial class MainWindow
             remove.Add(f);
             excess -= f.Length;
         }
-        if (remove.Count > 0 && MessageBox.Show($"¿Enviar los {remove.Count} archivos más antiguos de {folder} a la Papelera?", "Límite de medios", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (remove.Count > 0 && MessageBox.Show($"¿Eliminar definitivamente los {remove.Count} archivos más antiguos de {folder}? Esta acción no se puede deshacer.", "Límite de medios", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
         {
             foreach (var f in remove)
                 DeleteLocal(f.FullName);

@@ -41,7 +41,10 @@ public partial class MainWindow {
   foreach(string filter in new[]{"NVENC H.264*.mp4","NVENC HEVC*.mp4","CPU*.mkv"}){
    var f=new DirectoryInfo(dir).GetFiles(filter).FirstOrDefault();
    if(f==null)continue;
-   PlayClip(f,true);await Task.Delay(1400);
+   var watch=Stopwatch.StartNew();
+   PlayClip(f,true);
+   while(watch.ElapsedMilliseconds<8000 && (player==null||player.State!=LibVLCSharp.Shared.VLCState.Paused))await Task.Delay(20);
+   Log("Tiempo hasta video pausado en editor "+watch.ElapsedMilliseconds+" ms");
    Log("Editor "+Heading.Text);
    Log($"{filter} VLC {player?.State} {player?.Time} {player?.Hwnd} {Notice.Text}");
    ShowPage(4);

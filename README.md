@@ -2,13 +2,14 @@
 
 Captura los últimos segundos de una partida, graba una sesión completa o guarda una región de la pantalla. La aplicación para Windows incluye perfiles por juego, biblioteca, editor y envío opcional a Discord.
 
-**[Descargar Nexo Clips 1.1.0 para Windows x64](https://github.com/jm083333644-sketch/Nexo-Clips/releases/download/v1.1.0/NexoClips-v1.1.0-win-x64.zip)** · [Versiones y SHA256](https://github.com/jm083333644-sketch/Nexo-Clips/releases)
+**[Descargar Nexo Clips 1.2.0 para Windows x64](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.2.0/NexoClips-Setup-1.2.0-win-x64.exe)** · [Versiones y SHA256](https://github.com/Muck0178/Nexo-Clips/releases)
 
 ## Instalación
 
-1. Instala [.NET Desktop Runtime 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0) si aún no lo tienes.
-2. Descarga el ZIP de la versión y extrae la carpeta completa. Incluye FFmpeg, FFprobe y LibVLC.
-3. Abre `Programa/NexoClips.exe`. Esta versión se distribuye sin firma digital.
+1. Si usabas la versión portátil, elige **Salir** en la bandeja de Windows antes de instalar.
+2. Abre **NexoClips-Setup-1.2.0-win-x64.exe** y sigue el asistente. La opción de crear un acceso directo en el escritorio está marcada por defecto.
+3. Abre Nexo Clips desde el escritorio o Inicio. El instalador incluye .NET Desktop, FFmpeg, FFprobe y LibVLC. La versión no tiene firma digital.
+4. Para desinstalar, usa Aplicaciones instaladas de Windows. Tus videos y preferencias se conservan.
 
 | Acción | Atajo inicial |
 | --- | --- |
@@ -18,7 +19,7 @@ Captura los últimos segundos de una partida, graba una sesión completa o guard
 | Iniciar o detener grabación | Ctrl + Shift + R |
 | Seleccionar una región | Ctrl + Shift + S |
 
-![Estudio de Nexo Clips con una señal de prueba](https://raw.githubusercontent.com/jm083333644-sketch/Nexo-Clips/main/Estudio.png)
+![Estudio de Nexo Clips con una señal de prueba](https://raw.githubusercontent.com/Muck0178/Nexo-Clips/main/Estudio.png)
 
 ## Capturar un juego
 
@@ -37,7 +38,7 @@ La barra inferior está disponible en todas las pestañas. Activar clips mantien
 
 La grabación usa espacio temporal en la carpeta de medios para el video y el audio sin comprimir. Al detenerla se genera el archivo final. Deja espacio para ambos. Si la finalización falla, el aviso indica la carpeta temporal que contiene los datos disponibles.
 
-En Biblioteca o en los archivos recientes, pulsa la papelera para eliminar una foto, grabación o clip. También puedes usar Eliminar en la vista previa. Se pide confirmación. El archivo local se envía a la Papelera de Windows. Las copias enviadas a Discord permanecen allí.
+En Biblioteca o en los archivos recientes, pulsa la papelera para eliminar una foto, grabación o clip. También puedes usar Eliminar en la vista previa. Se pide confirmación. **El borrado de medios es permanente y no pasa por la Papelera de Windows.** Las copias enviadas a Discord permanecen allí.
 
 En Biblioteca pulsa Editar sobre un video. Arrastra los extremos de la franja ámbar o usa Marcar inicio y Marcar final desde la posición actual. Elige el volumen de salida o Silencio y usa Probar corte. Exportar copia guarda un MP4 local sin modificar el original ni enviarlo a Discord.
 
@@ -50,7 +51,7 @@ En Biblioteca pulsa Editar sobre un video. Arrastra los extremos de la franja á
 
 ## Atajos
 
-En Ajustes, Compatibilidad con juegos añade una comprobación de las teclas asignadas mientras Nexo está en segundo plano. Último evento indica si el atajo llegó. Si Windows pierde la captura al cambiar el modo de pantalla, Nexo intenta recuperarla hasta tres veces. En equipos con un monitor también prueba Windows Graphics Capture. Al reconectar se reinicia la duración acumulada. Si un atajo está ocupado, cambia la combinación en Ajustes.
+En Ajustes > Avanzado, Compatibilidad con juegos añade una comprobación de las teclas asignadas mientras Nexo está en segundo plano. Ajustes > Atajos > Último evento indica si el atajo llegó. Si Windows pierde la captura al cambiar el modo de pantalla, Nexo intenta recuperarla hasta tres veces. En equipos con un monitor también prueba Windows Graphics Capture. Al reconectar se reinicia la duración acumulada. Si un atajo está ocupado, cambia la combinación en Ajustes.
 
 Pulsa cada botón de Ajustes y presiona la tecla que prefieras, sola o acompañada de Ctrl, Shift, Alt o Win. Esc cancela. Windows reserva algunas combinaciones. Una tecla sola puede dejar de funcionar en otras aplicaciones mientras Nexo esté abierto.
 
@@ -102,14 +103,14 @@ La entrada directa es opcional para evitar conflictos con juegos que usan anti-c
 Se recomienda FFmpeg 9.1 full con gfxcapture, ddagrab y ffprobe. Windows 10 versión 2004 o superior para la comprobación de audio por proceso. La disponibilidad efectiva depende de la compilación de Windows y del dispositivo. NVIDIA con NVENC, AMD AMF o Intel QSV requieren controladores compatibles. CPU H.264 funciona sin codificador dedicado.
 Para los siete diagnósticos compila con dotnet build -c Release -p:QA=true. La publicación normal los excluye. Ejecuta dotnet test NexoClips.Tests/NexoClips.Tests.csproj.
 
-## Versión 1.1.0
+## Versión 1.2.0
 
-Descomprime el ZIP completo y abre Programa/NexoClips.exe. Requiere .NET Desktop Runtime 10 x64. El asistente de inicio se puede omitir. En Ajustes puedes revisar el sistema y los avisos, cambiar el indicador o desactivarlo. El segundo atajo Ctrl + Shift + F7 guarda 15 segundos por defecto, limitado al historial disponible. La actualización automática de la vista previa y el inicio con Windows son opcionales.
+El reproductor se prepara en segundo plano y los ajustes del programa se dividen en General, Atajos, Notificaciones, HUD y Avanzado. El asistente de inicio se puede omitir. En Ajustes puedes revisar el sistema y los avisos, cambiar el indicador o desactivarlo. El segundo atajo Ctrl + Shift + F7 guarda 15 segundos por defecto, limitado al historial disponible. La actualización automática de la vista previa y el inicio con Windows son opcionales.
 
 Con sonidos opcionales y salida predeterminada, la captura del sistema utiliza el audio por proceso con exclusión de Nexo. En salidas específicas se silencian los avisos mientras se captura. Las pistas separadas conservan ambas fuentes, aunque algunos reproductores solo reproducen una a la vez. El corte rápido mantiene todas las pistas sin ajustar volumen y aproxima el inicio al fotograma clave. En Biblioteca, abre el archivo para enviarlo manualmente a Discord. El envío automático se configura por categoría. Puedes impedir que se cambie el avatar. Los límites de tamaño incluyen 19 MB. El registro está en %LOCALAPPDATA%/NexoClips/logs.
 
 ## Publicación
-Ejecuta ./publish.ps1 en PowerShell con .NET SDK, FFmpeg full y ffprobe en PATH. El script espera LICENSE en la raíz de la distribución de FFmpeg. Crea Programa, el ZIP y su SHA256. Para firmar se recomienda NEXO_CERT_THUMBPRINT de un certificado instalado en el almacén personal, o NEXO_CERT_PATH y NEXO_CERT_PASSWORD desde secretos de entorno. NEXO_TIMESTAMP_URL es opcional. Sin credenciales, la versión queda sin firmar. No almacenes secretos en el repositorio.
+Ejecuta ./publish.ps1 en PowerShell con .NET SDK, FFmpeg full y ffprobe en PATH. El script espera LICENSE en la raíz de la distribución de FFmpeg. Requiere Inno Setup 6 con el idioma español. Crea el instalador y su SHA256 en dist/. Para firmar se recomienda NEXO_CERT_THUMBPRINT de un certificado instalado en el almacén personal, o NEXO_CERT_PATH y NEXO_CERT_PASSWORD desde secretos de entorno. NEXO_TIMESTAMP_URL es opcional. Sin credenciales, la versión queda sin firmar. No almacenes secretos en el repositorio.
 
 
 ## Licencia

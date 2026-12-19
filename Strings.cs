@@ -51,9 +51,9 @@ static class Strings
     internal const string Texto47 = "Activar o detener clips";
     internal const string Texto48 = "Iniciar o detener grabación";
     internal const string Texto49 = "Foto de región";
-    internal const string Texto50 = "Límite de medios en GB";
+    internal const string Texto50 = "Límite de almacenamiento (GB)";
     internal const string Texto51 = "Ofrecer limpieza de archivos antiguos";
-    internal const string Texto52 = "Carpeta de medios";
+    internal const string Texto52 = "Carpeta de guardado";
     internal const string Texto53 = "Cambiar carpeta";
     internal const string Texto54 = "Compatibilidad con juegos";
     internal const string Texto55 = "Cerrar con la X";
@@ -84,7 +84,7 @@ static class Strings
     internal const string Texto80 = "Activa los clips, inicia una grabación o selecciona una región para hacer una foto.";
     internal const string Texto81 = "Eliminar";
     internal const string Texto82 = "Espera a que termine la exportación.";
-    internal const string Texto83 = "Enviado a la Papelera · ";
+    internal const string Texto83 = "Eliminado definitivamente · ";
     internal const string Texto84 = "Eliminación cancelada.";
     internal const string Texto85 = "No se pudo eliminar el archivo. ";
     internal const string Texto86 = "Medios locales";
