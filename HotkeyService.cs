@@ -34,7 +34,7 @@ sealed class HotkeyService {
   if(RegisterRawInputDevices(ref device,1,(uint)Marshal.SizeOf<KeyboardDevice>()))rawEnabled=enable;
  }
  static int Modifiers()=>(Down(18)?1:0)|(Down(17)?2:0)|(Down(16)?4:0)|(Down(91)||Down(92)?8:0);
- internal readonly bool[] rawHeld=new bool[5];
+ internal readonly bool[] rawHeld=new bool[6];
  internal void KeyboardInput(IntPtr handle,Action<int> action){
   if(!rawEnabled)return;
   const int header=24;
@@ -54,5 +54,5 @@ sealed class HotkeyService {
  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
  internal static bool Down(int key)=>(GetAsyncKeyState(key)&0x8000)!=0;
  internal readonly Dictionary<int,(int key,int mods)> shortcuts=new();
- internal readonly bool[] held=new bool[5];
+ internal readonly bool[] held=new bool[6];
 }

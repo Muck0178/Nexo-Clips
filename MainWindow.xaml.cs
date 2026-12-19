@@ -115,15 +115,15 @@ public partial class MainWindow : Window {
  Dictionary<int,(int key,int mods)> shortcuts=>keys.shortcuts;
  void RawMode(bool state)=>keys.RawMode(state);
  bool Register(int id,string chord)=>keys.Register(id,chord);
- void Unbind(){RawMode(false);Array.Clear(rawHeld);keyTimer.Stop();shortcuts.Clear();for(int i=1;i<=4;i++)UnregisterHotKey(hwnd,i);}
+ void Unbind(){RawMode(false);Array.Clear(rawHeld);keyTimer.Stop();shortcuts.Clear();for(int i=1;i<=5;i++)UnregisterHotKey(hwnd,i);}
  void Keys(){
   Unbind();
-  var failed=Enumerable.Range(1,4).Where(i=>!Register(i,BindingFor(i))).Select(BindingFor).ToArray();
+  var failed=Enumerable.Range(1,5).Where(i=>!Register(i,BindingFor(i))).Select(BindingFor).ToArray();
   if(cfg.GameKeys){RawMode(true);keyTimer.Start();}
   if(failed.Length>0)Notice.Text="Atajos ocupados · "+string.Join(", ",failed);
   else Notice.Text="Atajos globales disponibles.";
  }
- string BindingFor(int id)=>id switch{1=>cfg.SaveKey,2=>cfg.ToggleKey,3=>cfg.RecordKey,_=>cfg.PhotoKey};
+ string BindingFor(int id)=>id switch{1=>cfg.SaveKey,2=>cfg.ToggleKey,3=>cfg.RecordKey,4=>cfg.PhotoKey,_=>cfg.SecondKey};
  Button BindButton(int id){
   var b=Btn(Shortcut(BindingFor(id)),()=>{});
   b.MinWidth=185;b.FontFamily=new("Consolas");
@@ -153,10 +153,10 @@ public partial class MainWindow : Window {
  }
  void ApplyChord(int vk,ModifierKeys mods){
   string chord=HotkeyService.ApplyChord(vk,mods);
-  if(Enumerable.Range(1,4).Any(i=>i!=editing&&BindingFor(i)==chord)){Tell(Strings.Texto3);return;}
+  if(Enumerable.Range(1,5).Any(i=>i!=editing&&BindingFor(i)==chord)){Tell(Strings.Texto3);return;}
   if(!Register(editing,chord)){Tell(Strings.Texto4);return;}
   UnregisterHotKey(hwnd,editing);
-  if(editing==1)cfg.SaveKey=chord;else if(editing==2)cfg.ToggleKey=chord;else if(editing==3)cfg.RecordKey=chord;else cfg.PhotoKey=chord;
+  if(editing==1)cfg.SaveKey=chord;else if(editing==2)cfg.ToggleKey=chord;else if(editing==3)cfg.RecordKey=chord;else if(editing==4)cfg.PhotoKey=chord;else cfg.SecondKey=chord;
   BuildTransport();
   CancelKey();Commit();
  }
@@ -248,7 +248,7 @@ public partial class MainWindow : Window {
   if(IsVisible && WindowState!=WindowState.Minimized && (armed||movie!=null))Update();
  }
  void Save()=>_=SafeRun("Save",()=>SaveAsync());
- async Task SaveAsync(){
+ async Task SaveAsync(int? seconds=null){
   if(busy)return;
   var r=rec;
   if(r==null){
@@ -264,7 +264,7 @@ public partial class MainWindow : Window {
    if(rec!=r){Tell(Strings.Texto13);Popup(Alert.Failure,Notice.Text,display);return;}
    Tell(Strings.Texto14);
    var folder=cfg.Folder;
-   string path=await Task.Run(()=>r.Save(folder));
+   string path=await Task.Run(()=>r.Save(folder,seconds));
    Saved(path,MediaKind.Clip);
    Popup(Alert.Saved,$"{Math.Max(1,Math.Round(r.SavedSeconds))} s  ·  {name}  ·  {new FileInfo(path).Length/1048576d:N1} MB",display);
 
@@ -368,6 +368,7 @@ public partial class MainWindow : Window {
   diagnostic=Mono(lastAction,13,accent);
   Row(c,Strings.Texto45,diagnostic);
   Row(c,Strings.Texto46,BindButton(1));
+  Row(c,"Segundo clip",Line(Choice(new[]{5,10,15,20,30,45,60,90,120,180,300},cfg.SecondSeconds,v=>{cfg.SecondSeconds=v;Commit();},85),Mono("s"),BindButton(5)),"Hasta la duración disponible en el búfer.");
   Row(c,Strings.Texto47,BindButton(2));
   Row(c,Strings.Texto48,BindButton(3));
   Row(c,Strings.Texto49,BindButton(4));

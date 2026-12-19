@@ -62,6 +62,8 @@ public class Config {
  public bool NotifyError {get;set;}=true;
  public bool GameKeys {get;set;}=false;
  public bool Tray {get;set;}=true;
+ public string SecondKey {get;set;}="Ctrl + Shift + F7";
+ public int SecondSeconds {get;set;}=15;
  public string SaveKey {get;set;}="Ctrl + Shift + F8";
  public string ToggleKey {get;set;}="Ctrl + Shift + F9";
 
@@ -294,7 +296,7 @@ partial class Recorder : IDisposable {
   current.Write(b,i,188);
  }
  public double SavedSeconds {get;private set;}
- public async Task<string> Save(string folder){
+ public async Task<string> Save(string folder,int? seconds=null){
   var work=Directory.CreateTempSubdirectory("Nexo-").FullName;
   string id=Guid.NewGuid().ToString("N")[..6];
   string name=string.Concat(p.Name.Split(Path.GetInvalidFileNameChars()));
@@ -308,7 +310,10 @@ partial class Recorder : IDisposable {
     if(total==0)throw new Exception("Espera al menos un segundo de captura.");
     parts=ring.ToArray();end=last;
     if(complete>0)parts=[..parts,(current.ToArray(),complete,frames-1)];
-    if(parts.Sum(x=>x.frames)>p.Seconds*p.Fps+p.Fps/2)parts=parts.Skip(1).ToArray();
+    int limit=Math.Min(seconds??p.Seconds,p.Seconds)*p.Fps+p.Fps/2;
+    int skip=0,remaining=parts.Sum(x=>x.frames);
+    while(skip<parts.Length-1&&remaining>limit){remaining-=parts[skip++].frames;}
+    parts=parts[skip..];
    }
    double duration=(double)parts.Sum(x=>x.frames)/p.Fps;
    string video=Path.Combine(work,"clip.ts");

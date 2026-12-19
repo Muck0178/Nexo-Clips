@@ -12,7 +12,7 @@ public partial class MainWindow{
   Test("FFmpeg y ffprobe",()=>toolWarning==""&&File.Exists(Tools.Path("ffmpeg.exe"))&&File.Exists(Tools.Path("ffprobe.exe")),"Instala la compilación completa de FFmpeg con gfxcapture.");
   Test("GPU · "+Hardware.Default,()=>!Hardware.Default.StartsWith("CPU"),"Comprueba el controlador gráfico o usa CPU.");
   Test("Codificador · "+Current.Codec,()=>Current.Codec.StartsWith("CPU")||Current.Codec.Split()[0]==Hardware.Default.Split()[0],"Selecciona CPU H.264 o el fabricante correcto.");
-  Test("Atajos",()=>shortcuts.Count>=4,"Cambia las combinaciones ocupadas.");
+  Test("Atajos",()=>shortcuts.Count>=5,"Cambia las combinaciones ocupadas.");
   Test("Audio",()=>new[]{true,false}.All(mic=>{
    if((mic?Current.Mic:Current.Desktop)==0)return true;
    using var device=Endpoint.Resolve(mic,mic?Current.MicrophoneId:Current.OutputId);return device!=null;
