@@ -3,7 +3,7 @@ using System.Threading;
 using System.Windows.Media.Imaging;
 namespace NexoClips;
 
-sealed class LibraryService
+sealed partial class LibraryService
 {
     internal int Count => images.Count;
     readonly Dictionary<string, BitmapImage> images = new();
@@ -81,7 +81,6 @@ sealed class LibraryService
         catch (Exception) { return null; }
         finally { slots.Release(); }
     }
-    internal static string Category(FileInfo f) => f.Extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ? "Fotos" : (f.Name.StartsWith("Grabación - ") || f.Name.StartsWith("Recording - ")) ? "Grabaciones" : "Clips";
     internal static FileInfo[] Files(string folder, string category = "Todos", int count = 100)
     {
         if (!Directory.Exists(folder))
@@ -102,6 +101,7 @@ sealed class LibraryService
     }
     internal void Forget(FileInfo file)
     {
+        if (!File.Exists(file.FullName)) RemoveKind(file.FullName);
         foreach (var key in images.Keys.Where(x => x.StartsWith(file.FullName + "|", StringComparison.OrdinalIgnoreCase)).ToArray())
         {
             images.Remove(key);

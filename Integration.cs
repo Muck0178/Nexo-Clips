@@ -165,12 +165,45 @@ public partial class MainWindow {
    if(libraryPage!=1)throw new Exception("Paging");
    Log("Library paging OK");
   }
-  librarySearch!.Text="NVENC";
+  Click(Children<Button>(Body).Single(b=>b.ToolTip as string=="Search library"));
+  if(!librarySearch!.IsKeyboardFocused)throw new Exception("Search button did not focus the field");
+  librarySearch.Text="NVENC";
   await Task.Delay(550);
   if(searchText!="NVENC" || librarySearch?.Text!="NVENC")throw new Exception("Live search");
   Click(Children<Button>(Body).Single(b=>b.Content as string=="Clear"));
   if(searchText!="")throw new Exception("Clear filter");
-  Log("Live search and clear OK");
+  Log("Search icon, live search and clear OK");
+  var photo=Directory.GetFiles(dir,"startup.png").Single();
+  string example=Path.Combine(dir,"RenameExample.png");
+  File.Copy(photo,example);
+  librarySearch!.Text="RenameExample";
+  await Task.Delay(750);
+  var pencil=Children<Button>(Body).Single(x=>x.ToolTip as string=="Rename · RenameExample.png");
+  Exception? renameError=null;
+  _=Dispatcher.InvokeAsync(()=>
+  {
+   var dialog=Application.Current.Windows.OfType<Window>().FirstOrDefault(w=>w.Owner==this && w.Title=="Rename");
+   try
+   {
+    if(dialog==null)throw new Exception("Missing rename dialog");
+    var name=Children<TextBox>(dialog).Single();
+    var saveName=Children<Button>(dialog).Single(x=>x.IsDefault);
+    name.Text="startup";
+    Click(saveName);
+    if(!dialog.IsVisible || !File.Exists(example))throw new Exception("Duplicate name accepted");
+    name.Text="New screenshot";
+    Click(saveName);
+   }
+   catch(Exception ex){renameError=ex;}
+   finally{if(dialog?.IsVisible==true)dialog.Close();}
+  },DispatcherPriority.Background);
+  Click(pencil);
+  if(renameError!=null)throw renameError;
+  await Task.Delay(700);
+  if(File.Exists(example)||!File.Exists(Path.Combine(dir,"New screenshot.png"))||searchText!=""||
+     !Children<Button>(Body).Any(x=>x.ToolTip as string=="New screenshot.png"))throw new Exception("Rename refresh");
+  Snapshot("library-renamed");
+  Log("Pencil, duplicate protection and renamed result OK");
   foreach(string filter in new[]{"NVENC H.264*.mp4","NVENC HEVC*.mp4","CPU*.mkv"}){
    var f=new DirectoryInfo(dir).GetFiles(filter).FirstOrDefault();
    if(f==null)continue;

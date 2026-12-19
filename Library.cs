@@ -71,14 +71,6 @@ public partial class MainWindow
     void LibraryKeys(object sender, KeyEventArgs e)
     {
         if (UpdateBlocked || editing != 0 || e.Handled) return;
-        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
-        {
-            if (viewingMedia || page != 4) ShowPage(4);
-            librarySearch?.Focus();
-            librarySearch?.SelectAll();
-            e.Handled = true;
-            return;
-        }
         if (Keyboard.Modifiers != ModifierKeys.None || !viewingMedia || Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return;
         if (e.Key == Key.Escape)
         {
@@ -279,7 +271,19 @@ public partial class MainWindow
         try
         {
             var selected = new HashSet<string>();
-            var search = librarySearch = new TextBox { Text = searchText, Width = 212, Foreground = Brushes.White, Background = ColorOf("#171819"), Padding = new(6), ToolTip = "Ctrl + F" };
+            var search = librarySearch = new TextBox { Text = searchText, Width = 196, Foreground = Brushes.White, Background = ColorOf("#171819"), Padding = new(6), VerticalContentAlignment = VerticalAlignment.Center, BorderThickness = new(0), Height = 32 };
+            var find = Btn("", () => { search.Focus(); search.SelectAll(); });
+            find.ToolTip = Local("Buscar en la biblioteca", "Search library");
+            System.Windows.Automation.AutomationProperties.SetName(find, (string)find.ToolTip);
+            System.Windows.Automation.AutomationProperties.SetName(search, (string)find.ToolTip);
+            find.Content = Glyph("\uE721", 16);
+            find.Width = find.Height = 32;
+            find.Padding = new(0);
+            var field = new StackPanel { Orientation = Orientation.Horizontal };
+            field.Children.Add(find);
+            field.Children.Add(search);
+            var searchBox = new Border { BorderThickness = new(1), BorderBrush = ColorOf("#545556"), CornerRadius = new(3), Child = field };
+            search.IsKeyboardFocusedChanged += (_, _) => searchBox.BorderBrush = ColorOf(search.IsKeyboardFocused ? accent : "#545556");
             var clear = Btn(Local("Limpiar", "Clear"), () => { search.Clear(); ApplySearch(); });
             clear.IsEnabled = search.Text.Length != 0;
             search.TextChanged += (_, _) =>
@@ -313,7 +317,7 @@ public partial class MainWindow
                 catch (Exception ex) { Log.Write("Borrado", ex); Tell(ex.Message); }
                 ShowPage(4);
             };
-            Row(c, Local("Nombre o juego", "Name or game"), Line(search, clear, Choice(new[] { "Fecha", "Tamaño", "Juego" }, sort, x => { sort = x; libraryPage = 0; ShowPage(4); }, 110), erase));
+            Row(c, Local("Nombre o juego", "Name or game"), Line(searchBox, clear, Choice(new[] { "Fecha", "Tamaño", "Juego" }, sort, x => { sort = x; libraryPage = 0; ShowPage(4); }, 110), erase));
             int version = playerVersion;
             var (folder, category, query, ordering) = (cfg.Folder, filter, searchText, sort);
             var matches = await Task.Run(() =>
@@ -322,6 +326,13 @@ public partial class MainWindow
                 return (ordering == "Tamaño" ? source.OrderByDescending(f => f.Length) : ordering == "Juego" ? source.OrderBy(f => f.Name.Replace("Grabación - ", "").Replace("Recording - ", "")) : source).ToArray();
             });
             if (playerVersion != version) return;
+            var reveal = revealMedia;
+            revealMedia = null;
+            if (reveal != null)
+            {
+                int index = Array.FindIndex(matches, f => f.FullName.Equals(reveal, StringComparison.OrdinalIgnoreCase));
+                if (index >= 0) libraryPage = index / PageSize;
+            }
             int pages = Math.Max(1, (matches.Length + PageSize - 1) / PageSize);
             libraryPage = Math.Clamp(libraryPage, 0, pages - 1);
             var files = matches.Skip(libraryPage * PageSize).Take(PageSize).ToArray();
@@ -362,11 +373,11 @@ public partial class MainWindow
                 var caption = T(Path.GetFileNameWithoutExtension(f.Name), 14, "White", true);
                 caption.TextWrapping = TextWrapping.NoWrap;
                 caption.TextTrimming = TextTrimming.CharacterEllipsis;
-                caption.Margin = new(5, 9, 5, 4);
+                caption.Margin = new(5, 9, 40, 4);
                 card.Children.Add(caption);
                 var weight = f.Length < 104858 ? $"{Math.Max(1, f.Length / 1024)} KB" : $"{f.Length / 1048576.0:N1} MB";
                 var info = Mono($"{f.LastWriteTime:dd/MM HH:mm}   ·   {weight}   ·   {f.Extension[1..].ToUpper()}", 12, dim);
-                info.Margin = new(5, 0, 0, 5);
+                info.Margin = new(5, 0, 40, 5);
                 card.Children.Add(info);
                 var button = Btn("", () => PlayClip(f));
                 button.Content = card;
@@ -377,6 +388,15 @@ public partial class MainWindow
                 button.Background = ColorOf("#232527");
                 var tile = new Grid();
                 tile.Children.Add(button);
+                var rename = Btn("", () => RenameFromLibrary(f));
+                rename.ToolTip = Local("Cambiar nombre", "Rename") + " · " + f.Name;
+                System.Windows.Automation.AutomationProperties.SetName(rename, (string)rename.ToolTip);
+                rename.Content = Glyph("\uE70F", 14);
+                rename.Padding = new(8);
+                rename.HorizontalAlignment = HorizontalAlignment.Right;
+                rename.VerticalAlignment = VerticalAlignment.Bottom;
+                rename.Margin = new(0, 0, 23, 29);
+                tile.Children.Add(rename);
                 var check = new CheckBox { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 20, 66, 0), ToolTip = Local("Seleccionar", "Select") };
                 check.Click += (_, _) => { if (check.IsChecked == true) selected.Add(f.FullName); else selected.Remove(f.FullName); erase.IsEnabled = selected.Count > 0;
                     erase.Content = Local("Eliminar selección", "Delete selection") + (selected.Count > 0 ? $" ({selected.Count})" : ""); };
@@ -403,6 +423,11 @@ public partial class MainWindow
                 remove.Margin = new(0, 14, 24, 0);
                 tile.Children.Add(remove);
                 grid.Children.Add(tile);
+                if (f.FullName.Equals(reveal, StringComparison.OrdinalIgnoreCase))
+                {
+                    caption.Foreground = ColorOf(accent);
+                    tile.Loaded += (_, _) => { if (version == playerVersion) tile.BringIntoView(); };
+                }
                 if (items.Count % 10 == 0)
                 {
                     await Dispatcher.Yield(DispatcherPriority.Background);

@@ -89,6 +89,44 @@ public class Core
         Assert.Equal("Ctrl + Alt + K", HotkeyService.ApplyChord(75, ModifierKeys.Control | ModifierKeys.Alt));
     }
     [Fact]
+    public void RenameKeepsFileAndCategory()
+    {
+        var original = Config.Root;
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            Config.Root = dir.FullName;
+            foreach (var (oldName, input, expected, category) in new[]
+            {
+                ("Recording - game.mp4", "Final 1.mp4", "Final 1.mp4", "Grabaciones"),
+                ("Grabación - 2.mkv", "Récord", "Récord.mkv", "Grabaciones"),
+                ("general.mp4", "Recording - highlights", "Recording - highlights.mp4", "Clips"),
+                ("Photo.png", "Partida 1", "Partida 1.png", "Fotos")
+            })
+            {
+                var source = Path.Combine(dir.FullName, oldName);
+                File.WriteAllText(source, "original");
+                var target = LibraryService.RenameMedia(new FileInfo(source), input);
+                Assert.False(File.Exists(source));
+                Assert.Equal(expected, Path.GetFileName(target));
+                Assert.Equal("original", File.ReadAllText(target));
+                Config.Root = Path.Combine(dir.FullName, "other");
+                LibraryService.Category(new FileInfo("other.mp4"));
+                Config.Root = dir.FullName;
+                Assert.Equal(category, LibraryService.Category(new FileInfo(target)));
+                Assert.Contains(LibraryService.Files(dir.FullName, category), f => f.FullName == target);
+            }
+            var video = new FileInfo(Path.Combine(dir.FullName, "Final 1.mp4"));
+            Assert.Throws<IOException>(() => LibraryService.RenameMedia(video, "Recording - highlights"));
+            foreach (string name in new[] { "", " ", "../escape", @"..\escape", "CON", "NUL.txt", "end.", "x.tmp.y", "A:B", "a?b" })
+                Assert.Throws<System.ArgumentException>(() => LibraryService.RenameMedia(video, name));
+            Assert.Equal("original", File.ReadAllText(video.FullName));
+            var renamed = LibraryService.RenameMedia(video, "Final 2");
+            Assert.Equal("Grabaciones", LibraryService.Category(new FileInfo(renamed)));
+        }
+        finally { Config.Root = original; dir.Delete(true); }
+    }
+    [Fact]
     public void Migration()
     {
         var original = Config.Root;

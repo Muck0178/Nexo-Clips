@@ -196,8 +196,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Actualizaciones con progreso y reinicio automático.\n• Búsqueda instantánea y páginas en la biblioteca.\n• Atajos de reproducción y volumen guardado.",
-                "• In-app update progress and automatic restart.\n• Instant search and pages in the library.\n• Playback shortcuts and remembered volume.");
+                "• Cambia el nombre de clips, grabaciones y fotos desde el lápiz de cada archivo.\n• Pulsa la lupa para buscar en toda la biblioteca.",
+                "• Rename clips, recordings and screenshots with the pencil beside each file.\n• Select the magnifying glass to search your entire library.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

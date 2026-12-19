@@ -46,9 +46,9 @@ The replay buffer uses RAM. Saving remuxes the video without re-encoding. The pr
 
 ## Storage and sharing
 
-Media defaults to `Videos\Nexo Clips`. Change the folder under **Settings → General**. The library shows MP4, MKV and PNG files in pages of 48. Press **Ctrl + F** to search across all pages. Results update as you type. Press **Esc** in the search field to clear it.
+Media defaults to `Videos\Nexo Clips`. Change the folder under **Settings → General**. The library shows MP4, MKV and PNG files in pages of 48. Click the **magnifying glass** in Library to search across all pages. Results update as you type. Press **Esc** in the search field to clear it.
 
-During playback, **Space** toggles pause, **← / →** jump five seconds, **M** toggles mute and **Esc** returns to the previous view. The player remembers your volume separately from capture levels.
+Click the **pencil** beside a file name to rename the original on disk. Press **Enter** to save or **Esc** to cancel. The extension stays fixed and existing files are never overwritten. Nexo remembers which renamed videos are recordings on this PC.\n\nDuring playback, **Space** toggles pause, **← / →** jump five seconds, **M** toggles mute and **Esc** returns to the previous view. The player remembers your volume separately from capture levels.
 
 Preferences and logs are in `%LOCALAPPDATA%\NexoClips`.
 

@@ -13,6 +13,7 @@ namespace NexoClips;
 public partial class MainWindow
 {
     CancellationTokenSource transfers = new();
+    readonly List<string> uploading = new();
     int pending;
     string delivery = "";
     void Saved(string path, MediaKind kind)
@@ -38,6 +39,7 @@ public partial class MainWindow
     async Task UploadAsync(string path)
     {
         var token = transfers.Token;
+        uploading.Add(path);
         pending++;
         Update();
         try
@@ -47,7 +49,7 @@ public partial class MainWindow
         catch (OperationCanceledException) { delivery = token.IsCancellationRequested ? Local("Envío cancelado", "Upload canceled") : Local("Tiempo agotado en Discord", "Discord timed out"); }
         catch (InvalidDataException e) { delivery = e.Message; }
         catch { delivery = Local("No se pudo enviar a Discord", "Could not send to Discord"); }
-        finally { pending--; Update(); }
+        finally { uploading.Remove(path); pending--; Update(); }
         if (!token.IsCancellationRequested)
         {
             Tell(delivery + "   /   " + Path.GetFileName(path));
