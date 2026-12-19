@@ -4,8 +4,8 @@ namespace NexoClips;
 
 static class DeliveryCopy {
  static async Task<string> Tool(string exe,CancellationToken cancel,params string[] args){
-  var local=Path.Combine(AppContext.BaseDirectory,exe);
-  var options=new ProcessStartInfo(File.Exists(local)?local:exe){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true};
+
+  var options=new ProcessStartInfo(Tools.Path(exe)){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true};
   foreach(string arg in args)options.ArgumentList.Add(arg);
   using var process=Process.Start(options)!;
   using var registration=cancel.Register(()=>{try{process.Kill();}catch{}});

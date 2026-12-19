@@ -174,8 +174,8 @@ partial class Recorder : IDisposable {
  public string? AudioError=>audio.Select(a=>a.sound.Failed).FirstOrDefault(x=>x!=null);
  volatile bool stopping;
  static Process Run(string args,bool pipe,bool manual=false){
-  var local=Path.Combine(AppContext.BaseDirectory,"ffmpeg.exe");
-  return Process.Start(new ProcessStartInfo(File.Exists(local)?local:"ffmpeg.exe","-hide_banner -loglevel error "+(manual?"-stdin ":"-nostdin ")+args){
+
+  return Process.Start(new ProcessStartInfo(Tools.Path("ffmpeg.exe"),"-hide_banner -loglevel error "+(manual?"-stdin ":"-nostdin ")+args){
    CreateNoWindow=true,UseShellExecute=false,RedirectStandardInput=manual,RedirectStandardOutput=pipe,RedirectStandardError=true
   })!;
  }

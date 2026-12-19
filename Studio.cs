@@ -146,8 +146,8 @@ partial class Recorder {
  public async Task<BitmapImage> Snapshot(){
   (byte[] bytes,int size,int frames) part;
   lock(ring){if(ring.Count==0)throw new Exception("Espera al primer segundo completo.");part=ring.Last();}
-  var local=System.IO.Path.Combine(AppContext.BaseDirectory,"ffmpeg.exe");
-  using var ff=Process.Start(new ProcessStartInfo(File.Exists(local)?local:"ffmpeg.exe","-v error -f mpegts -i pipe:0 -frames:v 1 -vf scale=960:-2 -c:v mjpeg -f image2pipe pipe:1"){RedirectStandardInput=true,RedirectStandardOutput=true,UseShellExecute=false,CreateNoWindow=true})!;
+
+  using var ff=Process.Start(new ProcessStartInfo(Tools.Path("ffmpeg.exe"),"-v error -f mpegts -i pipe:0 -frames:v 1 -vf scale=960:-2 -c:v mjpeg -f image2pipe pipe:1"){RedirectStandardInput=true,RedirectStandardOutput=true,UseShellExecute=false,CreateNoWindow=true})!;
   using var result=new MemoryStream();
   var read=ff.StandardOutput.BaseStream.CopyToAsync(result);
   try{await ff.StandardInput.BaseStream.WriteAsync(part.bytes.AsMemory(0,part.size));}catch(IOException){}

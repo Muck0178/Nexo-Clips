@@ -14,8 +14,8 @@ public partial class MainWindow {
   string result=Path.Combine(source.DirectoryName!,prefix+$"Edición {DateTime.Now:yyyy-MM-dd HH-mm-ss} "+Guid.NewGuid().ToString("N")[..6]+".mp4");
   var temp=result+".tmp.mp4";
   static string Seconds(long ms)=>(ms/1000d).ToString("0.000",CultureInfo.InvariantCulture);
-  var local=Path.Combine(AppContext.BaseDirectory,"ffmpeg.exe");
-  var options=new ProcessStartInfo(File.Exists(local)?local:"ffmpeg.exe"){
+
+  var options=new ProcessStartInfo(Tools.Path("ffmpeg.exe")){
    CreateNoWindow=true,UseShellExecute=false,RedirectStandardError=true,
    ArgumentList={"-nostdin","-v","error","-ss",Seconds(start),"-i",source.FullName,"-t",Seconds(end-start),"-map","0:v:0","-c:v","libx264","-threads","4","-preset","veryfast","-crf","18","-vf","pad=ceil(iw/2)*2:ceil(ih/2)*2","-pix_fmt","yuv420p","-movflags","+faststart"}
   };

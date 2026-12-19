@@ -30,8 +30,8 @@ public partial class MainWindow {
    if(Category(f)=="Fotos"){
     var photo=LoadPhoto(f,480);if(images.Count>=100)images.Remove(images.Keys.First());images[key]=photo;image.Source=photo;return;
    }
-   var local=Path.Combine(AppContext.BaseDirectory,"ffmpeg.exe");
-   using var ff=Process.Start(new ProcessStartInfo(File.Exists(local)?local:"ffmpeg.exe"){
+
+   using var ff=Process.Start(new ProcessStartInfo(Tools.Path("ffmpeg.exe")){
     UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,
     ArgumentList={"-v","error","-nostdin","-threads","2","-ss","0.1","-i",f.FullName,"-frames:v","1","-vf","scale=480:-2","-f","image2pipe","-c:v","mjpeg","pipe:1"}
    })!;
