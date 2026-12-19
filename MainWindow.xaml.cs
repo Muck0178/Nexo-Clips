@@ -67,6 +67,7 @@ public partial class MainWindow : Window {
  public MainWindow(){
   Loaded+=(_,_)=>{if(BackgroundClose&&Config.Warning!=null){Tell(Config.Warning);Popup(Alert.Failure,Config.Warning);}};
   Loaded+=(_,_)=>{if(BackgroundClose)_=SafeRun("Inicio",InspectTools);};
+  Loaded+=(_,_)=>{if(BackgroundClose)Intro();};
   InitializeComponent();BuildTransport();
   PreviewKeyDown+=RecordKey;
   Deactivated+=(_,_)=>CancelKey();
@@ -167,7 +168,7 @@ public partial class MainWindow : Window {
   try{cfg.Write();Tell(Strings.Texto5);}catch(Exception e){Tell(e.Message);}
   nextScan=0;
   if(armed){Sync();if(rec==null)Tell(Strings.Texto6);}
-  if(refresh)ShowPage(page);
+  if(refresh){if(welcome!=0)Guide();else ShowPage(page);}
   Update();
  }
  IntPtr tracked;
