@@ -28,6 +28,19 @@ public partial class MainWindow {
   if(!token.IsCancellationRequested)image.Source=result;
  }
  FileInfo[] Files(string category="Todos",int count=100)=>LibraryService.Files(cfg.Folder,category,count);
+ string searchText="",sort="Fecha";
+ static readonly SemaphoreSlim probeSlots=new(2);
+ async Task DurationLabel(FileInfo f,TextBlock label,CancellationToken token){
+  await probeSlots.WaitAsync(token);
+  try{
+   var value=await DeliveryCopy.Tool("ffprobe.exe",token,"-v","error","-show_entries","format=duration","-of","csv=p=0",f.FullName);
+   if(double.TryParse(value,System.Globalization.CultureInfo.InvariantCulture,out double seconds))label.Text=TimeLabel((long)(seconds*1000));
+  }catch(OperationCanceledException){}catch(Exception e){Log.Write("Duración",e);}finally{probeSlots.Release();}
+ }
+ void Share(FileInfo f){
+  if(cfg.Webhook==""){Tell("Configura un webhook en Discord.");return;}
+  if(MessageBox.Show(this,"¿Enviar "+f.Name+" al canal configurado en Discord?","Compartir",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)Upload(f.FullName);
+ }
  string filter="Todos";
  void Recent(StackPanel list)=>_=SafeRun("Recent",()=>RecentAsync(list));
  async Task RecentAsync(StackPanel list){
@@ -82,7 +95,21 @@ public partial class MainWindow {
   var c=Card();
   Row(c,Strings.Texto86,Line(Choice(new[]{"Todos","Clips","Grabaciones","Fotos"},filter,v=>{filter=v;ShowPage(4);},130),Btn(Strings.Texto87,()=>ShowPage(4)),Btn(Strings.Texto68,()=>Open(Directory.CreateDirectory(cfg.Folder).FullName),true)),cfg.Folder);
   try{
-   var files=Files(filter);
+   var selected=new HashSet<string>();
+   var search=new TextBox{Text=searchText,Width=210,Foreground=Brushes.White,Background=ColorOf("#171819"),Padding=new(6)};
+   void Find(){searchText=search.Text.Trim();ShowPage(4);}
+   search.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter)Find();};
+   var erase=Btn("Eliminar selección",()=>{});
+   erase.IsEnabled=false;
+   erase.Click+=(_,_)=>{
+    if(MessageBox.Show(this,$"¿Mover {selected.Count} archivos a la Papelera?","Biblioteca",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+    try{foreach(var path in selected)if(path!=editingPath){DeleteLocal(path);library.Forget(new FileInfo(path));}}
+    catch(Exception ex){Log.Write("Borrado",ex);Tell(ex.Message);}
+    ShowPage(4);
+   };
+   Row(c,"Nombre o juego",Line(search,Btn("Buscar",Find),Choice(new[]{"Fecha","Tamaño","Juego"},sort,x=>{sort=x;ShowPage(4);},110),erase));
+   var source=Files(filter,int.MaxValue).Where(f=>f.Name.Contains(searchText,StringComparison.OrdinalIgnoreCase));
+   var files=(sort=="Tamaño"?source.OrderByDescending(f=>f.Length):sort=="Juego"?source.OrderBy(f=>f.Name.Replace("Grabación - ","")):source).Take(100).ToArray();
    if(files.Length==0){var blank=Card();blank.Children.Add(T(Strings.Texto88,15,"White",true));return;}
    var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=Body.ActualWidth>=740?3:2};
    grid.SizeChanged+=(_,_)=>grid.Columns=grid.ActualWidth>=740?3:2;
@@ -108,7 +135,12 @@ public partial class MainWindow {
     button.Padding=new(8);button.Margin=new(0,0,10,12);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
     button.Background=ColorOf("#232527");
     var tile=new Grid();tile.Children.Add(button);
+    var check=new CheckBox{HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,20,66,0),ToolTip="Seleccionar"};
+    check.Click+=(_,_)=>{if(check.IsChecked==true)selected.Add(f.FullName);else selected.Remove(f.FullName);erase.IsEnabled=selected.Count>0;};
+    tile.Children.Add(check);
     if(Category(f)!="Fotos"){
+     var length=Mono("",12);length.Background=Brushes.Black;length.HorizontalAlignment=HorizontalAlignment.Right;length.VerticalAlignment=VerticalAlignment.Bottom;length.Margin=new(6);frame.Children.Add(length);
+     _=SafeRun("Duración",()=>DurationLabel(f,length,token));
      var cut=Btn(Strings.Texto41,()=>PlayClip(f,true));cut.HorizontalAlignment=HorizontalAlignment.Left;cut.VerticalAlignment=VerticalAlignment.Top;
      cut.Margin=new(14,14,0,0);cut.Padding=new(10,6,10,6);tile.Children.Add(cut);
     }
@@ -124,7 +156,7 @@ public partial class MainWindow {
   showingStudio=false;ClosePlayer();Body.Children.Clear();Scroll.ScrollToTop();Heading.Text="Vista previa";
   var top=Card();
   var edit=Btn(Strings.Texto41,()=>{},true);if(Category(file)=="Fotos")edit.Visibility=Visibility.Collapsed;
-  Row(top,Path.GetFileNameWithoutExtension(file.Name),Line(edit,RemoveButton(file,false),Btn(page==0?"Volver al estudio":"Volver a biblioteca",()=>ShowPage(page))),file.LastWriteTime.ToString("g"));
+  Row(top,Path.GetFileNameWithoutExtension(file.Name),Line(edit,Btn("Enviar a Discord",()=>Share(file)),RemoveButton(file,false),Btn(page==0?"Volver al estudio":"Volver a biblioteca",()=>ShowPage(page))),file.LastWriteTime.ToString("g"));
   try{
    if(Category(file)=="Fotos"){
     var image=LoadPhoto(file);
