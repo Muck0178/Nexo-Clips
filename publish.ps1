@@ -15,3 +15,23 @@ foreach($file in 'NexoClips.exe','ffmpeg.exe','ffprobe.exe','libvlc\win-x64\libv
  if(!(Test-Path -LiteralPath (Join-Path Programa $file) -PathType Leaf)){throw "Falta $file"}
 }
 if(Get-ChildItem Programa -Recurse -File | Where-Object {$_.Name -match '\.pdb$|\.pfx$|\.user$|\.Tests\.dll$|^config\.json'}){throw 'Contenido no distribuible'}
+
+function Set-NexoSignature {
+ $sdk=Get-Command signtool.exe -ErrorAction SilentlyContinue
+ if($sdk){$tool=$sdk.Source}else{
+ $tool=Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+ }
+ if(!$tool){throw 'Instala SignTool desde Windows SDK'}
+ $timestamp=if($env:NEXO_TIMESTAMP_URL){$env:NEXO_TIMESTAMP_URL}else{'http://timestamp.digicert.com'}
+ $arguments=@('sign','/fd','SHA256','/tr',$timestamp,'/td','SHA256')
+ if($env:NEXO_CERT_THUMBPRINT){
+  $arguments+=@('/sha1',$env:NEXO_CERT_THUMBPRINT)
+ }else{
+  $arguments+=@('/f',$env:NEXO_CERT_PATH)
+  if($env:NEXO_CERT_PASSWORD){$arguments+=@('/p',$env:NEXO_CERT_PASSWORD)}
+ }
+ & $tool @arguments $exe
+ if($LASTEXITCODE){throw 'Falló Authenticode'}
+ & $tool verify /pa /v $exe
+ if($LASTEXITCODE -or !(Get-AuthenticodeSignature -LiteralPath $exe).TimeStamperCertificate){throw 'Firma o sello de tiempo inválido'}
+}
