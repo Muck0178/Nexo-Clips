@@ -13,7 +13,7 @@ public partial class MainWindow : Window {
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
- [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out int id);
+
  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int val,int len);
  readonly Config cfg=Config.Read();
  readonly Forms.NotifyIcon tray=new(){Text="Nexo Clips",Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)};
@@ -177,20 +177,6 @@ public partial class MainWindow : Window {
  }
  IntPtr tracked;
  int processId;
- static bool Matches(Profile profile,Process app){
-  try{return app.ProcessName.Equals(profile.Exe,StringComparison.OrdinalIgnoreCase) &&
-   (profile.ExePath==""||profile.ExePath.Equals(app.MainModule?.FileName,StringComparison.OrdinalIgnoreCase));}
-  catch{return false;}
- }
- static (IntPtr window,int pid) Locate(Profile profile){
-  var apps=Process.GetProcessesByName(profile.Exe);
-  try{
-   foreach(var app in apps){
-    try{if(Matches(profile,app)&&app.MainWindowHandle!=0)return (app.MainWindowHandle,app.Id);}catch{}
-   }
-  }finally{foreach(var app in apps)app.Dispose();}
-  return default;
- }
  bool StillOpen(){
   if(tracked==0)return false;
   GetWindowThreadProcessId(tracked,out int id);

@@ -7,51 +7,12 @@ using Forms=System.Windows.Forms;
 namespace NexoClips;
 
 public partial class MainWindow {
- delegate bool Visit(IntPtr window,IntPtr state);
- [DllImport("user32.dll")] static extern bool EnumWindows(Visit callback,IntPtr state);
- [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
- [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window,StringBuilder buffer,int length);
- [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window,int attr,out int value,int size);
- sealed record Source(IntPtr Handle,int Pid,string Exe,string Title){
-  public bool Open {
-   get{GetWindowThreadProcessId(Handle,out int id);return id==Pid&&id!=0;}
-  }
- }
  Source? pinned,automatic;
  Dictionary<int,Source> known=new();
  long nextScan;
  bool scanning;
  long detectedUntil;
  TextBlock? sourceHint;
- static List<Source> Windows(bool includeSelf=false){
-  var result=new List<Source>();
-  EnumWindows((w,_)=>{
-   try{
-    GetWindowThreadProcessId(w,out int id);
-    if(!includeSelf&&id==Environment.ProcessId||!IsWindowVisible(w))return true;
-    if(DwmGetWindowAttribute(w,14,out int hidden,4)==0&&hidden!=0)return true;
-    var buffer=new StringBuilder(512);
-    if(GetWindowText(w,buffer,buffer.Capacity)==0)return true;
-    using var app=Process.GetProcessById(id);
-    if(app.ProcessName!="ApplicationFrameHost"&&buffer.ToString()=="Program Manager")return true;
-    result.Add(new(w,id,app.ProcessName,buffer.ToString()));
-   }catch{}
-   return true;
-  },0);
-  return result;
- }
- static List<Source> Scan(Profile[] profiles){
-  List<Source> found=[];
-  foreach(var profile in profiles)foreach(var app in Process.GetProcessesByName(profile.Exe)){
-   using(app){
-    try{
-     var p=Matches(profile,app)?profile:null;
-     if(p!=null&&app.MainWindowHandle!=0)found.Add(new(app.MainWindowHandle,app.Id,p.Exe,p.Name));
-    }catch{}
-   }
-  }
-  return found;
- }
  void Detect()=>_=SafeRun("Detect",()=>DetectAsync());
  async Task DetectAsync(){
   if(pinned!=null&&!pinned.Open){
