@@ -30,6 +30,7 @@ public record Profile {
  public string OutputId {get;set;}="";
  public int Mic {get;set;}
  public string Container {get;set;}="mp4";
+ public bool Separate {get;set;}
  public int OffsetMs {get;set;}
  public int Delay {get;set;}
 }
@@ -297,7 +298,8 @@ partial class Recorder : IDisposable {
     idx++;
     mix+=$"[{idx}:a]volume={a.volume}/100[a{idx}];";
    }
-   if(idx>0)args+=$"-filter_complex \"{mix}"+(idx==2?"[a1][a2]amix=inputs=2:normalize=0":"[a1]anull")+"\" -c:a aac -b:a 192k ";
+   if(idx==2&&p.Separate)args+=$"-filter_complex \"{mix.TrimEnd(';')}\" -map \"[a1]\" -map \"[a2]\" -metadata:s:a:0 title=Juego -metadata:s:a:1 title=Mic -c:a aac -b:a 192k ";
+   else if(idx>0)args+=$"-filter_complex \"{mix}"+(idx==2?"[a1][a2]amix=inputs=2:normalize=0":"[a1]anull")+"\" -c:a aac -b:a 192k ";
    using(var f=File.Create(video))foreach(var part in parts)await f.WriteAsync(part.bytes.AsMemory(0,part.size));
    using var ff=Run(args+$"-map 0:v -c:v copy \"{partial}\"",false);
    string err=await ff.StandardError.ReadToEndAsync();

@@ -27,7 +27,7 @@ public partial class MainWindow {
    list[list.IndexOf("libx264")]="h264_nvenc";list[list.IndexOf("veryfast")]="p4";list[list.IndexOf("-crf")]="-cq";
   }
   if(!fast&&volume>0){
-   foreach(var arg in new[]{"-map","0:a:0?","-c:a","aac","-b:a","192k","-af","volume="+volume+"/100"})options.ArgumentList.Add(arg);
+   foreach(var arg in new[]{"-map","0:a?","-c:a","aac","-b:a","192k","-af","volume="+volume+"/100"})options.ArgumentList.Add(arg);
   }else if(!fast)options.ArgumentList.Add("-an");
   options.ArgumentList.Add(temp);
   try{

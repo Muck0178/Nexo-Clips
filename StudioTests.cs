@@ -36,7 +36,7 @@ static class StudioTests {
    MainWindow.DeleteLocal(disposable);
    if(File.Exists(disposable))throw new IOException("Delete failed");
    Log("Delete OK");
-   var p=new Profile{Seconds=2,Rate=4,Fps=30,Mic=50};
+   var p=new Profile{Seconds=2,Rate=4,Fps=30,Mic=50,Separate=true};
    using var r=new Recorder(p,true);
    var m=new Recorder(p,true,destination:dir);
    await Task.Delay(4500);

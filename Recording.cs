@@ -24,7 +24,8 @@ partial class Recorder {
     args+=$"-f f32le -ar 48000 -ac {channels} -i \"{raw}\" ";
     graph+=$"[{i+1}:a]volume={volumes[i]}/100,apad[a{i}];";
    }
-   if(volumes.Length>0)args+="-filter_complex \""+graph+(volumes.Length==2?"[a0][a1]amix=inputs=2:normalize=0":"[a0]anull")+"\" -c:a aac -b:a 192k -shortest ";
+   if(volumes.Length==2&&p.Separate)args+=$"-filter_complex \"{graph.TrimEnd(';')}\" -map \"[a0]\" -map \"[a1]\" -metadata:s:a:0 title=Juego -metadata:s:a:1 title=Mic -c:a aac -b:a 192k -shortest ";
+   else if(volumes.Length>0)args+="-filter_complex \""+graph+(volumes.Length==2?"[a0][a1]amix=inputs=2:normalize=0":"[a0]anull")+"\" -c:a aac -b:a 192k -shortest ";
    using var mux=Run(args+$"-map 0:v -c:v copy \"{tmp}\"",false);
    var error=await mux.StandardError.ReadToEndAsync();
    await mux.WaitForExitAsync();

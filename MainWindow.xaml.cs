@@ -310,6 +310,7 @@ public partial class MainWindow : Window {
    Row(c,"Segundos después del atajo",Pick([0,1,2,3,5],p.Delay,x=>p.Delay=x),"Se incluyen dentro de la duración elegida en Inicio.");
   }else{
    DevicePanel(c,p);
+   Row(c,"Pistas separadas",Flag(p.Separate,x=>{p.Separate=x;Commit();}),"Juego o sistema y micrófono en pistas independientes.");
    Row(c,"Desfase de audio (ms)",Choice(Enumerable.Range(-300,601),p.OffsetMs,x=>{p.OffsetMs=x;Commit();}),"Valores positivos retrasan el audio.");c=Card();
    c.Children.Add(T("Configuración de audio",16,"White",true));
    foreach(bool mic in new[]{false,true}){
