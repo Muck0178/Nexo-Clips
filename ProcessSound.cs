@@ -28,14 +28,14 @@ internal sealed class ProcessSound : IDisposable {
  }
  readonly ManualResetEvent stop=new(false);
  readonly Task worker;
- public ProcessSound(int pid,WaveFormat format,Action<byte[]> push,Action<string> error){
+ public ProcessSound(int pid,WaveFormat format,Action<byte[]> push,Action<string> error,bool exclude=false){
   worker=Task.Run(async ()=>{
    try{
     Guid iid=typeof(IAudioClient).GUID;
     var handler=new Handler();
     var args=new Variant{Type=65,Length=12,Data=Marshal.AllocCoTaskMem(12)};
     try{
-     Marshal.Copy(new int[]{1,pid,0},0,args.Data,3);
+     Marshal.Copy(new int[]{1,pid,exclude?1:0},0,args.Data,3);
      Marshal.ThrowExceptionForHR(ActivateAudioInterfaceAsync(@"VAD\Process_Loopback",ref iid,ref args,handler,out var op));
      using var client=new AudioClient(await handler.Result.Task.WaitAsync(TimeSpan.FromSeconds(6)));
      GC.KeepAlive(op);

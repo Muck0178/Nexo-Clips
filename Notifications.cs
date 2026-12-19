@@ -118,6 +118,7 @@ public partial class MainWindow {
    Alert.Saved or Alert.MovieSaved or Alert.PhotoSaved=>cfg.NotifySaved,Alert.Failure=>cfg.NotifyError,_=>cfg.NotifyState
   })))return;
   try{
+   Effect(type);
    var display=screen??(tracked!=0?Screen.FromHandle(tracked):captureScreen)??Screen.FromHandle(hwnd);
    (toast??=new()).Enqueue(type,detail,display,cfg);
   }catch(Exception ex){Notice.Text="No se pudo mostrar el aviso. "+ex.Message;}
@@ -133,6 +134,10 @@ public partial class MainWindow {
   Row(c,Strings.Texto73,Flag(cfg.NotifySaved,v=>{cfg.NotifySaved=v;Commit();}));
   Row(c,Strings.Texto74,Flag(cfg.NotifyState,v=>{cfg.NotifyState=v;Commit();}));
   Row(c,Strings.Texto75,Flag(cfg.NotifyError,v=>{cfg.NotifyError=v;Commit();}));
+  Row(c,"Sonido al activar",Flag(cfg.ToneStart,v=>{cfg.ToneStart=v;Commit();}));
+  Row(c,"Sonido al guardar",Flag(cfg.ToneSave,v=>{cfg.ToneSave=v;Commit();}));
+  Row(c,"Sonido de error",Flag(cfg.ToneError,v=>{cfg.ToneError=v;Commit();}));
+  Row(c,"Volumen (%)",Choice(Enumerable.Range(0,101),cfg.ToneVolume,v=>{cfg.ToneVolume=v;Commit();}),"Reinicia la captura tras activar sonidos. Se silencian si no es posible excluirlos.");
   Row(c,Strings.Texto76,Btn(Strings.Texto77,()=>Popup(Alert.Preview,Strings.Texto78,Screen.FromHandle(hwnd)),true));
  }
 }

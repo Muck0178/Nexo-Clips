@@ -76,7 +76,7 @@ public partial class MainWindow {
    if(free<minimum)throw new IOException("Espacio insuficiente para un minuto de grabación y su exportación.");
    if(free<5L*1024*1024*1024&&MessageBox.Show("Quedan menos de 5 GB. ¿Continuar grabando?","Nexo Clips",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
    manualProfile=p with{};
-   movie=new Recorder(manualProfile,window:movieWindow,pid:moviePid,destination:cfg.Folder);
+   movie=new Recorder(manualProfile,window:movieWindow,pid:moviePid,destination:cfg.Folder,quiet:Tones);
    capture.Movie=MovieState.Recording;
    movieSource=p.Exe==""?"Monitor "+(p.Monitor+1):p.Name;
    Tell(Strings.Texto136+movieSource);Popup(Alert.Recording,movieSource+"  ·  "+Shortcut(cfg.RecordKey)+" para detener");
@@ -88,7 +88,7 @@ public partial class MainWindow {
   GetWindowThreadProcessId(movieWindow,out int id);
   if(movie.Ended&&movie.Elapsed.TotalSeconds<8&&manualProfile!=null&&!manualProfile.Codec.StartsWith("CPU")&&(movieWindow==0||moviePid==id)){
    movie.Dispose();movie=null;
-   try{manualProfile.Codec="CPU H.264";movie=new Recorder(manualProfile,window:movieWindow,pid:moviePid,destination:cfg.Folder);Popup(Alert.Failure,Strings.Texto137);}
+   try{manualProfile.Codec="CPU H.264";movie=new Recorder(manualProfile,window:movieWindow,pid:moviePid,destination:cfg.Folder,quiet:Tones);Popup(Alert.Failure,Strings.Texto137);}
    catch(Exception ex){Log.Write("Grabación",ex);Tell(ex.Message);}
    Update();return;
   }

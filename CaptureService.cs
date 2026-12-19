@@ -26,8 +26,8 @@ sealed class CaptureService{
  internal bool Sync(Profile? target,IntPtr actual,IntPtr expected,bool alive){
   return !(target==Running&&(actual==0||alive&&actual==expected));
  }
- internal void Start(Profile target,IntPtr handle,int pid){
+ internal void Start(Profile target,IntPtr handle,int pid,bool quiet){
   Running=target with{};
-  Recorder=new Recorder(Running,window:handle,pid:pid,graphics:Alternate&&handle==0);
+  Recorder=new Recorder(Running,window:handle,pid:pid,quiet:quiet,graphics:Alternate&&handle==0);
  }
 }

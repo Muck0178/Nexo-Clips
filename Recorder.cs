@@ -43,6 +43,10 @@ public class Config {
  public bool OnlyGames {get;set;}
  public string ToastSize {get;set;}="Normal";
  public int ToastOpacity {get;set;}=82;
+ public bool ToneStart {get;set;}
+ public bool ToneSave {get;set;}
+ public bool ToneError {get;set;}
+ public int ToneVolume {get;set;}=35;
  public bool Notify {get;set;}=true;
  public string Corner {get;set;}="Arriba a la izquierda";
  public int ToastSeconds {get;set;}=3;
@@ -115,7 +119,7 @@ class Sound : IDisposable {
  public void EndTrack(){
   lock(chunks){continuous?.Dispose();continuous=null;}
  }
- public Sound(bool mic,int length,bool test,int pid=0,string deviceId="",int shift=0){
+ public Sound(bool mic,int length,bool test,int pid=0,string deviceId="",int shift=0,bool exclude=false){
   offset=Math.Clamp(shift,-300,300)*Stopwatch.Frequency/1000;
   format=WaveFormat.CreateIeeeFloatWaveFormat(48000,mic?1:2);
   if(test)return;
@@ -137,7 +141,7 @@ class Sound : IDisposable {
     while(chunks.Count>0 && chunks.Peek().time<now-(seconds+3)*Stopwatch.Frequency)chunks.Dequeue();
    }
   }
-  if(pid!=0){process=new(pid,format,Push,e=>Failed=e);return;}
+  if(pid!=0||exclude){process=new(exclude?Environment.ProcessId:pid,format,Push,e=>Failed=e,exclude);return;}
   try{
    endpoint=Endpoint.Resolve(mic,deviceId);
    input=mic?new WasapiCapture(endpoint):new WasapiLoopbackCapture(endpoint);
@@ -185,6 +189,7 @@ partial class Recorder : IDisposable {
  MemoryStream current=new();
  int frames,total,complete;
  long last;
+ public bool CanPlayTone{get;}
  public long Bytes {get{lock(ring)return ring.Sum(x=>(long)x.size)+current.Length;}}
  public double Duration {get{lock(ring)return (double)(total+frames)/p.Fps;}}
  public volatile string? Error;
@@ -196,9 +201,10 @@ partial class Recorder : IDisposable {
    CreateNoWindow=true,UseShellExecute=false,RedirectStandardInput=manual,RedirectStandardOutput=pipe,RedirectStandardError=true
   })!;
  }
- public Recorder(Profile profile,bool test=false,IntPtr window=default,int pid=0,string? destination=null,bool graphics=false){
+ public Recorder(Profile profile,bool test=false,IntPtr window=default,int pid=0,string? destination=null,bool graphics=false,bool quiet=false){
   if(!test && profile.Exe!="" && (window==0||pid<=0))throw new Exception("Falta una ventana del juego.");
   p=profile;
+  CanPlayTone=pid!=0||p.Desktop==0||quiet&&p.OutputId==""&&OperatingSystem.IsWindowsVersionAtLeast(10,0,20348);
   bool cpu=p.Codec.StartsWith("CPU");
   string codec=Hardware.Encoder(p.Codec);
   bool other=codec.EndsWith("_amf")||codec.EndsWith("_qsv");
@@ -220,7 +226,7 @@ partial class Recorder : IDisposable {
    opts="";
   }else preset="-preset "+preset;
   try{
-   if(p.Desktop>0&&(pid==0||OperatingSystem.IsWindowsVersionAtLeast(10,0,19041)))audio.Add((new Sound(false,p.Seconds,test,pid,p.OutputId,p.OffsetMs),p.Desktop));
+   if(p.Desktop>0&&(pid==0||OperatingSystem.IsWindowsVersionAtLeast(10,0,19041)))audio.Add((new Sound(false,p.Seconds,test,pid,p.OutputId,p.OffsetMs,quiet&&pid==0&&p.OutputId==""&&OperatingSystem.IsWindowsVersionAtLeast(10,0,20348)),p.Desktop));
    if(p.Mic>0)audio.Add((new Sound(true,p.Seconds,test,deviceId:p.MicrophoneId,shift:p.OffsetMs),p.Mic));
    string sink="pipe:1";
    if(destination!=null){

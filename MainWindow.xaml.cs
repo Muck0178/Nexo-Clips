@@ -194,7 +194,7 @@ public partial class MainWindow : Window {
    }
    captureScreen=tracked!=0?Forms.Screen.FromHandle(tracked):Forms.Screen.AllScreens.ElementAtOrDefault(target.Monitor);
    pendingActive=true;
-   capture.Start(target,tracked,processId);
+   capture.Start(target,tracked,processId,Tones);
    started=Environment.TickCount64;
    Tell(tracked==0?"Capturando el monitor "+(target.Monitor+1):"Capturando solo "+target.Exe+".exe · Puedes cambiar de ventana.");Update();
   }catch(Exception ex){Log.Write("MainWindow.xaml.cs",ex);Fail(ex.Message);}
