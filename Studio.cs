@@ -54,6 +54,7 @@ public partial class MainWindow {
   replayLabel.Foreground=ColorOf(!armed?accent:"#FFFFFF");
   save.Background=ColorOf(save.IsEnabled?"#634718":"#303235");
   if(page!=0)return;
+  ramLabel.Text=Ram(p);
   counter.Text=$"{secs/60:00}:{secs%60:00}";
   if(sourceHint!=null)sourceHint.Text=pinned!=null?"Ventana fija manual":p.Exe!=""?Current.Exe==""?"Ventana fija automática":"Ventana fija":cfg.OnlyGames?"Detección automática":"Pantalla completa";
   summary.Text=pinned!=null?pinned.Title:p.Exe!=""?p.Exe+".exe":cfg.OnlyGames?"Solo juegos registrados":"Monitor "+(p.Monitor+1);
@@ -82,8 +83,13 @@ public partial class MainWindow {
  }
  static TextBlock Section(string name)=>T(name,11,"#C5C7C9",true);
  bool showingStudio;
+ TextBlock ramLabel=null!;
  Button? snapshotButton;
  Action? resetPreview;
+ static string Ram(Profile p){
+  double mb=p.Rate*p.Seconds/8d*1.15+p.Seconds*((p.Desktop>0?.384:0)+(p.Mic>0?.192:0));
+  return $"RAM estimada {mb:N0} MB"+(mb>2048?" · Más de 2 GB":"");
+ }
  void Home(){
   if(toolWarning!="")Body.Children.Add(T(toolWarning,13,accent));
   var layout=new Grid();
@@ -116,7 +122,7 @@ public partial class MainWindow {
   deck.Children.Add(PanelBox(source));
   var buffer=new StackPanel();
   counter=Mono("",24);estimate=Mono("",15,dim);
-  buffer.Children.Add(Line(Section("REPETICIÓN"),counter,Mono("/",14,dim),estimate));
+  buffer.Children.Add(Pair(Line(Section("REPETICIÓN"),counter,Mono("/",14,dim),estimate),ramLabel=Mono("",12,dim)));
   var track=new Grid{Height=18,Margin=new(0,11,0,10),Background=ColorOf("#393B3D")};
   fill=new Border{Background=ColorOf(accent),RenderTransform=new ScaleTransform(0,1)};track.Children.Add(fill);
   var ticks=new System.Windows.Controls.Primitives.UniformGrid{Rows=1};

@@ -287,9 +287,10 @@ public partial class MainWindow : Window {
  }
  void Settings(int i){
   var p=Current;ProfilePicker(Card());var c=Card();
-  ComboBox Pick<V>(V[] values,V value,Action<V> set)=>Choice(values,value,x=>{set(x);Commit();});
+  ComboBox Pick<V>(V[] values,V value,Action<V> set)=>Choice(values,value,x=>{set(x);Commit(true);});
   if(i==1){
-   Row(c,"Duración del clip",Line(Choice(new[]{10,15,30,45,60,90,120,180,300},p.Seconds,x=>{p.Seconds=x;Commit();},120),Mono("s",13,dim)),"Tiempo que se guarda al pulsar el atajo.");
+   c.Children.Add(Mono(Ram(p),13,accent));
+   Row(c,"Duración del clip",Line(Choice(new[]{10,15,30,45,60,90,120,180,300},p.Seconds,x=>{p.Seconds=x;Commit(true);},120),Mono("s",13,dim)),"Tiempo que se guarda al pulsar el atajo.");
    if(p.Exe=="")Row(c,"Solo juegos registrados",Flag(cfg.OnlyGames,x=>{cfg.OnlyGames=x;Commit();}));
    if(p.Exe!="")Row(c,"Ventana fija",T(p.Exe+".exe",14,green),"Se mantiene al cambiar de aplicación.");
    else Row(c,"Monitor",Pick(Enumerable.Range(1,Math.Max(1,Forms.Screen.AllScreens.Length)).ToArray(),p.Monitor+1,x=>p.Monitor=x-1),"Orden de salida de DirectX");
