@@ -63,17 +63,24 @@ static class DiscordHook {
     folder=Directory.CreateTempSubdirectory("NexoShare-").FullName;
     path=await DeliveryCopy.Create(path,folder,budget,cancel);
    }
-   using var form=Package(path);
+
    string url=Read(secret);
    bool logo=await ApplyLogo(url,cancel);
+   for(int attempt=1;;attempt++){
+   using var form=Package(path);
    using var response=await client.PostAsync(url,form,cancel);
+   if((int)response.StatusCode==429&&attempt<3){
+    var retry=response.Headers.RetryAfter;
+    var delay=retry?.Delta??(retry?.Date-DateTimeOffset.UtcNow)??TimeSpan.FromSeconds(attempt);
+    await Task.Delay(delay>TimeSpan.Zero?delay:TimeSpan.FromMilliseconds(200),cancel);continue;
+   }
    if(response.IsSuccessStatusCode)return logo?"Enviado a Discord":"Enviado a Discord · Logo pendiente";
    return (int)response.StatusCode switch{
     413=>"Discord rechazó el archivo por su tamaño",429=>"Discord limitó la frecuencia de envíos",
     400 when (await response.Content.ReadAsStringAsync(cancel)).Contains("40005")=>"El archivo supera el límite de Discord",
     _=>"Discord rechazó el envío (HTTP "+(int)response.StatusCode+")"
    };
-  }finally{gate.Release();if(folder!=null)try{Directory.Delete(folder,true);}catch{}}
+  }}finally{gate.Release();if(folder!=null)try{Directory.Delete(folder,true);}catch{}}
 
  }
 }
@@ -116,7 +123,7 @@ public partial class MainWindow {
   var options=Card();options.IsEnabled=cfg.Webhook!="";
   options.Children.Add(T("Envío automático",16,"White",true));
   void Switch(bool on){if(!on)CancelUploads();Commit();}
-  Row(options,"Tamaño de la copia",Choice(new[]{"Original","9 MB","24 MB","49 MB","99 MB"},cfg.DeliveryMB==0?"Original":cfg.DeliveryMB+" MB",v=>{cfg.DeliveryMB=v=="Original"?0:int.Parse(v.Split(' ')[0]);Commit();}),"Si se supera el tamaño, se comprime una copia temporal. Usa CPU.");
+  Row(options,"Tamaño de la copia",Choice(new[]{"Original","9 MB","19 MB","24 MB","49 MB","99 MB"},cfg.DeliveryMB==0?"Original":cfg.DeliveryMB+" MB",v=>{cfg.DeliveryMB=v=="Original"?0:int.Parse(v.Split(' ')[0]);Commit();}),"Si se supera el tamaño, se comprime una copia temporal. Usa CPU.");
   Row(options,"Clips",Flag(cfg.SendClips,v=>{cfg.SendClips=v;Switch(v);}),"Al guardar el historial de repetición.");
   Row(options,"Grabaciones",Flag(cfg.SendMovies,v=>{cfg.SendMovies=v;Switch(v);}),"Al detener la grabación manual.");
   Row(options,"Fotos",Flag(cfg.SendPhotos,v=>{cfg.SendPhotos=v;Switch(v);}),"Se publica la región seleccionada del escritorio.");
