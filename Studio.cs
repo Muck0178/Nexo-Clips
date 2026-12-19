@@ -54,7 +54,7 @@ public partial class MainWindow {
   replayLabel.Foreground=ColorOf(!armed?accent:"#FFFFFF");
   save.Background=ColorOf(save.IsEnabled?"#634718":"#303235");
   if(page!=0)return;
-  ramLabel.Text=Ram(p);
+  ramLabel.Text=$"{(rec?.Bytes??0)/1048576d:N0} MB  /  {Ram(p)}";
   counter.Text=$"{secs/60:00}:{secs%60:00}";
   if(sourceHint!=null)sourceHint.Text=pinned!=null?"Ventana fija manual":p.Exe!=""?Current.Exe==""?"Ventana fija automática":"Ventana fija":cfg.OnlyGames?"Detección automática":"Pantalla completa";
   summary.Text=pinned!=null?pinned.Title:p.Exe!=""?p.Exe+".exe":cfg.OnlyGames?"Solo juegos registrados":"Monitor "+(p.Monitor+1);
