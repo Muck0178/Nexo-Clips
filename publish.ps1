@@ -38,3 +38,11 @@ function Set-NexoSignature {
 if($env:NEXO_CERT_THUMBPRINT -or $env:NEXO_CERT_PATH){Set-NexoSignature}else{
  Write-Warning 'Sin certificado de firma configurado. NexoClips.exe se distribuye sin firma.'
 }
+
+$version=([xml](Get-Content NexoClips.csproj -Raw)).Project.PropertyGroup.Version
+$name="NexoClips-v$version-win-x64.zip"
+$zip=Join-Path $PSScriptRoot $name
+Compress-Archive -Path Programa,README.md,LICENSE,THIRD-PARTY.md -DestinationPath $zip -CompressionLevel Fastest -Force
+$hash=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+"$hash  $name"|Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
+Write-Output "$name $hash"
