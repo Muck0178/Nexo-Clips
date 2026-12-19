@@ -11,6 +11,13 @@ namespace NexoClips;
 public partial class MainWindow {
  CancellationTokenSource? previews;
  readonly Dictionary<string,BitmapImage> images=new();
+ readonly LinkedList<string> order=new();
+ static readonly SemaphoreSlim slots=new(2);
+ static string Disk(string key)=>Path.Combine(Config.Root,"thumbs",Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))+".jpg");
+ void Cache(string key,BitmapImage bmp){
+  images[key]=bmp;order.Remove(key);order.AddFirst(key);
+  if(order.Count>100){images.Remove(order.Last!.Value);order.RemoveLast();}
+ }
  LibVLC? engine;
  MediaPlayer? player;
  VideoView? view;
@@ -24,11 +31,16 @@ public partial class MainWindow {
 
  }
  async Task Preview(FileInfo f,Image image,CancellationToken token){
-  string key=f.FullName+"|"+f.LastWriteTimeUtc.Ticks;
-  if(images.TryGetValue(key,out var cached)){image.Source=cached;return;}
+  string key=f.FullName+"|"+f.LastWriteTimeUtc.Ticks+"|"+f.Length;
+  if(images.TryGetValue(key,out var cached)){Cache(key,cached);image.Source=cached;return;}
+  await slots.WaitAsync(token);
   try{
+   var path=Disk(key);
+   if(File.Exists(path)){
+    try{var hit=LoadPhoto(new FileInfo(path));Cache(key,hit);image.Source=hit;return;}catch{File.Delete(path);}
+   }
    if(Category(f)=="Fotos"){
-    var photo=LoadPhoto(f,480);if(images.Count>=100)images.Remove(images.Keys.First());images[key]=photo;image.Source=photo;return;
+    var photo=LoadPhoto(f,480);Cache(key,photo);image.Source=photo;return;
    }
 
    using var ff=Process.Start(new ProcessStartInfo(Tools.Path("ffmpeg.exe")){
@@ -43,9 +55,10 @@ public partial class MainWindow {
    if(token.IsCancellationRequested||data.Length==0)return;
    data.Position=0;
    BitmapImage bmp=new();bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.StreamSource=data;bmp.EndInit();bmp.Freeze();
-   if(images.Count>=100)images.Remove(images.Keys.First());
-   images[key]=bmp;image.Source=bmp;
-  }catch(Exception){/* Keep the play button available for unreadable thumbnails. */}
+   Cache(key,bmp);image.Source=bmp;
+   Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+   await File.WriteAllBytesAsync(path,data.ToArray(),token);
+  }catch(Exception){/* Keep the play button available for unreadable thumbnails. */}finally{slots.Release();}
  }
  string filter="Todos";
  static string Category(FileInfo f)=>f.Extension.Equals(".png",StringComparison.OrdinalIgnoreCase)?"Fotos":f.Name.StartsWith("Grabación - ")?"Grabaciones":"Clips";
@@ -87,7 +100,7 @@ public partial class MainWindow {
    ClosePlayer();
    try{
     DeleteLocal(file.FullName);
-    foreach(var key in images.Keys.Where(x=>x.StartsWith(file.FullName+"|",StringComparison.OrdinalIgnoreCase)).ToArray())images.Remove(key);
+    foreach(var key in images.Keys.Where(x=>x.StartsWith(file.FullName+"|",StringComparison.OrdinalIgnoreCase)).ToArray()){images.Remove(key);order.Remove(key);File.Delete(Disk(key));}
     Tell("Enviado a la Papelera · "+file.Name);
    }catch(OperationCanceledException){Tell("Eliminación cancelada.");}
    catch(Exception ex){Log.Write("Library.cs",ex);Tell("No se pudo eliminar el archivo. "+ex.Message);}
