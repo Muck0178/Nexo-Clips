@@ -9,6 +9,10 @@ using NAudio.Wave;
 using NAudio.CoreAudioApi;
 namespace NexoClips;
 
+static class Clock {
+ public static long Now=>Stopwatch.GetTimestamp();
+ public static long Frames(long ticks)=>(long)Math.Round(ticks*(48000d/Stopwatch.Frequency));
+}
 public record Profile {
  public string Name {get;set;}="General";
  public string Exe {get;set;}="";
@@ -108,17 +112,17 @@ class Sound : IDisposable {
   seconds=length;
   void Push(byte[] data){
    lock(chunks){
-    long now=Environment.TickCount64;
+    long now=Clock.Now;
     if(continuous!=null){
      try{
-      long start=(now-origin)*48*format.BlockAlign-data.Length;
+      long start=Clock.Frames(now-origin)*format.BlockAlign-data.Length;
       if(start>continuous.Position+48000*format.BlockAlign/20)continuous.Position=start;
       continuous.Write(data);
      }catch(Exception ex){Failed=ex.Message;}
      return;
     }
     chunks.Enqueue((now,data));
-    while(chunks.Count>0 && chunks.Peek().time<now-(seconds+3)*1000)chunks.Dequeue();
+    while(chunks.Count>0 && chunks.Peek().time<now-(seconds+3)*Stopwatch.Frequency)chunks.Dequeue();
    }
   }
   if(pid!=0){process=new(pid,format,Push,e=>Failed=e);return;}
@@ -147,7 +151,7 @@ class Sound : IDisposable {
   void Silence(int to){while(pos<to){int n=Math.Min(48000,to-pos);wav.Write(zero,0,n*stride);pos+=n;}}
   foreach(var (time,data) in copy){
    int count=data.Length/stride;
-   int start=frames+(int)((time-end)*48)-count;
+   int start=frames+(int)(Clock.Frames(time-end))-count;
    if(start>=frames)break;
    if(start+count<=0)continue;
    if(pos>0 && Math.Abs(start-pos)<1440)start=pos;
@@ -206,7 +210,7 @@ partial class Recorder : IDisposable {
     movieDir=Directory.CreateDirectory(Path.Combine(destination,".nexo-"+Guid.NewGuid().ToString("N"))).FullName;
     File.WriteAllText(Path.Combine(movieDir,"profile.json"),JsonSerializer.Serialize(p));
     sink="\""+Path.Combine(movieDir,"video.ts")+"\"";
-    movieStart=Environment.TickCount64;
+    movieStart=Clock.Now;
     for(int i=0;i<audio.Count;i++)audio[i].sound.BeginTrack(Path.Combine(movieDir,i+".raw"),movieStart);
    }
    proc=Run($"{(test?"-re":"")} -f lavfi -i {src} {vf} -an -fps_mode cfr -r {p.Fps} -c:v {codec} -preset {preset} {opts} -b:v {p.Rate}M -maxrate {p.Rate}M -bufsize {p.Rate*2}M -g {p.Fps} -bf 0 -pix_fmt {(cpu||test?"yuv420p":p.Size=="Nativa"?"d3d11":"nv12")} -mpegts_start_pid 256 -flush_packets 1 -f mpegts {sink}",destination==null,destination!=null);
@@ -248,7 +252,7 @@ partial class Recorder : IDisposable {
     current=new MemoryStream(Math.Min(16000000,p.Rate*140000));frames=0;
     while(ring.Count>0 && total-ring.Peek().frames>=p.Seconds*p.Fps)total-=ring.Dequeue().frames;
    }
-   complete=(int)current.Length;frames++;last=Environment.TickCount64;
+   complete=(int)current.Length;frames++;last=Clock.Now;
   }
   tables.WriteTo(current);tables.SetLength(0);
   current.Write(b,i,188);

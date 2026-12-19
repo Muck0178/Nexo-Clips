@@ -34,7 +34,7 @@ partial class Recorder {
    return output;
  }
  public bool Ended=>proc.HasExited;
- public TimeSpan Elapsed=>TimeSpan.FromMilliseconds(Environment.TickCount64-movieStart);
+ public TimeSpan Elapsed=>Stopwatch.GetElapsedTime(movieStart);
  public async Task<string> Finish(){
   if(movieDir==null)throw new InvalidOperationException();
   var video=Path.Combine(movieDir,"video.ts");
