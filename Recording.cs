@@ -1,0 +1,105 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Runtime.InteropServices;
+using Forms=System.Windows.Forms;
+namespace NexoClips;
+
+partial class Recorder {
+ readonly string? movieDir;
+ readonly long movieStart;
+ readonly Task<string>? movieErrors;
+ public bool Ended=>proc.HasExited;
+ public TimeSpan Elapsed=>TimeSpan.FromMilliseconds(Environment.TickCount64-movieStart);
+ public async Task<string> Finish(){
+  if(movieDir==null)throw new InvalidOperationException();
+  var video=Path.Combine(movieDir,"video.ts");
+  try{
+   if(!proc.HasExited){
+    try{await proc.StandardInput.WriteLineAsync("q");await proc.StandardInput.FlushAsync();}catch(IOException){}
+    try{await proc.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));}
+    catch(TimeoutException){proc.Kill();await proc.WaitForExitAsync();}
+   }
+   string err=await movieErrors!;
+   if(!File.Exists(video)||new FileInfo(video).Length==0)throw new IOException(string.IsNullOrWhiteSpace(err)?"No se recibieron fotogramas.":err);
+   var output=Path.Combine(Path.GetDirectoryName(movieDir)!,$"Grabación - {p.Name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.{p.Container}");
+   var tmp=Path.Combine(movieDir,"final."+p.Container);
+   var args=$"-i \"{video}\" ";
+   string graph="";
+   for(int i=0;i<audio.Count;i++){
+    audio[i].sound.EndTrack();
+    var raw=Path.Combine(movieDir,i+".raw");
+    if(new FileInfo(raw).Length==0)await File.WriteAllBytesAsync(raw,new byte[1024]);
+    var channels=i==0&&p.Desktop>0?2:1;
+    args+=$"-f f32le -ar 48000 -ac {channels} -i \"{raw}\" ";
+    graph+=$"[{i+1}:a]volume={audio[i].volume}/100,apad[a{i}];";
+   }
+   if(audio.Count>0)args+="-filter_complex \""+graph+(audio.Count==2?"[a0][a1]amix=inputs=2:normalize=0":"[a0]anull")+"\" -c:a aac -b:a 192k -shortest ";
+   using var mux=Run(args+$"-map 0:v -c:v copy \"{tmp}\"",false);
+   var error=await mux.StandardError.ReadToEndAsync();
+   await mux.WaitForExitAsync();
+   if(mux.ExitCode!=0)throw new IOException(error);
+   File.Move(tmp,output);
+   try{Directory.Delete(movieDir,true);}catch{}
+   return output;
+  }catch(Exception e){throw new IOException("Revisa "+movieDir+" · "+e.Message,e);}
+  finally{Dispose();}
+ }
+}
+
+public partial class MainWindow {
+ Recorder? movie;
+ IntPtr movieWindow;
+ int moviePid;
+ bool finishing,selecting,closeAfter;
+ string movieSource="";
+ void Record(){
+  if(finishing)return;
+  if(movie!=null){EndMovie();return;}
+  try{
+   var p=Target()??throw new Exception("Selecciona un juego abierto para grabarlo.");
+   (movieWindow,moviePid)=p.Exe==""?default:ResolveWindow(p);
+   if(p.Exe!=""&&movieWindow==0)throw new Exception("Esperando la ventana de "+p.Exe+".exe");
+   movie=new Recorder(p with{},window:movieWindow,pid:moviePid,destination:cfg.Folder);
+   movieSource=p.Exe==""?"Monitor "+(p.Monitor+1):p.Name;
+   Tell("Grabando "+movieSource);Popup(Alert.Recording,movieSource+"  ·  "+Shortcut(cfg.RecordKey)+" para detener");
+  }catch(Exception ex){Tell(ex.Message);Popup(Alert.Failure,ex.Message);}
+  Update();
+ }
+ void MonitorMovie(){
+  if(movie==null)return;
+  GetWindowThreadProcessId(movieWindow,out int id);
+  if(movie.Ended||movie.AudioError!=null||(movieWindow!=0&&id!=moviePid)){
+   EndMovie(movie.AudioError??"La fuente de grabación se cerró.");
+  }
+ }
+ async void EndMovie(string reason=""){
+  if(movie==null)return;
+  var r=movie;movie=null;finishing=true;Update();
+  try{
+   string path=await r.Finish();
+   Saved(path,MediaKind.Movie);
+   Popup(Alert.MovieSaved,Path.GetFileName(path));
+   if(reason!="")Tell(reason+" Se guardó la parte disponible.");
+  }catch(Exception ex){Tell("No se pudo finalizar. "+ex.Message);Popup(Alert.Failure,Notice.Text);}
+  finally{finishing=false;Update();if(closeAfter){closeAfter=false;_=Dispatcher.InvokeAsync(Quit);}}
+ }
+ async void Photo(){
+  if(selecting)return;
+  selecting=true;
+  bool restore=IsActive&&WindowState!=WindowState.Minimized;
+  try{
+   toast?.Dismiss();
+   if(restore)Hide();
+   await Task.Delay(160);
+   using var selector=new RegionSelector();
+   if(selector.ShowDialog()!=Forms.DialogResult.OK)return;
+   using var photo=selector.Crop();
+   var folder=Directory.CreateDirectory(cfg.Folder);
+   string path=Path.Combine(folder.FullName,$"Foto - {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.png");
+   await Task.Run(()=>photo.Save(path,System.Drawing.Imaging.ImageFormat.Png));
+   Saved(path,MediaKind.Photo);Popup(Alert.PhotoSaved,$"{photo.Width} × {photo.Height} px");
+  }catch(Exception e){Tell(e.Message);Popup(Alert.Failure,e.Message);}
+  finally{selecting=false;if(restore){Show();Activate();}}
+ }
+}

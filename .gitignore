@@ -1,0 +1,8 @@
+bin/
+obj/
+Programa/
+*.user
+*.zip
+*.sha256
+*.pfx
+*.p12

@@ -1,0 +1,69 @@
+using System.Windows;
+namespace NexoClips;
+public partial class App : Application
+{
+ System.Threading.Mutex? instance;
+ protected override async void OnStartup(StartupEventArgs e){
+  if(e.Args.Contains("--recovery-test")){
+   ShutdownMode=ShutdownMode.OnExplicitShutdown;
+   var log=Path.Combine(Path.GetTempPath(),"nexo-recovery.txt");
+   try{var w=new MainWindow();await w.CheckRecovery();w.Close();File.WriteAllText(log,"OK");}
+   catch(Exception ex){File.WriteAllText(log,ex.ToString());}
+   Shutdown();return;
+  }
+  if(e.Args.Contains("--source-test")){
+   ShutdownMode=ShutdownMode.OnExplicitShutdown;
+   var log=Path.Combine(Path.GetTempPath(),"nexo-source-check.txt");
+   try{var w=new MainWindow();w.TestSources();w.Close();File.WriteAllText(log,"OK");}
+   catch(Exception ex){File.WriteAllText(log,ex.ToString());}
+   Shutdown();return;
+  }
+  if(e.Args.Contains("--studio-test")){
+   ShutdownMode=ShutdownMode.OnExplicitShutdown;
+   await StudioTests.Run();Shutdown();return;
+  }
+  if(e.Args.Contains("--alert-test")){
+   ShutdownMode=ShutdownMode.OnExplicitShutdown;
+   var d=Path.Combine(Path.GetTempPath(),"NexoTests");Directory.CreateDirectory(d);
+   try{var w=new MainWindow();await w.CheckNotifications(d);w.Close();}
+   catch(Exception ex){File.WriteAllText(Path.Combine(d,"alerts.txt"),ex.ToString());}
+   Shutdown();return;
+  }
+  if(e.Args.Contains("--integration")){
+   ShutdownMode=ShutdownMode.OnExplicitShutdown;
+   var d=Path.Combine(Path.GetTempPath(),"NexoTests");Directory.CreateDirectory(d);
+   try{var w=new MainWindow();await w.Integration(d);w.Close();}
+   catch(Exception ex){File.AppendAllText(Path.Combine(d,"integration.txt"),ex.ToString());}
+   Shutdown();return;
+  }
+  if(e.Args.Contains("--ui-test")){
+   ShutdownMode=ShutdownMode.OnExplicitShutdown;
+   try{var win=new MainWindow();await win.CheckPages(e.Args.Contains("--sample"));win.Close();}
+   catch(Exception ex){File.WriteAllText(Path.Combine(Path.GetTempPath(),"nexo-ui-error.txt"),ex.ToString());}
+   Shutdown();return;
+  }
+  if(e.Args.Contains("--test")){
+   ShutdownMode=ShutdownMode.OnExplicitShutdown;
+   var dir=Path.Combine(Path.GetTempPath(),"NexoTests");
+   Directory.CreateDirectory(dir);
+   try{
+    foreach(string codec in new[]{"NVENC H.264","CPU H.264","NVENC HEVC"}){
+     using var recorder=new Recorder(new(){Name=codec,Codec=codec,Seconds=3,Desktop=100,Mic=codec=="NVENC HEVC"?60:0,Rate=4,Container=codec=="CPU H.264"?"mkv":"mp4"},true);
+     await Task.Delay(5500);
+     if(recorder.Error!=null)throw new Exception(recorder.Error);
+     File.AppendAllText(Path.Combine(dir,"result.txt"),await recorder.Save(dir)+"\n");
+    }
+   }catch(Exception ex){File.AppendAllText(Path.Combine(dir,"result.txt"),ex.ToString());}
+   Shutdown();return;
+  }
+  instance=new System.Threading.Mutex(true,"Local\\NexoClipsDesktop",out bool first);
+  if(!first){MessageBox.Show("Nexo Clips ya está abierto. Revisa la bandeja del sistema.");Shutdown();return;}
+  base.OnStartup(e);
+  new MainWindow{BackgroundClose=true}.Show();
+ }
+}
+
+
+
+
+

@@ -1,0 +1,292 @@
+global using System;
+global using System.IO;
+global using System.Linq;
+global using System.Collections.Generic;
+global using System.Threading.Tasks;
+global using System.Diagnostics;
+using System.Text.Json;
+using NAudio.Wave;
+using NAudio.CoreAudioApi;
+namespace NexoClips;
+
+public record Profile {
+ public string Name {get;set;}="General";
+ public string Exe {get;set;}="";
+ public string ExePath {get;set;}="";
+ public int Seconds {get;set;}=60;
+ public int Rate {get;set;}=20;
+ public int Fps {get;set;}=60;
+ public int Monitor {get;set;}
+ public string Size {get;set;}="Nativa";
+ public string Codec {get;set;}="NVENC H.264";
+ public string Speed {get;set;}="Equilibrado";
+ public bool Cursor {get;set;}=false;
+ public int Desktop {get;set;}=100;
+ public string MicrophoneId {get;set;}="";
+ public string OutputId {get;set;}="";
+ public int Mic {get;set;}
+ public string Container {get;set;}="mp4";
+ public int Delay {get;set;}
+}
+public class Config {
+ public static string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NexoClips");
+ static string FileName=>Path.Combine(Root,"config.json");
+ public List<Profile> Profiles {get;set;}=[new()];
+ public string Folder {get;set;}=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),"Nexo Clips");
+ public bool Auto {get;set;}=true;
+ public bool OnlyGames {get;set;}
+ public bool Notify {get;set;}=true;
+ public string Corner {get;set;}="Arriba a la izquierda";
+ public int ToastSeconds {get;set;}=3;
+ public bool NotifySaved {get;set;}=true;
+ public bool NotifyState {get;set;}=true;
+ public bool NotifyError {get;set;}=true;
+ public bool GameKeys {get;set;}=true;
+ public bool Tray {get;set;}=true;
+ public string SaveKey {get;set;}="Ctrl + Shift + F8";
+ public string ToggleKey {get;set;}="Ctrl + Shift + F9";
+
+ public string RecordKey {get;set;}="Ctrl + Shift + R";
+ public string PhotoKey {get;set;}="Ctrl + Shift + S";
+ public string Webhook {get;set;}="";
+ public int DeliveryMB {get;set;}=9;
+ public bool SendClips {get;set;}
+ public bool SendPhotos {get;set;}
+ public bool SendMovies {get;set;}
+ public int Selected {get;set;}
+ public void Write(){
+  Directory.CreateDirectory(Root);
+  File.WriteAllText(FileName+".tmp",JsonSerializer.Serialize(this,new JsonSerializerOptions{WriteIndented=true}));
+  File.Move(FileName+".tmp",FileName,true);
+ }
+ public static Config Read(){
+  try {
+   var raw=File.ReadAllText(FileName);
+   var c=JsonSerializer.Deserialize<Config>(raw)!;
+   using var json=JsonDocument.Parse(raw);
+   if(json.RootElement.TryGetProperty("Modifier",out var mod)){
+    string prefix=mod.GetString()=="Ninguno"?"":mod.GetString()+" + ";
+    c.SaveKey=prefix+c.SaveKey;c.ToggleKey=prefix+c.ToggleKey;
+    var selected=c.Profiles.ElementAtOrDefault(c.Selected);
+    c.Profiles.RemoveAll(p=>(p.Name,p.Exe) is ("Fortnite","FortniteClient-Win64-Shipping") or ("Valorant","VALORANT-Win64-Shipping") or ("Minecraft","javaw") or ("Counter-Strike 2","cs2"));
+    c.Selected=selected==null?0:Math.Max(0,c.Profiles.IndexOf(selected));
+   }
+   if(c.Profiles.Count>0){c.Selected=Math.Clamp(c.Selected,0,c.Profiles.Count-1);return c;}}catch{}
+  return new();
+ }
+}
+class Sound : IDisposable {
+ readonly WasapiCapture? input;
+ readonly WaveFormat format;
+ readonly Queue<(long time,byte[] data)> chunks=new();
+ readonly int seconds;
+ readonly ProcessSound? process;
+ readonly MMDevice? endpoint;
+ FileStream? continuous;
+ long origin;
+ public void BeginTrack(string path,long start){
+  lock(chunks){continuous=File.Create(path,65536);origin=start;}
+ }
+ public void EndTrack(){
+  lock(chunks){continuous?.Dispose();continuous=null;}
+ }
+ public Sound(bool mic,int length,bool test,int pid=0,string deviceId=""){
+  format=WaveFormat.CreateIeeeFloatWaveFormat(48000,mic?1:2);
+  if(test)return;
+  seconds=length;
+  void Push(byte[] data){
+   lock(chunks){
+    long now=Environment.TickCount64;
+    if(continuous!=null){
+     try{
+      long start=(now-origin)*48*format.BlockAlign-data.Length;
+      if(start>continuous.Position+48000*format.BlockAlign/20)continuous.Position=start;
+      continuous.Write(data);
+     }catch(Exception ex){Failed=ex.Message;}
+     return;
+    }
+    chunks.Enqueue((now,data));
+    while(chunks.Count>0 && chunks.Peek().time<now-(seconds+3)*1000)chunks.Dequeue();
+   }
+  }
+  if(pid!=0){process=new(pid,format,Push,e=>Failed=e);return;}
+  try{
+   endpoint=Endpoint.Resolve(mic,deviceId);
+   input=mic?new WasapiCapture(endpoint):new WasapiLoopbackCapture(endpoint);
+   input.WaveFormat=format;
+   input.DataAvailable+=(_,e)=>Push(e.Buffer.AsSpan(0,e.BytesRecorded).ToArray());
+   input.RecordingStopped+=(_,e)=>Failed=e.Exception?.Message;
+   input.StartRecording();
+  }catch(Exception ex){
+   input?.Dispose();endpoint?.Dispose();
+   throw new InvalidOperationException((mic?"Micrófono":"Salida de audio")+" no disponible. Revisa el dispositivo en Audio. "+ex.Message,ex);
+  }
+ }
+ public volatile string? Failed;
+ public void Write(string file,long end,double duration){
+  var fmt=format;
+  int stride=fmt.BlockAlign;
+  int frames=(int)(duration*48000);
+  using var wav=new WaveFileWriter(file,fmt);
+  (long time,byte[] data)[] copy;
+  lock(chunks)copy=chunks.ToArray();
+  int pos=0;
+  byte[] zero=new byte[48000*stride];
+  void Silence(int to){while(pos<to){int n=Math.Min(48000,to-pos);wav.Write(zero,0,n*stride);pos+=n;}}
+  foreach(var (time,data) in copy){
+   int count=data.Length/stride;
+   int start=frames+(int)((time-end)*48)-count;
+   if(start>=frames)break;
+   if(start+count<=0)continue;
+   if(pos>0 && Math.Abs(start-pos)<1440)start=pos;
+   Silence(start);
+   int skip=Math.Max(0,pos-start);
+   int size=Math.Min(count-skip,frames-pos);
+   if(size>0){wav.Write(data,skip*stride,size*stride);pos+=size;}
+  }
+  Silence(frames);
+ }
+ public void Dispose(){EndTrack();process?.Dispose();input?.StopRecording();input?.Dispose();endpoint?.Dispose();}
+}
+partial class Recorder : IDisposable {
+ readonly Profile p;
+ readonly Process proc;
+ readonly List<(Sound sound,int volume)> audio=[];
+ readonly Queue<(byte[] bytes,int size,int frames)> ring=new();
+ MemoryStream current=new();
+ int frames,total,complete;
+ long last;
+ public long Bytes {get{lock(ring)return ring.Sum(x=>(long)x.size)+current.Length;}}
+ public double Duration {get{lock(ring)return (double)(total+frames)/p.Fps;}}
+ public volatile string? Error;
+ public string? AudioError=>audio.Select(a=>a.sound.Failed).FirstOrDefault(x=>x!=null);
+ volatile bool stopping;
+ static Process Run(string args,bool pipe,bool manual=false){
+  var local=Path.Combine(AppContext.BaseDirectory,"ffmpeg.exe");
+  return Process.Start(new ProcessStartInfo(File.Exists(local)?local:"ffmpeg.exe","-hide_banner -loglevel error "+(manual?"-stdin ":"-nostdin ")+args){
+   CreateNoWindow=true,UseShellExecute=false,RedirectStandardInput=manual,RedirectStandardOutput=pipe,RedirectStandardError=true
+  })!;
+ }
+ public Recorder(Profile profile,bool test=false,IntPtr window=default,int pid=0,string? destination=null,bool graphics=false){
+  if(!test && profile.Exe!="" && (window==0||pid<=0))throw new Exception("Falta una ventana del juego.");
+  p=profile;
+  bool cpu=p.Codec.StartsWith("CPU");
+  string codec=cpu?"libx264":p.Codec.Contains("HEVC")?"hevc_nvenc":"h264_nvenc";
+  string preset=p.Speed switch{"Rápido"=>cpu?"ultrafast":"p1","Calidad"=>cpu?"veryfast":"p5",_=>cpu?"superfast":"p3"};
+  string src=test?$"testsrc2=size=640x360:rate={p.Fps}":$"ddagrab=output_idx={p.Monitor}:framerate={p.Fps}:draw_mouse={(p.Cursor?1:0)}";
+  if(graphics&&!test&&window==0)src=$"gfxcapture=monitor_idx={p.Monitor}:max_framerate={p.Fps}:capture_cursor={(p.Cursor?1:0)}:output_fmt=bgra:width=-2:height=-2";
+  if(window!=0)src=$"gfxcapture=hwnd={window.ToInt64()}:max_framerate={p.Fps}:capture_cursor={(p.Cursor?1:0)}:output_fmt=bgra:width=-2:height=-2:resize_mode=scale_aspect";
+  string scale="";
+  if((cpu||p.Size!="Nativa")&&!test)scale="hwdownload,format=bgra,";
+  if(p.Size!="Nativa"){
+   var h=int.Parse(p.Size.TrimEnd('p'));
+   scale+=$"scale=-2:{h}:flags=fast_bilinear,";
+  }
+  if(cpu)scale+="format=yuv420p,";
+  string vf=scale==""?"":"-vf "+scale.TrimEnd(',');
+  string opts=cpu?"-tune zerolatency -threads 4 -sc_threshold 0":"-tune ll -rc cbr -rc-lookahead 0 -forced-idr 1";
+  try{
+   if(p.Desktop>0)audio.Add((new Sound(false,p.Seconds,test,pid,p.OutputId),p.Desktop));
+   if(p.Mic>0)audio.Add((new Sound(true,p.Seconds,test,deviceId:p.MicrophoneId),p.Mic));
+   string sink="pipe:1";
+   if(destination!=null){
+    Directory.CreateDirectory(destination);
+    movieDir=Directory.CreateDirectory(Path.Combine(destination,".nexo-"+Guid.NewGuid().ToString("N"))).FullName;
+    sink="\""+Path.Combine(movieDir,"video.ts")+"\"";
+    movieStart=Environment.TickCount64;
+    for(int i=0;i<audio.Count;i++)audio[i].sound.BeginTrack(Path.Combine(movieDir,i+".raw"),movieStart);
+   }
+   proc=Run($"{(test?"-re":"")} -f lavfi -i {src} {vf} -an -fps_mode cfr -r {p.Fps} -c:v {codec} -preset {preset} {opts} -b:v {p.Rate}M -maxrate {p.Rate}M -bufsize {p.Rate*2}M -g {p.Fps} -bf 0 -pix_fmt {(cpu||test?"yuv420p":p.Size=="Nativa"?"d3d11":"nv12")} -mpegts_start_pid 256 -flush_packets 1 -f mpegts {sink}",destination==null,destination!=null);
+  }catch{foreach(var a in audio)a.sound.Dispose();if(movieDir!=null)try{Directory.Delete(movieDir,true);}catch{}throw;}
+  if(movieDir==null)Task.Run(Read);
+  else movieErrors=proc.StandardError.ReadToEndAsync();
+ }
+ async Task Read(){
+  try{
+   var errors=proc.StandardError.ReadToEndAsync();
+   var stream=proc.StandardOutput.BaseStream;
+   byte[] buf=new byte[188*512];
+   int remain=0;
+   while(!stopping){
+    int n=await stream.ReadAsync(buf.AsMemory(remain));
+    if(n==0)break;
+    n+=remain;
+    lock(ring){
+     int i=0;
+     for(;i+188<=n;i+=188)Packet(buf,i);
+     remain=n-i;
+     Buffer.BlockCopy(buf,i,buf,0,remain);
+    }
+   }
+   var msg=await errors;
+   if(!stopping)Error=msg.Length>0?msg:"FFmpeg terminó inesperadamente.";
+  }catch(Exception ex){if(!stopping)Error=ex.Message;}
+ }
+ // Keep the transport stream tables with the first independently decodable frame.
+ readonly MemoryStream tables=new();
+ void Packet(byte[] b,int i){
+  if(b[i]!=71)throw new InvalidDataException("Flujo de video inválido.");
+  int pid=((b[i+1]&31)<<8)+b[i+2];
+  if(pid!=256){if(tables.Length<188*16)tables.Write(b,i,188);return;}
+  if((b[i+1]&64)!=0){
+   if((b[i+3]&32)!=0 && b[i+4]>0 && (b[i+5]&64)!=0 && frames>0){
+    ring.Enqueue((current.GetBuffer(),(int)current.Length,frames));
+    total+=frames;
+    current=new MemoryStream(Math.Min(16000000,p.Rate*140000));frames=0;
+    while(ring.Count>0 && total-ring.Peek().frames>=p.Seconds*p.Fps)total-=ring.Dequeue().frames;
+   }
+   complete=(int)current.Length;frames++;last=Environment.TickCount64;
+  }
+  tables.WriteTo(current);tables.SetLength(0);
+  current.Write(b,i,188);
+ }
+ public double SavedSeconds {get;private set;}
+ public async Task<string> Save(string folder){
+  var work=Directory.CreateTempSubdirectory("Nexo-").FullName;
+  string id=Guid.NewGuid().ToString("N")[..6];
+  string name=string.Concat(p.Name.Split(Path.GetInvalidFileNameChars()));
+  string output=Path.Combine(folder,$"{name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {id}.{p.Container}");
+  string partial=output+".tmp."+p.Container;
+  try{
+   Directory.CreateDirectory(folder);
+   (byte[] bytes,int size,int frames)[] parts;
+   long end;
+   lock(ring){
+    if(total==0)throw new Exception("Espera al menos un segundo de captura.");
+    parts=ring.ToArray();end=last;
+    if(complete>0)parts=[..parts,(current.ToArray(),complete,frames-1)];
+    if(parts.Sum(x=>x.frames)>p.Seconds*p.Fps+p.Fps/2)parts=parts.Skip(1).ToArray();
+   }
+   double duration=(double)parts.Sum(x=>x.frames)/p.Fps;
+   string video=Path.Combine(work,"clip.ts");
+   
+   string args=$"-i \"{video}\" ",mix="";
+   int idx=0;
+   foreach(var a in audio){
+    string wav=Path.Combine(work,idx+".wav");
+    a.sound.Write(wav,end,duration);
+    args+=$"-i \"{wav}\" ";
+    idx++;
+    mix+=$"[{idx}:a]volume={a.volume}/100[a{idx}];";
+   }
+   if(idx>0)args+=$"-filter_complex \"{mix}"+(idx==2?"[a1][a2]amix=inputs=2:normalize=0":"[a1]anull")+"\" -c:a aac -b:a 192k ";
+   using(var f=File.Create(video))foreach(var part in parts)await f.WriteAsync(part.bytes.AsMemory(0,part.size));
+   using var ff=Run(args+$"-map 0:v -c:v copy \"{partial}\"",false);
+   string err=await ff.StandardError.ReadToEndAsync();
+   await ff.WaitForExitAsync();
+   if(ff.ExitCode!=0)throw new Exception(err);
+   File.Move(partial,output);
+   SavedSeconds=duration;
+   return output;
+  }finally{try{File.Delete(partial);Directory.Delete(work,true);}catch{}}
+ }
+ public void Dispose(){
+  stopping=true;
+  try{if(!proc.HasExited)proc.Kill();proc.WaitForExit(2000);}catch{}
+  proc.Dispose();
+  foreach(var a in audio)a.sound.Dispose();
+ }
+}
+
+
+

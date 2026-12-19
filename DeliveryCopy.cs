@@ -1,0 +1,35 @@
+using System.Globalization;
+using System.Threading;
+namespace NexoClips;
+
+static class DeliveryCopy {
+ static async Task<string> Tool(string exe,CancellationToken cancel,params string[] args){
+  var local=Path.Combine(AppContext.BaseDirectory,exe);
+  var options=new ProcessStartInfo(File.Exists(local)?local:exe){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true};
+  foreach(string arg in args)options.ArgumentList.Add(arg);
+  using var process=Process.Start(options)!;
+  using var registration=cancel.Register(()=>{try{process.Kill();}catch{}});
+  var errors=process.StandardError.ReadToEndAsync();
+  var result=process.StandardOutput.ReadToEndAsync();
+  await process.WaitForExitAsync();await errors;
+  cancel.ThrowIfCancellationRequested();
+  if(process.ExitCode!=0)throw new InvalidDataException("No se pudo preparar la copia.");
+  return await result;
+ }
+ public static async Task<string> Create(string source,string folder,long budget,CancellationToken cancel){
+  var png=Path.GetExtension(source).Equals(".png",StringComparison.OrdinalIgnoreCase);
+  var copy=Path.Combine(folder,png?"foto.jpg":"video.mp4");
+  if(png){
+   await Tool("ffmpeg.exe",cancel,"-nostdin","-v","error","-i",source,"-vf","scale=min(1920\\,iw):-2","-frames:v","1","-q:v","3",copy);
+  }else{
+   var raw=await Tool("ffprobe.exe",cancel,"-v","error","-show_entries","format=duration","-of","csv=p=0",source);
+   double seconds=double.Parse(raw.Trim(),CultureInfo.InvariantCulture);
+   int rate=(int)Math.Min(12000,budget*.89*8/(Math.Max(1,seconds)*1000)-96);
+   if(rate<160)throw new InvalidDataException("Video demasiado largo para el tamaño elegido.");
+   int width=rate<600?640:rate<1500?960:1280;
+   await Tool("ffmpeg.exe",cancel,"-nostdin","-v","error","-i",source,"-map","0:v:0","-map","0:a:0?","-vf",$"fps=30,scale=min({width}\\,iw):-2:flags=fast_bilinear","-c:v","libx264","-pix_fmt","yuv420p","-preset","veryfast","-threads","2","-b:v",rate+"k","-maxrate",rate+"k","-bufsize",rate+"k","-c:a","aac","-b:a","96k","-movflags","+faststart",copy);
+  }
+  if(new FileInfo(copy).Length>budget)throw new InvalidDataException("La copia supera el tamaño elegido.");
+  return copy;
+ }
+}
