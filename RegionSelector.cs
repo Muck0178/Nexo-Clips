@@ -49,7 +49,7 @@ sealed class RegionSelector : Form
             using var pen = new Pen(Color.FromArgb(238, 178, 72), 1);
             g.DrawRectangle(pen, box);
         }
-        string label = drawing ? $" {box.Width} × {box.Height} px " : " Arrastra para recortar    /    Esc para cancelar ";
+        string label = drawing ? $" {box.Width} × {box.Height} px " : Local(" Arrastra para recortar    /    Esc para cancelar ", " Drag to select    /    Esc to cancel ");
         var size = TextRenderer.MeasureText(label, Font);
         var pt = PointToClient(Control.MousePosition);
         var at = new Point(Math.Clamp(pt.X + 18, 0, Math.Max(0, Width - size.Width)), Math.Clamp(pt.Y + 20, 0, Math.Max(0, Height - size.Height)));

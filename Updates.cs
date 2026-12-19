@@ -28,7 +28,7 @@ static class Updates
         key.ImportSubjectPublicKeyInfo(publicKey,out _);
         return key.VerifyData(Encoding.ASCII.GetBytes(version+":"+hash),signature,HashAlgorithmName.SHA256);
     }
-    internal static async Task<(string path,string digest)?> Fetch(Action<string> status,CancellationToken token)
+    internal static async Task<(string path,string digest)?> Fetch(Action<Func<string>> status,CancellationToken token)
     {
         using var json=JsonDocument.Parse(await client.GetStringAsync(Latest,token));
         var root=json.RootElement;
@@ -42,20 +42,20 @@ static class Updates
         byte[] key=Convert.FromBase64String(reader.ReadToEnd());
         byte[] signature=Convert.FromBase64String(await client.GetStringAsync(url+".sig",token));
         var digest=(await client.GetStringAsync(url+".sha256",token)).Split(' ')[0].ToUpperInvariant();
-        if(digest.Length!=64||!Valid(version,digest,signature,key))throw new CryptographicException("Firma de actualización no válida.");
+        if(digest.Length!=64||!Valid(version,digest,signature,key))throw new CryptographicException(Local("Firma de actualización no válida.", "Invalid update signature."));
         var dir=Directory.CreateDirectory(Path.Combine(Config.Root,"updates"));
         var target=Path.Combine(dir.FullName,file);
-        status("Descargando "+version);
+        status(()=>Local("Descargando ", "Downloading ")+version);
         var part=target+".part";
         try
         {
             using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,token);
             response.EnsureSuccessStatusCode();
-            if(response.Content.Headers.ContentLength is not (>0 and <1073741824))throw new InvalidDataException("Tamaño de actualización inválido.");
+            if(response.Content.Headers.ContentLength is not (>0 and <1073741824))throw new InvalidDataException(Local("Tamaño de actualización inválido.", "Invalid update size."));
             await using(var stream=File.Create(part))await response.Content.CopyToAsync(stream,token);
             await using(var input=File.OpenRead(part))
             {
-                if(Convert.ToHexString(await SHA256.HashDataAsync(input,token))!=digest)throw new CryptographicException("Descarga incompleta.");
+                if(Convert.ToHexString(await SHA256.HashDataAsync(input,token))!=digest)throw new CryptographicException(Local("Descarga incompleta.", "Incomplete download."));
             }
             File.Move(part,target,true);
             return (target,digest);
@@ -68,12 +68,12 @@ public partial class MainWindow
 {
     readonly CancellationTokenSource updates=new();
     TextBlock? updateLabel;
-    string updateText="Versión "+Updates.Current;
+    Func<string> updateText=()=>Local("Versión ", "Version ")+Updates.Current;
     bool checkingUpdates;
-    void SetUpdateText(string text)
+    void SetUpdateText(Func<string> text)
     {
         updateText=text;
-        if(updateLabel!=null)updateLabel.Text=text;
+        if(updateLabel!=null)updateLabel.Text=text();
     }
     void StartUpdates()
     {
@@ -88,29 +88,29 @@ public partial class MainWindow
             while(!token.IsCancellationRequested)
             {
                 try{
-                    SetUpdateText("Buscando actualizaciones…");
+                    SetUpdateText(()=>Local("Buscando actualizaciones…", "Checking for updates…"));
                     var file=await Updates.Fetch(SetUpdateText,token);
-                    if(file==null)SetUpdateText("Versión "+Updates.Current+" · Al día");
+                    if(file==null)SetUpdateText(()=>Local("Versión ", "Version ")+Updates.Current+Local(" · Al día", " · Up to date"));
                     else{
-                        SetUpdateText("Actualización lista · Se aplicará en reposo");
+                        SetUpdateText(()=>Local("Actualización lista · Se aplicará en reposo", "Update ready · Will install when idle"));
                         bool Ready()=>!armed&&movie==null&&!busy&&!finishing&&!selecting&&pending==0&&export==null&&player==null&&editing==0&&welcome==0&&IsEnabled&&System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w=>w==this||!w.IsActive);
                         while(!Ready())await Task.Delay(3000,token);
-                        Popup(Alert.Preview,"Actualización lista. Nexo se reiniciará en unos segundos.");
+                        Popup(Alert.Preview,Local("Actualización lista. Nexo se reiniciará en unos segundos.", "Update ready. Nexo will restart in a few seconds."));
                         await Task.Delay(5000,token);
                         while(!Ready())await Task.Delay(3000,token);
                         token.ThrowIfCancellationRequested();
                         using var locked=File.Open(file.Value.path,FileMode.Open,FileAccess.Read,FileShare.Read);
-                        if(Convert.ToHexString(await SHA256.HashDataAsync(locked,token))!=file.Value.digest)throw new CryptographicException("Archivo de actualización modificado.");
+                        if(Convert.ToHexString(await SHA256.HashDataAsync(locked,token))!=file.Value.digest)throw new CryptographicException(Local("Archivo de actualización modificado.", "Update file changed."));
                         if(!Ready())continue;
                         var info=new ProcessStartInfo(file.Value.path){UseShellExecute=false};
                         foreach(var arg in new[]{"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/NOCLOSEAPPLICATIONS","/NEXOUPDATE=1","/DIR="+Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)})info.ArgumentList.Add(arg);
-                        using var installer=Process.Start(info)??throw new IOException("No se pudo abrir el instalador.");
+                        using var installer=Process.Start(info)??throw new IOException(Local("No se pudo abrir el instalador.", "Could not open the installer."));
                         Quit();
                         return;
                     }
                 }catch(Exception e)when(!token.IsCancellationRequested){
-                    Log.Write("Actualización",e);
-                    SetUpdateText("Se reintentará más tarde · v"+Updates.Current);
+                    Log.Write(Local("Actualización", "Update"),e);
+                    SetUpdateText(()=>Local("Se reintentará más tarde · v", "Will retry later · v")+Updates.Current);
                 }
                 await Task.Delay(TimeSpan.FromHours(6),token);
             }

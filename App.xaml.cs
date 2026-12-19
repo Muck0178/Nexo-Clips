@@ -78,7 +78,7 @@ public partial class App : Application
         instance = new System.Threading.Mutex(true, "Local\\NexoClipsDesktop", out bool first);
         if (!first)
         {
-            MessageBox.Show("Nexo Clips ya está abierto. Revisa la bandeja del sistema.");
+            MessageBox.Show(Local("Nexo Clips ya está abierto. Revisa la bandeja del sistema.", "Nexo Clips is already open. Check the system tray."));
             Shutdown();
             return;
         }

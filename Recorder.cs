@@ -97,10 +97,7 @@ public class Config
     public bool NotifyState { get; set; } = true;
     public bool NotifyError { get; set; } = true;
     public bool GameKeys { get; set; } = false;
-    public bool RefreshFrame
-    {
-        get; set;
-    }
+    public string Language { get; set; } = "en";
     public bool StartHidden
     {
         get; set;
@@ -202,7 +199,7 @@ public class Config
                 c.Selected = Math.Clamp(c.Selected, 0, c.Profiles.Count - 1);
                 return c;
             }
-            throw new InvalidDataException("Faltan perfiles");
+            throw new InvalidDataException(Local("Faltan perfiles", "Missing profiles"));
         }
         catch (Exception ex)
         {
@@ -210,9 +207,9 @@ public class Config
             try
             {
                 File.Move(FileName, backup);
-                Warning = "Configuración dañada. Copia guardada en " + backup;
+                Warning = Local("Configuración dañada. Copia guardada en ", "Damaged settings. Backup saved in ") + backup;
             }
-            catch { Warning = "No se pudo respaldar la configuración. " + ex.Message; blocked = true; }
+            catch { Warning = Local("No se pudo respaldar la configuración. ", "Could not back up settings. ") + ex.Message; blocked = true; }
             return new();
         }
     }
@@ -294,7 +291,7 @@ class Sound : IDisposable
         {
             input?.Dispose();
             endpoint?.Dispose();
-            throw new InvalidOperationException((mic ? "Micrófono" : "Salida de audio") + " no disponible. Revisa el dispositivo en Audio. " + ex.Message, ex);
+            throw new InvalidOperationException((mic ? Local("Micrófono", "Microphone") : Local("Salida de audio", "Audio output")) + Local(" no disponible. Revisa el dispositivo en Audio. ", " unavailable. Check the device in Audio. ") + ex.Message, ex);
         }
     }
     public volatile string? Failed;
@@ -396,7 +393,7 @@ partial class Recorder : IDisposable
     public Recorder(Profile profile, bool test = false, IntPtr window = default, int pid = 0, string? destination = null, bool graphics = false, bool quiet = false)
     {
         if (!test && profile.Exe != "" && (window == 0 || pid <= 0))
-            throw new Exception("Falta una ventana del juego.");
+            throw new Exception(Local("Falta una ventana del juego.", "Game window missing."));
         p = profile;
         CanPlayTone = pid != 0 || p.Desktop == 0 || quiet && p.OutputId == "" && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348);
         bool cpu = p.Codec.StartsWith("CPU");
@@ -482,7 +479,7 @@ partial class Recorder : IDisposable
             }
             var msg = await errors;
             if (!stopping)
-                Error = msg.Length > 0 ? msg : "FFmpeg terminó inesperadamente.";
+                Error = msg.Length > 0 ? msg : Local("FFmpeg terminó inesperadamente.", "FFmpeg stopped unexpectedly.");
         }
         catch (Exception ex) { if (!stopping) Error = ex.Message; }
     }
@@ -498,7 +495,7 @@ partial class Recorder : IDisposable
     void Packet(byte[] b, int i)
     {
         if (b[i] != 71)
-            throw new InvalidDataException("Flujo de video inválido.");
+            throw new InvalidDataException(Local("Flujo de video inválido.", "Invalid video stream."));
         int pid = PacketPid(b, i);
         if (pid != 256)
         {
@@ -544,7 +541,7 @@ partial class Recorder : IDisposable
             lock (ring)
             {
                 if (total == 0)
-                    throw new Exception("Espera al menos un segundo de captura.");
+                    throw new Exception(Local("Espera al menos un segundo de captura.", "Wait for at least one second of capture."));
                 parts = ring.ToArray();
                 end = last;
                 if (complete > 0)

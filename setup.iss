@@ -22,18 +22,23 @@ SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
 MinVersion=10.0
+LanguageDetectionMethod=none
 [Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+[CustomMessages]
+english.Prepare=Preparing video player…
+spanish.Prepare=Preparando el reproductor de video…
 [Tasks]
-Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos"
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 [Files]
 Source: "obj\installer\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{autoprograms}\Nexo Clips"; Filename: "{app}\NexoClips.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\Nexo Clips"; Filename: "{app}\NexoClips.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 [Run]
-Filename: "{app}\NexoClips.exe"; Parameters: "--prepare-player"; StatusMsg: "Preparando el reproductor de video…"; Flags: runhidden waituntilterminated
-Filename: "{app}\NexoClips.exe"; Description: "Abrir Nexo Clips"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\NexoClips.exe"; Parameters: "--prepare-player"; StatusMsg: "{cm:Prepare}"; Flags: runhidden waituntilterminated
+Filename: "{app}\NexoClips.exe"; Description: "{cm:LaunchProgram,Nexo Clips}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\NexoClips.exe"; Flags: nowait; Check: AutoUpdate
 [UninstallDelete]
 Type: files; Name: "{app}\libvlc\win-x64\plugins\plugins.dat"

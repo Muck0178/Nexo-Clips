@@ -7,21 +7,21 @@ public partial class MainWindow
     async Task InspectTools()
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
-            Popup(Alert.Failure, "Audio por juego desactivado. Actualiza Windows.");
+            Popup(Alert.Failure, Local("Audio por juego desactivado. Actualiza Windows.", "Per-game audio disabled. Update Windows."));
         if (Directory.Exists(cfg.Folder))
         foreach (var dir in new DirectoryInfo(cfg.Folder).EnumerateDirectories(".nexo-*"))
         {
             if (!Guid.TryParseExact(dir.Name[6..], "N", out _) || dir.Attributes.HasFlag(FileAttributes.ReparsePoint) || dir.GetFileSystemInfos().Any(x => x.Attributes.HasFlag(FileAttributes.ReparsePoint)))
                 continue;
             var profile = Path.Combine(dir.FullName, "profile.json");
-            var reply = MessageBox.Show(this, "Grabación interrumpida del " + dir.CreationTime + ". ¿Recuperarla? Sí recupera, No envía los temporales a la Papelera y Cancelar conserva los archivos." + (File.Exists(profile) ? "" : " Sin metadatos se recuperará solo el video."), "Recuperación", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
+            var reply = MessageBox.Show(this, Local("Grabación interrumpida del ", "Interrupted recording from ") + dir.CreationTime + Local(". ¿Recuperarla? Sí recupera, No envía los temporales a la Papelera y Cancelar conserva los archivos.", ". Recover it? Yes restores it, No moves temporary files to the Recycle Bin and Cancel keeps the files.") + (File.Exists(profile) ? "" : Local(" Sin metadatos se recuperará solo el video.", " Only video can be recovered without metadata.")), Local("Recuperación", "Recovery"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
             if (reply == MessageBoxResult.Cancel)
                 continue;
             if (reply == MessageBoxResult.Yes)
             {
                 var p = File.Exists(profile) ? System.Text.Json.JsonSerializer.Deserialize<Profile>(File.ReadAllText(profile))! : new Profile { Desktop = 0 };
                 var path = await Recorder.FinalizeMedia(dir.FullName, p, new[] { p.Desktop, p.Mic }.Where(x => x > 0).ToArray());
-                Tell("Recuperada · " + path);
+                Tell(Local("Recuperada · ", "Recovered · ") + path);
             }
             Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(dir.FullName, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
         }
@@ -45,7 +45,7 @@ public partial class MainWindow
         catch (Exception e) { problems.Add(e.Message); }
         if (problems.Count > 0)
         {
-            toolWarning = "Revisa la instalación de FFmpeg y ffprobe. Falta " + string.Join(", ", problems);
+            toolWarning = Local("Revisa la instalación de FFmpeg y ffprobe. Falta ", "Check FFmpeg and ffprobe installation. Missing ") + string.Join(", ", problems);
             Tell(toolWarning);
             Log.Write("Inicio", toolWarning);
             if (showingStudio)

@@ -43,15 +43,15 @@ public partial class MainWindow
         {
             delivery = await DeliveryService.Send(cfg.Webhook, path, cfg.DeliveryMB, cfg.Fluid, token);
         }
-        catch (OperationCanceledException) { delivery = token.IsCancellationRequested ? "Envío cancelado" : "Tiempo agotado en Discord"; }
+        catch (OperationCanceledException) { delivery = token.IsCancellationRequested ? Local("Envío cancelado", "Upload canceled") : Local("Tiempo agotado en Discord", "Discord timed out"); }
         catch (InvalidDataException e) { delivery = e.Message; }
-        catch { delivery = "No se pudo enviar a Discord"; }
+        catch { delivery = Local("No se pudo enviar a Discord", "Could not send to Discord"); }
         finally { pending--; Update(); }
         if (!token.IsCancellationRequested)
         {
             Tell(delivery + "   /   " + Path.GetFileName(path));
-            if (!delivery.StartsWith("Enviado"))
-                Popup(Alert.Failure, delivery + " · Archivo local conservado");
+            if (!delivery.StartsWith(Local("Enviado", "Sent")))
+                Popup(Alert.Failure, delivery + Local(" · Archivo local conservado", " · Local file kept"));
         }
     }
     void CancelUploads()
@@ -67,8 +67,8 @@ public partial class MainWindow
         c.Children.Add(T(Strings.Texto96, 13, dim));
         c.Children.Add(T(Strings.Texto97, 13, dim));
         var secret = new PasswordBox { Width = 355, Background = ColorOf("#151617"), Foreground = Brushes.White, BorderBrush = ColorOf("#545556"), Padding = new(8), MaxLength = 512 };
-        Row(c, cfg.Webhook == "" ? "URL del webhook" : "Reemplazar webhook", secret, "Clave cifrada para este usuario de Windows.");
-        Row(c, cfg.Webhook == "" ? "Sin configurar" : "Webhook guardado", Line(Btn(Strings.Texto98, () =>
+        Row(c, cfg.Webhook == "" ? Local("URL del webhook", "Webhook URL") : Local("Reemplazar webhook", "Replace webhook"), secret, Local("Clave cifrada para este usuario de Windows.", "Key encrypted for this Windows user."));
+        Row(c, cfg.Webhook == "" ? Local("Sin configurar", "Not configured") : Local("Webhook guardado", "Webhook saved"), Line(Btn(Strings.Texto98, () =>
         {
             var sealedUrl = DeliveryService.Seal(secret.Password);
             CancelUploads();
@@ -97,10 +97,10 @@ public partial class MainWindow
             Commit();
         }
         Row(options, Strings.Texto101, Choice(new[] { "Resolución", "Fluidez" }, cfg.Fluid ? "Fluidez" : "Resolución", x => { cfg.Fluid = x == "Fluidez"; Commit(); }));
-        Row(options, Strings.Texto102, Choice(new[] { "Original", "9 MB", "19 MB", "24 MB", "49 MB", "99 MB" }, cfg.DeliveryMB == 0 ? "Original" : cfg.DeliveryMB + " MB", v => { cfg.DeliveryMB = v == "Original" ? 0 : int.Parse(v.Split(' ')[0]); Commit(); }), "Si se supera el tamaño, se comprime una copia temporal. Usa CPU.");
-        Row(options, Strings.Texto103, Flag(cfg.SendClips, v => { cfg.SendClips = v; Switch(v); }), "Al guardar el historial de repetición.");
-        Row(options, Strings.Texto104, Flag(cfg.SendMovies, v => { cfg.SendMovies = v; Switch(v); }), "Al detener la grabación manual.");
-        Row(options, Strings.Texto105, Flag(cfg.SendPhotos, v => { cfg.SendPhotos = v; Switch(v); }), "Se publica la región seleccionada del escritorio.");
+        Row(options, Strings.Texto102, Choice(new[] { "Original", "9 MB", "19 MB", "24 MB", "49 MB", "99 MB" }, cfg.DeliveryMB == 0 ? "Original" : cfg.DeliveryMB + " MB", v => { cfg.DeliveryMB = v == "Original" ? 0 : int.Parse(v.Split(' ')[0]); Commit(); }), Local("Si se supera el tamaño, se comprime una copia temporal. Usa CPU.", "Larger files are compressed into a temporary copy using the CPU."));
+        Row(options, Strings.Texto103, Flag(cfg.SendClips, v => { cfg.SendClips = v; Switch(v); }), Local("Al guardar el historial de repetición.", "When you save a replay."));
+        Row(options, Strings.Texto104, Flag(cfg.SendMovies, v => { cfg.SendMovies = v; Switch(v); }), Local("Al detener la grabación manual.", "When you stop a manual recording."));
+        Row(options, Strings.Texto105, Flag(cfg.SendPhotos, v => { cfg.SendPhotos = v; Switch(v); }), Local("Se publica la región seleccionada del escritorio.", "Shares the selected region of your desktop."));
         options.Children.Add(T(Strings.Texto106, 12, dim));
         if (pending > 0)
             Row(options, Strings.Texto107, Btn(Strings.Texto108, CancelUploads));

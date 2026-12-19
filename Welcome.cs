@@ -29,9 +29,9 @@ public partial class MainWindow
         var parent = (Border)c.Parent;
         Body.Children.Remove(parent);
         Body.Children.Insert(0, parent);
-        var steps = new[] { "", "Elige la carpeta de medios", "Añade el ejecutable del juego", "Personaliza los atajos", "Selecciona la calidad" };
-        Row(c, $"{welcome} / 4   {steps[welcome]}", Line(Btn("Omitir", () => { welcome = 5; Guide(); }), Btn(welcome == 4 ? "Terminar" : "Siguiente", () => { welcome++; Guide(); }, true)));
+        var steps = new[] { "", Local("Elige la carpeta de medios", "Choose a media folder"), Local("Añade el ejecutable del juego", "Add the game executable"), Local("Personaliza los atajos", "Customize shortcuts"), Local("Selecciona la calidad", "Select quality") };
+        Row(c, $"{welcome} / 4   {steps[welcome]}", Line(Btn(Local("Omitir", "Skip"), () => { welcome = 5; Guide(); }), Btn(welcome == 4 ? Local("Terminar", "Finish") : Local("Siguiente", "Next"), () => { welcome++; Guide(); }, true)));
         if (welcome == 1)
-            Row(c, "Carpeta", Btn("Elegir", ChooseFolder), cfg.Folder);
+            Row(c, Local("Carpeta", "Folder"), Btn(Local("Elegir", "Choose"), ChooseFolder), cfg.Folder);
     }
 }

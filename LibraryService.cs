@@ -81,7 +81,7 @@ sealed class LibraryService
         catch (Exception) { return null; }
         finally { slots.Release(); }
     }
-    internal static string Category(FileInfo f) => f.Extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ? "Fotos" : f.Name.StartsWith("Grabación - ") ? "Grabaciones" : "Clips";
+    internal static string Category(FileInfo f) => f.Extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ? "Fotos" : (f.Name.StartsWith("Grabación - ") || f.Name.StartsWith("Recording - ")) ? "Grabaciones" : "Clips";
     internal static FileInfo[] Files(string folder, string category = "Todos", int count = 100)
     {
         if (!Directory.Exists(folder))

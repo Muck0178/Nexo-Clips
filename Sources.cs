@@ -31,13 +31,13 @@ public partial class MainWindow
         }
         if (scanning || Environment.TickCount64 < nextScan)
             return;
-        var profiles = cfg.Profiles.Skip(1).ToArray();
-        if (profiles.Length == 0)
+        if (cfg.Profiles.Count <= 1)
         {
             automatic = null;
             known.Clear();
             return;
         }
+        var profiles = cfg.Profiles.Skip(1).ToArray();
         nextScan = Environment.TickCount64 + (rec != null || movie != null ? 4000 : 1600);
         scanning = true;
         try
@@ -60,7 +60,7 @@ public partial class MainWindow
         var opened = fresh.FirstOrDefault(w => w.Handle == focused) ?? fresh.FirstOrDefault();
         if (opened != null && (cfg.Auto || cfg.OnlyGames || Current.Exe == opened.Exe))
         {
-            string detail = opened.Title + (pinned == null && (Current.Exe == opened.Exe || Current.Exe == "" && automatic == opened) ? " · Ventana fija" : "");
+            string detail = opened.Title + (pinned == null && (Current.Exe == opened.Exe || Current.Exe == "" && automatic == opened) ? Local(" · Ventana fija", " · Pinned window") : "");
             Tell(Strings.Texto131 + detail);
             Popup(Alert.Detected, detail, Forms.Screen.FromHandle(opened.Handle));
             detectedUntil = Environment.TickCount64 + cfg.ToastSeconds * 1000;
@@ -125,7 +125,7 @@ public partial class MainWindow
         if (armed)
             Sync();
         ShowPage(page);
-        Tell(choice == null ? "Ventana liberada. Activa los clips para reanudar." : "Ventana fija · " + choice.Title);
+        Tell(choice == null ? Local("Ventana liberada. Activa los clips para reanudar.", "Window unpinned. Enable clips to resume.") : Local("Ventana fija · ", "Pinned window · ") + choice.Title);
     }
 
 #if QA
@@ -191,14 +191,14 @@ public partial class MainWindow
                     }
                 }
                 if (expanded)
-                    Add("PERFILES", null);
+                    Add(Local("PERFILES", "PROFILES"), null);
                 for (int i = 0; i < cfg.Profiles.Count; i++)
                     Add(cfg.Profiles[i].Name, i, pinned == null && cfg.Selected == i);
                 var windows = expanded ? SourceService.Windows(testing) : new List<Source>();
                 if (pinned != null && !windows.Any(w => w.Handle == pinned.Handle))
                     windows.Insert(0, pinned);
                 if (expanded)
-                    Add(windows.Count == 0 ? "SIN VENTANAS DISPONIBLES" : "VENTANAS ABIERTAS", null);
+                    Add(windows.Count == 0 ? Local("SIN VENTANAS DISPONIBLES", "NO WINDOWS AVAILABLE") : Local("VENTANAS ABIERTAS", "OPEN WINDOWS"), null);
                 foreach (var win in windows.OrderBy(w => w.Exe, StringComparer.OrdinalIgnoreCase))
                 {
                     string title = win.Title.Length > 55 ? win.Title[..52] + "…" : win.Title;
@@ -231,7 +231,7 @@ public partial class MainWindow
     }
     void PickWindow()
     {
-        var dialog = new Window { Title = "Fijar ventana", Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, Width = 660, Height = 490, MinWidth = 490, MinHeight = 310, Background = ColorOf("#191A1B"), Foreground = Brushes.White };
+        var dialog = new Window { Title = Local("Fijar ventana", "Pin window"), Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, Width = 660, Height = 490, MinWidth = 490, MinHeight = 310, Background = ColorOf("#191A1B"), Foreground = Brushes.White };
         var root = new DockPanel { Margin = new(18) };
         dialog.Content = root;
         var items = new StackPanel();

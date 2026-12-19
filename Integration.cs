@@ -17,7 +17,30 @@ public partial class MainWindow {
    using var r=new Recorder(new(){Exe="NexoClips",Name="WindowCheck",Seconds=3,Fps=30,Rate=4},window:new WindowInteropHelper(win).Handle,pid:Environment.ProcessId);
    await Task.Delay(1600);
    cfg.Folder=dir;ShowActivated=false;ShowInTaskbar=false;Left=60;Top=80;
-   Show();ShowPage(4);
+   Show();
+   pinned=new(new WindowInteropHelper(win).Handle,Environment.ProcessId,"NexoClips",win.Title);
+   BackgroundClose=true;
+   try{
+    ShowPage(0);Activate();
+    for(int i=0;i<50 && previewImage?.Source==null;i++) await Task.Delay(100);
+    if(previewImage?.Source is not System.Windows.Media.Imaging.WriteableBitmap frame) throw new Exception($"Missing preview. Focus={IsActive}");
+    var pixel=new byte[4];
+    frame.CopyPixels(new Int32Rect(320,180,1,1),pixel,4,0);
+    if(pixel[0]<120 || pixel[2]<80 || pixel[1]>150) throw new Exception("Wrong preview");
+    win.Activate();await Task.Delay(300);
+    if(previewProcess!=null || previewImage.Source!=null)throw new Exception("Preview still running in background");
+    Activate();
+    for(int i=0;i<50 && previewImage.Source==null;i++) await Task.Delay(100);
+    if(previewImage.Source==null)throw new Exception("Preview did not resume");
+    ShowPage(5);
+    if(previewProcess!=null)throw new Exception("Preview still running outside Studio");
+    Log("Pinned preview, focus stop, resume and page stop OK");
+   }finally{BackgroundClose=false;pinned=null;ShowPage(4);}
+   ChangeLanguage("Español");
+   if(Heading.Text!="Biblioteca" || Config.Read().Language!="es")throw new Exception("Spanish");
+   ChangeLanguage("English");
+   if(Heading.Text!="Library" || Config.Read().Language!="en")throw new Exception("English");
+   Log("Language switch OK");
    await Task.Delay(3700);
    Log($"Video={r.Duration} err={r.Error} audio={r.AudioError} previews={library.Count} keys={cfg.SaveKey},{cfg.ToggleKey}");
    if(r.Duration>1)Log(await r.Save(dir));

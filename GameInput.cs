@@ -4,7 +4,7 @@ namespace NexoClips;
 
 public partial class MainWindow
 {
-    string lastAction = "Sin atajos recibidos en esta sesión";
+    string lastAction;
     TextBlock? diagnostic;
     void Status(string message)
     {
@@ -27,8 +27,8 @@ public partial class MainWindow
             return false;
         Stop();
         capture.State = CaptureState.Reconnecting;
-        Tell("Cambio de pantalla · Reconectando la captura…");
-        Status("Reconectando monitor · intento " + retries);
+        Tell(Local("Cambio de pantalla · Reconectando la captura…", "Display changed · Reconnecting capture…"));
+        Status(Local("Reconectando monitor · intento ", "Reconnecting monitor · attempt ") + retries);
         Update();
         return true;
     }
@@ -47,7 +47,7 @@ public partial class MainWindow
   Tick();
   if(!armed||rec!=null||retries!=1||retryAt==0)throw new Exception("Recovery failed");
   if(System.Windows.Forms.Screen.AllScreens.Length==1&&!alternate)throw new Exception("Fallback not selected");
-  armed=false;Trigger(1);if(!lastAction.Contains("Sin captura"))throw new Exception("Shortcut failed");
+  armed=false;Trigger(1);if(!lastAction.Contains(Local("Sin captura", "No capture")))throw new Exception("Shortcut failed");
   Unbind();
  }
 #endif

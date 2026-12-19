@@ -42,28 +42,28 @@ public partial class MainWindow
             Transport.Children.Add(b);
             return b;
         }
-        toggle = ActionKey(2, "\uE777", "Activar clips", Toggle, out replayLabel);
-        save = ActionKey(1, "\uE74E", "Guardar clip", Save, out _);
-        recordButton = ActionKey(3, "\uE7C8", "Grabar", Record, out movieLabel);
-        photoButton = ActionKey(4, "\uE722", "Foto de región", Photo, out _);
+        toggle = ActionKey(2, "\uE777", Local("Activar clips", "Enable clips"), Toggle, out replayLabel);
+        save = ActionKey(1, "\uE74E", Local("Guardar clip", "Save clip"), Save, out _);
+        recordButton = ActionKey(3, "\uE7C8", Local("Grabar", "Record"), Record, out movieLabel);
+        photoButton = ActionKey(4, "\uE722", Local("Foto de región", "Screenshot"), Photo, out _);
     }
     void Update()
     {
-        var p = running ?? Target() ?? Current;
+        var p = PreviewProfile() ?? Current;
         int secs = Math.Min(p.Seconds, (int)(rec?.Duration ?? 0));
-        State.Text = movie != null ? "REC  " + movie.Elapsed.ToString(@"hh\:mm\:ss") : finishing ? "FINALIZANDO" : rec != null ? "CLIPS  ON" : armed && Environment.TickCount64 < retryAt ? "RECONECTANDO" : armed ? "EN ESPERA" : "INACTIVO";
+        State.Text = movie != null ? "REC  " + movie.Elapsed.ToString(@"hh\:mm\:ss") : finishing ? Local("FINALIZANDO", "FINALIZING") : rec != null ? "CLIPS  ON" : armed && Environment.TickCount64 < retryAt ? Local("RECONECTANDO", "RECONNECTING") : armed ? Local("EN ESPERA", "STANDBY") : Local("INACTIVO", "IDLE");
         State.Foreground = ColorOf(armed || movie != null ? accent : dim);
         Active.Text = movie != null ? "REC  " + movie.Elapsed.ToString(@"hh\:mm\:ss") + "   " + movieSource : $"CLIPS   {secs / 60:00}:{secs % 60:00} / {p.Seconds / 60:00}:{p.Seconds % 60:00}";
         Active.Foreground = State.Foreground;
-        Mode.Text = (rec != null ? "Clips activos" : armed ? "Esperando juego" : "Clips desactivados") + "   /   " + p.Name;
-        Metrics.Text = $"{p.Codec}    {p.Size}    {p.Fps} FPS    {p.Rate} Mbps    {p.Container.ToUpperInvariant()}";
-        Network.Text = pending > 0 ? $"DISCORD   {pending} EN COLA" : delivery != "" ? delivery : cfg.Webhook != "" && (cfg.SendMovies || cfg.SendPhotos || cfg.SendClips) ? "DISCORD   AUTO" : "SOLO LOCAL";
+        Mode.Text = (rec != null ? Local("Clips activos", "Clips enabled") : armed ? Local("Esperando juego", "Waiting for game") : Local("Clips desactivados", "Clips disabled")) + "   /   " + p.Name;
+        Metrics.Text = $"{p.Codec}    {DisplayOption(p.Size)}    {p.Fps} FPS    {p.Rate} Mbps    {p.Container.ToUpperInvariant()}";
+        Network.Text = pending > 0 ? (Spanish ? $"DISCORD   {pending} EN COLA" : $"DISCORD   {pending} QUEUED") : delivery != "" ? delivery : cfg.Webhook != "" && (cfg.SendMovies || cfg.SendPhotos || cfg.SendClips) ? "DISCORD   AUTO" : Local("SOLO LOCAL", "LOCAL ONLY");
         Network.Foreground = ColorOf(pending > 0 ? accent : dim);
         var trayLabel = "Nexo Clips · " + State.Text;
         if (tray.Text != trayLabel)
             tray.Text = trayLabel;
-        replayLabel.Text = armed ? "Desactivar clips" : "Activar clips";
-        movieLabel.Text = movie != null ? "Detener" : finishing ? "Procesando" : "Grabar";
+        replayLabel.Text = armed ? Local("Desactivar clips", "Disable clips") : Local("Activar clips", "Enable clips");
+        movieLabel.Text = movie != null ? Local("Detener", "Stop") : finishing ? Local("Procesando", "Processing") : Local("Grabar", "Record");
         recordButton.IsEnabled = !finishing;
         recordButton.Background = ColorOf(movie != null ? "#634718" : "#303235");
         movieLabel.Foreground = ColorOf(movie != null ? accent : "#FFFFFF");
@@ -73,24 +73,27 @@ public partial class MainWindow
         save.Background = ColorOf(save.IsEnabled ? "#634718" : "#303235");
         if (page != 0)
             return;
-        ramLabel.Text = $"{(rec?.Bytes ?? 0) / 1048576d:N0} MB  /  {Ram(p)}";
+
         counter.Text = $"{secs / 60:00}:{secs % 60:00}";
         if (sourceHint != null)
-            sourceHint.Text = pinned != null ? "Ventana fija manual" : p.Exe != "" ? Current.Exe == "" ? "Ventana fija automática" : "Ventana fija" : cfg.OnlyGames ? "Detección automática" : "Pantalla completa";
-        summary.Text = pinned != null ? pinned.Title : p.Exe != "" ? p.Exe + ".exe" : cfg.OnlyGames ? "Solo juegos registrados" : "Monitor " + (p.Monitor + 1);
+            sourceHint.Text = pinned != null ? Local("Ventana fija manual", "Manually pinned window") : p.Exe != "" ? Current.Exe == "" ? Local("Ventana fija automática", "Automatically pinned window") : Local("Ventana fija", "Pinned window") : cfg.OnlyGames ? Local("Detección automática", "Automatic detection") : Local("Pantalla completa", "Full screen");
+        summary.Text = pinned != null ? pinned.Title : p.Exe != "" ? p.Exe + ".exe" : cfg.OnlyGames ? Local("Solo juegos registrados", "Profiled games only") : "Monitor " + (p.Monitor + 1);
         estimate.Text = $"{p.Seconds / 60:00}:{p.Seconds % 60:00}";
         ((ScaleTransform)fill.RenderTransform).ScaleX = (double)secs / p.Seconds;
-        if (snapshotButton != null)
-            snapshotButton.IsEnabled = secs > 0;
+
     }
     void ShowPage(int index)
     {
         CancelKey();
         ClosePlayer();
+        StopPreview();
+        previewImage = null;
+        previewPlaceholder = null;
         resetPreview = null;
         showingStudio = index == 0;
         page = index;
-        Heading.Text = index == 0 ? "Estudio de captura" : titles[index];
+        var titles = MainWindow.titles;
+        Heading.Text = index == 0 ? Local("Estudio de captura", "Capture studio") : titles[index];
         Body.Children.Clear();
         Nav.Children.Clear();
         Scroll.ScrollToTop();
@@ -116,16 +119,15 @@ public partial class MainWindow
         else
             DiscordPanel();
         Update();
+        SyncPreview();
     }
     static TextBlock Section(string name) => T(name, 11, "#C5C7C9", true);
     bool showingStudio;
-    TextBlock ramLabel = null!;
-    Button? snapshotButton;
     Action? resetPreview;
     static string Ram(Profile p)
     {
         double mb = p.Rate * p.Seconds / 8d * 1.15 + p.Seconds * ((p.Desktop > 0 ? .384 : 0) + (p.Mic > 0 ? .192 : 0));
-        return $"RAM estimada {mb:N0} MB" + (mb > 2048 ? " · Más de 2 GB" : "");
+        return (Spanish ? $"RAM estimada {mb:N0} MB" : $"Estimated RAM {mb:N0} MB") + (mb > 2048 ? Local(" · Más de 2 GB", " · Over 2 GB") : "");
     }
     void Home()
     {
@@ -150,7 +152,7 @@ public partial class MainWindow
         summary.TextWrapping = TextWrapping.NoWrap;
         source.Children.Add(Pair(Line(Section(Strings.Texto60), profile), Line(pinned == null ? Btn(Strings.Texto36, PickWindow) : Btn(Strings.Texto37, () => Pin(null)), Btn(Strings.Texto61, () => ShowPage(1)))));
         var monitor = new Grid { Background = ColorOf("#101112"), Margin = new(0, 12, 0, 10), ClipToBounds = true };
-        void Resize() => monitor.Height = Math.Clamp(ActualHeight - 448, 180, 680);
+        void Resize() => monitor.Height = Math.Clamp(ActualHeight - 424, 180, 680);
         Resize();
         SizeChangedEventHandler resize = (_, _) => Resize();
         SizeChanged += resize;
@@ -162,25 +164,22 @@ public partial class MainWindow
         summary.HorizontalAlignment = HorizontalAlignment.Center;
         summary.Margin = new(0, 13, 0, 3);
         empty.Children.Add(summary);
-        var hint = sourceHint = T(Current.Exe != "" ? "Ventana fija" : cfg.OnlyGames ? "Detección automática" : "Pantalla completa", 12, dim);
+        var hint = sourceHint = T(Current.Exe != "" ? Local("Ventana fija", "Pinned window") : cfg.OnlyGames ? Local("Detección automática", "Automatic detection") : Local("Pantalla completa", "Full screen"), 12, dim);
         hint.HorizontalAlignment = HorizontalAlignment.Center;
         empty.Children.Add(hint);
         monitor.Children.Add(empty);
         var image = new Image { Stretch = Stretch.Uniform };
         monitor.Children.Add(image);
+        previewPlaceholder = empty;
         source.Children.Add(monitor);
         resetPreview = () => { image.Source = null; empty.Visibility = Visibility.Visible; };
-        snapshotButton = Btn(Strings.Texto62, asyncSnapshot);
-        void asyncSnapshot() => LoadSnapshot(image, empty);
-        var autoFrame = new CheckBox { Content = "Actualizar fotograma cada 5 s", IsChecked = cfg.RefreshFrame, Foreground = Brushes.White, Margin = new(0, 0, 0, 7) };
-        autoFrame.Click += (_, _) => { cfg.RefreshFrame = autoFrame.IsChecked == true; Commit(); };
-        source.Children.Add(autoFrame);
-        source.Children.Add(Pair(Line(Mono(Current.Desktop > 0 ? "Audio " + Current.Desktop + " %" : "Sin audio", 12, dim), Mono(Current.Mic > 0 ? "Mic " + Current.Mic + " %" : "Mic apagado", 12, dim), Btn(Strings.Texto31, () => ShowPage(2))), snapshotButton));
+        previewImage = image;
+        source.Children.Add(Line(Mono(Current.Desktop > 0 ? "Audio " + Current.Desktop + " %" : Local("Sin audio", "Audio off"), 12, dim), Mono(Current.Mic > 0 ? "Mic " + Current.Mic + " %" : Local("Mic apagado", "Mic off"), 12, dim), Btn(Strings.Texto31, () => ShowPage(2))));
         deck.Children.Add(PanelBox(source));
         var buffer = new StackPanel();
         counter = Mono("", 24);
         estimate = Mono("", 15, dim);
-        buffer.Children.Add(Pair(Line(Section(Strings.Texto63), counter, Mono("/", 14, dim), estimate), ramLabel = Mono("", 12, dim)));
+        buffer.Children.Add(Line(Section(Strings.Texto63), counter, Mono("/", 14, dim), estimate));
         var track = new Grid { Height = 18, Margin = new(0, 11, 0, 10), Background = ColorOf("#393B3D") };
         fill = new Border { Background = ColorOf(accent), RenderTransform = new ScaleTransform(0, 1) };
         track.Children.Add(fill);
@@ -210,28 +209,6 @@ public partial class MainWindow
         deck.SizeChanged += (_, _) => area.MaxHeight = Math.Max(145, deck.ActualHeight - 100);
         Recent(list);
     }
-    bool loadingFrame;
-    long nextFrame;
-    async void LoadSnapshot(Image image, StackPanel empty)
-    {
-        var r = rec;
-        if (r == null || loadingFrame)
-            return;
-        loadingFrame = true;
-        try
-        {
-            var frame = await r.Snapshot();
-            if (rec == r && page == 0)
-            {
-                image.Source = frame;
-                empty.Visibility = Visibility.Collapsed;
-                if (!cfg.RefreshFrame)
-                    Tell(Strings.Texto69);
-            }
-        }
-        catch (Exception ex) { Log.Write("Studio.cs", ex); Tell(ex.Message); }
-        finally { loadingFrame = false; }
-    }
 }
 partial class Recorder
 {
@@ -241,7 +218,7 @@ partial class Recorder
         lock (ring)
         {
             if (ring.Count == 0)
-                throw new Exception("Espera al primer segundo completo.");
+                throw new Exception(Local("Espera al primer segundo completo.", "Wait for the first full second."));
             part = ring.Last();
         }
 
@@ -257,7 +234,7 @@ partial class Recorder
         await read;
         await ff.WaitForExitAsync();
         if (result.Length == 0)
-            throw new Exception("No se pudo leer la vista previa.");
+            throw new Exception(Local("No se pudo leer la vista previa.", "Could not read the preview."));
         result.Position = 0;
         BitmapImage bmp = new();
         bmp.BeginInit();

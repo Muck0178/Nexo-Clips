@@ -56,7 +56,7 @@ sealed partial class ClipToast : Window
     IntPtr handle;
     public ClipToast()
     {
-        Title = "Aviso de Nexo Clips";
+        Title = Local("Aviso de Nexo Clips", "Nexo Clips notification");
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
@@ -115,16 +115,16 @@ sealed partial class ClipToast : Window
         expire.Stop();
         var (title, glyph, tint) = kind switch
         {
-            Alert.Recording => ("Grabación iniciada", "\uE7C8", "#F3B449"),
-            Alert.MovieSaved => ("Grabación guardada", "\uE73E", "#F3B449"),
-            Alert.PhotoSaved => ("Foto guardada", "\uE73E", "#F3B449"),
-            Alert.Detected => ("Juego detectado", "\uE7FC", "#F3B449"),
-            Alert.Active => ("Clips activados", "\uE768", "#F3B449"),
-            Alert.Off => ("Clips desactivados", "\uE71A", "#C0C1C2"),
-            Alert.Wait => ("Clips en espera", "\uE823", "#F3B449"),
-            Alert.Failure => ("Aviso de captura", "\uE7BA", "#F3B449"),
-            Alert.Preview => ("Notificación de prueba", "\uE73E", "#F3B449"),
-            _ => ("Clip guardado", "\uE73E", "#F3B449")
+            Alert.Recording => (Local("Grabación iniciada", "Recording started"), "\uE7C8", "#F3B449"),
+            Alert.MovieSaved => (Local("Grabación guardada", "Recording saved"), "\uE73E", "#F3B449"),
+            Alert.PhotoSaved => (Local("Foto guardada", "Screenshot saved"), "\uE73E", "#F3B449"),
+            Alert.Detected => (Local("Juego detectado", "Game detected"), "\uE7FC", "#F3B449"),
+            Alert.Active => (Local("Clips activados", "Clips enabled"), "\uE768", "#F3B449"),
+            Alert.Off => (Local("Clips desactivados", "Clips disabled"), "\uE71A", "#C0C1C2"),
+            Alert.Wait => (Local("Clips en espera", "Clips on standby"), "\uE823", "#F3B449"),
+            Alert.Failure => (Local("Aviso de captura", "Capture alert"), "\uE7BA", "#F3B449"),
+            Alert.Preview => (Local("Notificación de prueba", "Test notification"), "\uE73E", "#F3B449"),
+            _ => (Local("Clip guardado", "Clip saved"), "\uE73E", "#F3B449")
         };
         var color = Paint(tint);
         var grid = new Grid { Margin = new(15, 0, 15, 0) };
@@ -207,40 +207,40 @@ public partial class MainWindow
             var display = screen ?? (tracked != 0 ? Screen.FromHandle(tracked) : captureScreen) ?? Screen.FromHandle(hwnd);
             (toast ??= new()).Enqueue(type, detail, display, cfg);
         }
-        catch (Exception ex) { Notice.Text = "No se pudo mostrar el aviso. " + ex.Message; }
+        catch (Exception ex) { Notice.Text = Local("No se pudo mostrar el aviso. ", "Could not show notification. ") + ex.Message; }
     }
     void NotificationSettings(bool hudOnly)
     {
         if (hudOnly)
         {
             var h = Card();
-            Row(h, "Indicador en pantalla", Choice(new[] { "Desactivado", "Discreto", "Normal", "Completo" }, cfg.Hud, v => { cfg.Hud = v; Commit(true); }));
+            Row(h, Local("Indicador en pantalla", "On-screen indicator"), Choice(new[] { "Desactivado", "Discreto", "Normal", "Completo" }, cfg.Hud, v => { cfg.Hud = v; Commit(true); }));
             if (cfg.Hud != "Desactivado")
             {
-                Row(h, "Esquina", Choice(new[] { "Arriba a la izquierda", "Arriba a la derecha", "Abajo a la izquierda", "Abajo a la derecha" }, cfg.HudCorner, v => { cfg.HudCorner = v; Commit(); }, 212));
-                Row(h, "Tamaño (%)", Choice(new[] { 75, 100, 125, 150 }, cfg.HudSize, v => { cfg.HudSize = v; Commit(); }));
-                Row(h, "Opacidad (%)", Choice(Enumerable.Range(30, 71), cfg.HudOpacity, v => { cfg.HudOpacity = v; Commit(); }));
-                Row(h, "Solo al grabar", Flag(cfg.MovieOnly, v => { cfg.MovieOnly = v; Commit(); }));
-                Row(h, "Atenuar tras 10 s", Flag(cfg.DimHud, v => { cfg.DimHud = v; Commit(); }));
-                Row(h, "Parpadeo", Flag(cfg.Blink, v => { cfg.Blink = v; Commit(); }));
+                Row(h, Local("Esquina", "Corner"), Choice(new[] { "Arriba a la izquierda", "Arriba a la derecha", "Abajo a la izquierda", "Abajo a la derecha" }, cfg.HudCorner, v => { cfg.HudCorner = v; Commit(); }, 212));
+                Row(h, Local("Tamaño (%)", "Size (%)"), Choice(new[] { 75, 100, 125, 150 }, cfg.HudSize, v => { cfg.HudSize = v; Commit(); }));
+                Row(h, Local("Opacidad (%)", "Opacity (%)"), Choice(Enumerable.Range(30, 71), cfg.HudOpacity, v => { cfg.HudOpacity = v; Commit(); }));
+                Row(h, Local("Solo al grabar", "Only while recording"), Flag(cfg.MovieOnly, v => { cfg.MovieOnly = v; Commit(); }));
+                Row(h, Local("Atenuar tras 10 s", "Dim after 10 s"), Flag(cfg.DimHud, v => { cfg.DimHud = v; Commit(); }));
+                Row(h, Local("Parpadeo", "Blink"), Flag(cfg.Blink, v => { cfg.Blink = v; Commit(); }));
             }
             return;
         }
         var c = Card();
-        Row(c, Strings.Texto70, Flag(cfg.Notify, on => { cfg.Notify = on; if (!on) toast?.Clear(); Commit(true); }), "Se muestran encima del juego sin quitarle el foco.");
+        Row(c, Strings.Texto70, Flag(cfg.Notify, on => { cfg.Notify = on; if (!on) toast?.Clear(); Commit(true); }), Local("Se muestran encima del juego sin quitarle el foco.", "Appears over the game without taking focus."));
         if (!cfg.Notify)
             return;
-        Row(c, "Tamaño", Choice(new[] { "Pequeño", "Normal", "Grande" }, cfg.ToastSize, v => { cfg.ToastSize = v; Commit(); }));
-        Row(c, "Opacidad (%)", Choice(Enumerable.Range(30, 71), cfg.ToastOpacity, v => { cfg.ToastOpacity = v; Commit(); }));
+        Row(c, DisplayOption("Tamaño"), Choice(new[] { "Pequeño", "Normal", "Grande" }, cfg.ToastSize, v => { cfg.ToastSize = v; Commit(); }));
+        Row(c, Local("Opacidad (%)", "Opacity (%)"), Choice(Enumerable.Range(30, 71), cfg.ToastOpacity, v => { cfg.ToastOpacity = v; Commit(); }));
         Row(c, Strings.Texto71, Choice(new[] { "Arriba a la izquierda", "Arriba a la derecha", "Abajo a la izquierda", "Abajo a la derecha" }, cfg.Corner, v => { cfg.Corner = v; Commit(); }, 212));
         Row(c, Strings.Texto72, Choice(new[] { 1, 2, 3, 4, 5, 7, 10 }, cfg.ToastSeconds, v => { cfg.ToastSeconds = v; Commit(); }, 108));
         Row(c, Strings.Texto73, Flag(cfg.NotifySaved, v => { cfg.NotifySaved = v; Commit(); }));
         Row(c, Strings.Texto74, Flag(cfg.NotifyState, v => { cfg.NotifyState = v; Commit(); }));
         Row(c, Strings.Texto75, Flag(cfg.NotifyError, v => { cfg.NotifyError = v; Commit(); }));
-        Row(c, "Sonido al activar", Flag(cfg.ToneStart, v => { cfg.ToneStart = v; Commit(); }));
-        Row(c, "Sonido al guardar", Flag(cfg.ToneSave, v => { cfg.ToneSave = v; Commit(); }));
-        Row(c, "Sonido de error", Flag(cfg.ToneError, v => { cfg.ToneError = v; Commit(); }));
-        Row(c, "Volumen (%)", Choice(Enumerable.Range(0, 101), cfg.ToneVolume, v => { cfg.ToneVolume = v; Commit(); }), "Reinicia la captura tras activar sonidos. Se silencian si no es posible excluirlos.");
+        Row(c, Local("Sonido al activar", "Activation sound"), Flag(cfg.ToneStart, v => { cfg.ToneStart = v; Commit(); }));
+        Row(c, Local("Sonido al guardar", "Save sound"), Flag(cfg.ToneSave, v => { cfg.ToneSave = v; Commit(); }));
+        Row(c, Local("Sonido de error", "Error sound"), Flag(cfg.ToneError, v => { cfg.ToneError = v; Commit(); }));
+        Row(c, Local("Volumen (%)", "Volume (%)"), Choice(Enumerable.Range(0, 101), cfg.ToneVolume, v => { cfg.ToneVolume = v; Commit(); }), Local("Reinicia la captura tras activar sonidos. Se silencian si no es posible excluirlos.", "Restart capture after enabling sounds. Alerts are muted if they cannot be excluded."));
         Row(c, Strings.Texto76, Btn(Strings.Texto77, () => Popup(Alert.Preview, Strings.Texto78, Screen.FromHandle(hwnd)), true));
     }
 }

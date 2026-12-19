@@ -22,6 +22,14 @@ public class Core
         Assert.Empty(new Config().Webhook);
     }
     [Fact]
+    public void LanguageAndLibraryCompatibility()
+    {
+        Assert.Equal("en", new Config().Language);
+        Assert.Equal("Native", UiLanguage.DisplayOption("Nativa"));
+        Assert.Equal("Grabaciones", LibraryService.Category(new FileInfo("Recording - example.mp4")));
+        Assert.Equal("Grabaciones", LibraryService.Category(new FileInfo("Grabación - example.mkv")));
+    }
+    [Fact]
     public void Rate()
     {
         Assert.Equal(2040, DeliveryCopy.Rate(9000000, 30));

@@ -16,6 +16,6 @@ static class Tools
             if (File.Exists(candidate))
                 return candidate;
         }
-        throw new FileNotFoundException("Instala " + name + " junto a NexoClips.exe.");
+        throw new FileNotFoundException(Local("Instala ", "Install ") + name + Local(" junto a NexoClips.exe.", " next to NexoClips.exe."));
     }
 }

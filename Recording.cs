@@ -15,10 +15,10 @@ partial class Recorder
         var video = Path.Combine(movieDir, "video.ts");
         if (!live)
         {
-            p.Name = "Recuperada";
+            p.Name = Local("Recuperada", "Recovered");
             p.Container = "mp4";
         }
-        var output = Path.Combine(Path.GetDirectoryName(movieDir)!, $"Grabación - {p.Name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.{p.Container}");
+        var output = Path.Combine(Path.GetDirectoryName(movieDir)!, Local("Grabación - ", "Recording - ") + $"{p.Name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.{p.Container}");
         var tmp = Path.Combine(movieDir, Guid.NewGuid().ToString("N") + ".final." + p.Container);
         var args = $"-i \"{video}\" ";
         string graph = "";
@@ -75,12 +75,12 @@ partial class Recorder
             }
             string err = await movieErrors!;
             if (!File.Exists(video) || new FileInfo(video).Length == 0)
-                throw new IOException(string.IsNullOrWhiteSpace(err) ? "No se recibieron fotogramas." : err);
+                throw new IOException(string.IsNullOrWhiteSpace(err) ? Local("No se recibieron fotogramas.", "No frames received.") : err);
             foreach (var item in audio)
                 item.sound.EndTrack();
             return await FinalizeMedia(movieDir, p, audio.Select(x => x.volume).ToArray(), true);
         }
-        catch (Exception e) { throw new IOException("Revisa " + movieDir + " · " + e.Message, e); }
+        catch (Exception e) { throw new IOException(Local("Revisa ", "Check ") + movieDir + " · " + e.Message, e); }
         finally { Dispose(); }
     }
 }
@@ -112,16 +112,16 @@ public partial class MainWindow
         }
         try
         {
-            var p = Target() ?? throw new Exception("Selecciona un juego abierto para grabarlo.");
+            var p = Target() ?? throw new Exception(Local("Selecciona un juego abierto para grabarlo.", "Select an open game to record."));
             (movieWindow, moviePid) = p.Exe == "" ? default : ResolveWindow(p);
             if (p.Exe != "" && movieWindow == 0)
-                throw new Exception("Esperando la ventana de " + p.Exe + ".exe");
+                throw new Exception(Local("Esperando la ventana de ", "Waiting for the window of ") + p.Exe + ".exe");
             Directory.CreateDirectory(cfg.Folder);
             var free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(cfg.Folder))!).AvailableFreeSpace;
             long minimum = (long)((p.Rate * 125000L * 1.1 + (p.Mic > 0 ? 192000 : 0) + (p.Desktop > 0 ? 384000 : 0)) * 60 * 2);
             if (free < minimum)
-                throw new IOException("Espacio insuficiente para un minuto de grabación y su exportación.");
-            if (free < 5L * 1024 * 1024 * 1024 && MessageBox.Show("Quedan menos de 5 GB. ¿Continuar grabando?", "Nexo Clips", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                throw new IOException(Local("Espacio insuficiente para un minuto de grabación y su exportación.", "Not enough space for one minute of recording and export."));
+            if (free < 5L * 1024 * 1024 * 1024 && MessageBox.Show(Local("Quedan menos de 5 GB. ¿Continuar grabando?", "Less than 5 GB left. Keep recording?"), "Nexo Clips", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                 return;
             manualProfile = p with
             {
@@ -130,7 +130,7 @@ public partial class MainWindow
             capture.Movie = MovieState.Recording;
             movieSource = p.Exe == "" ? "Monitor " + (p.Monitor + 1) : p.Name;
             Tell(Strings.Texto136 + movieSource);
-            Popup(Alert.Recording, movieSource + "  ·  " + Shortcut(cfg.RecordKey) + " para detener");
+            Popup(Alert.Recording, movieSource + "  ·  " + Shortcut(cfg.RecordKey) + Local(" para detener", " to stop"));
         }
         catch (Exception ex) { Log.Write("Recording.cs", ex); Tell(ex.Message); Popup(Alert.Failure, ex.Message); }
         Update();
@@ -150,13 +150,13 @@ public partial class MainWindow
                 movie = new Recorder(manualProfile, window: movieWindow, pid: moviePid, destination: cfg.Folder, quiet: Tones);
                 Popup(Alert.Failure, Strings.Texto137);
             }
-            catch (Exception ex) { Log.Write("Grabación", ex); Tell(ex.Message); }
+            catch (Exception ex) { Log.Write(Local("Grabación", "Recording"), ex); Tell(ex.Message); }
             Update();
             return;
         }
         if (movie.Ended || movie.AudioError != null || (movieWindow != 0 && id != moviePid))
         {
-            EndMovie(movie.AudioError ?? "La fuente de grabación se cerró.");
+            EndMovie(movie.AudioError ?? Local("La fuente de grabación se cerró.", "Recording source closed."));
         }
     }
     void EndMovie(string reason = "") => _ = SafeRun("EndMovie", () => EndMovieAsync(reason));
@@ -174,7 +174,7 @@ public partial class MainWindow
             Saved(path, MediaKind.Movie);
             Popup(Alert.MovieSaved, Path.GetFileName(path));
             if (reason != "")
-                Tell(reason + " Se guardó la parte disponible.");
+                Tell(reason + Local(" Se guardó la parte disponible.", " Available footage saved."));
         }
         catch (Exception ex) { Log.Write("Recording.cs", ex); Tell(Strings.Texto138 + ex.Message); Popup(Alert.Failure, Notice.Text); }
         finally { finishing = false; Update(); if (closeAfter) { closeAfter = false; _ = Dispatcher.InvokeAsync(Quit); } }
@@ -197,7 +197,7 @@ public partial class MainWindow
                 return;
             using var photo = selector.Crop();
             var folder = Directory.CreateDirectory(cfg.Folder);
-            string path = Path.Combine(folder.FullName, $"Foto - {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.png");
+            string path = Path.Combine(folder.FullName, Local("Foto - ", "Screenshot - ") + $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.png");
             await Task.Run(() => photo.Save(path, System.Drawing.Imaging.ImageFormat.Png));
             Saved(path, MediaKind.Photo);
             Popup(Alert.PhotoSaved, $"{photo.Width} × {photo.Height} px");

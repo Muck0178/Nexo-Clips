@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     readonly Config cfg = Config.Read();
     readonly Forms.NotifyIcon tray = new() { Text = "Nexo Clips", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) };
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    readonly string[] titles = ["Estudio", "Video", "Audio", "Perfiles", "Biblioteca", "Ajustes", "Discord"];
+    static string[] titles => [Local("Estudio", "Studio"), "Video", "Audio", Local("Perfiles", "Profiles"), Local("Biblioteca", "Library"), Local("Ajustes", "Settings"), "Discord"];
     int page;
     bool armed
     {
@@ -63,7 +63,14 @@ public partial class MainWindow : Window
     Border fill = null!;
     long started;
     const string accent = "#F3B449", dim = "#B5B8BB";
-    static Brush ColorOf(string color) => (Brush)new BrushConverter().ConvertFromString(color)!;
+    static readonly Dictionary<string, Brush> palette = new();
+    static Brush ColorOf(string color)
+    {
+        if (palette.TryGetValue(color, out var brush)) return brush;
+        brush = (Brush)new BrushConverter().ConvertFromString(color)!;
+        brush.Freeze();
+        return palette[color] = brush;
+    }
     static TextBlock T(string text, double size = 13, string color = "#EFEFEF", bool bold = false) => new() { Text = text, FontSize = size, Foreground = ColorOf(color), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     static Button Btn(string name, Action action, bool primary = false)
     {
@@ -111,12 +118,13 @@ public partial class MainWindow : Window
         r.Margin = new(0, 5, 0, 5);
         s.Children.Add(r);
     }
-    static ComboBox Choice<TValue>(IEnumerable<TValue> values, TValue value, Action<TValue> set, double width = 188)
+    static ComboBox Choice<TValue>(IEnumerable<TValue> values, TValue value, Action<TValue> set, double width = 188, bool translate = true)
     {
-        var c = new ComboBox { Width = width, ItemsSource = values.ToArray(), SelectedItem = value, VerticalAlignment = VerticalAlignment.Center };
+        var options = values.ToArray();
+        var c = new ComboBox { Width = width, ItemsSource = translate && options is string[] labels ? labels.Select(DisplayOption).ToArray() : options, SelectedIndex = Array.IndexOf(options, value), VerticalAlignment = VerticalAlignment.Center };
         if (typeof(TValue) == typeof(int))
             c.FontFamily = new("Consolas");
-        c.SelectionChanged += (_, _) => { if (c.SelectedItem is TValue v) set(v); };
+        c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) set(options[c.SelectedIndex]); };
         return c;
     }
     static ComboBox Flag(bool value, Action<bool> set) => Choice(new[] { "Sí", "No" }, value ? "Sí" : "No", v => set(v == "Sí"), 108);
@@ -124,8 +132,14 @@ public partial class MainWindow : Window
     {
         Loaded += (_, _) => { if (BackgroundClose && Config.Warning != null) { Tell(Config.Warning); Popup(Alert.Failure, Config.Warning); } };
         Loaded += (_, _) => { if (BackgroundClose) _ = SafeRun("Inicio", InspectTools); };
-        Loaded += (_, _) => { _ = SafeRun("Reproductor", WarmPlayer); if (BackgroundClose) Intro(); };
+        Loaded += (_, _) => { _ = SafeRun(Local("Reproductor", "Player"), WarmPlayer); if (BackgroundClose) Intro(); };
+        UiLanguage.Spanish = cfg.Language == "es";
+        lastAction = Local("Sin atajos recibidos en esta sesión", "No shortcuts received this session");
         InitializeComponent();
+        Activated += (_, _) => SyncPreview();
+        Deactivated += (_, _) => StopPreview();
+        IsVisibleChanged += (_, _) => SyncPreview();
+        StateChanged += (_, _) => SyncPreview();
         Loaded += (_, _) => {if(BackgroundClose) StartUpdates();};
         BuildTransport();
         PreviewKeyDown += RecordKey;
@@ -140,13 +154,7 @@ public partial class MainWindow : Window
             Keys();
         };
         tray.DoubleClick += (_, _) => Restore();
-        var menu = tray.ContextMenuStrip = new Forms.ContextMenuStrip();
-        menu.Items.Add("Abrir Nexo Clips", null, (_, _) => Restore());
-        menu.Items.Add("Guardar clip", null, (_, _) => Save());
-        menu.Items.Add("Activar / detener", null, (_, _) => Toggle());
-        menu.Items.Add("Grabar / detener", null, (_, _) => Record());
-        menu.Items.Add("Foto de región", null, (_, _) => Photo());
-        menu.Items.Add("Salir", null, (_, _) => Quit());
+        BuildTray();
         keyTimer.Tick += (_, _) => GameKeys();
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized && cfg.Tray) ToTray(); };
         Closing += (_, e) =>
@@ -161,7 +169,7 @@ public partial class MainWindow : Window
             if (export != null)
             {
                 e.Cancel = true;
-                if (MessageBox.Show(this, "¿Cancelar la exportación en curso?", "Nexo Clips", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+                if (MessageBox.Show(this, Local("¿Cancelar la exportación en curso?", "Cancel the current export?"), "Nexo Clips", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
                     export.Cancel();
                 return;
             }
@@ -178,7 +186,7 @@ public partial class MainWindow : Window
                 EndMovie();
                 return;
             }
-            if (pending > 0 && MessageBox.Show("Hay envíos a Discord en curso. ¿Cancelarlos y salir?", "Nexo Clips", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            if (pending > 0 && MessageBox.Show(Local("Hay envíos a Discord en curso. ¿Cancelarlos y salir?", "Discord uploads are in progress. Cancel them and quit?"), "Nexo Clips", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
             {
                 e.Cancel = true;
                 closeAfter = false;
@@ -186,11 +194,31 @@ public partial class MainWindow : Window
             }
             CancelUploads();
         };
-        Closed += (_, _) => { updates.Cancel(); timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); DisposeEngine(); Stop(); tray.Dispose(); Unbind(); };
+        Closed += (_, _) => { StopPreview(); updates.Cancel(); timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); DisposeEngine(); Stop(); tray.Dispose(); Unbind(); };
         timer.Tick += (_, _) => Tick();
         timer.Start();
         ShowPage(0);
-        Notice.Text = "General captura el monitor. Selecciona un juego para capturar solo su ventana.";
+        Notice.Text = Local("General captura el monitor. Selecciona un juego para capturar solo su ventana.", "General captures the monitor. Select a game to capture only its window.");
+    }
+    void BuildTray()
+    {
+        tray.ContextMenuStrip?.Dispose();
+        var menu = tray.ContextMenuStrip = new Forms.ContextMenuStrip();
+        menu.Items.Add(Local("Abrir Nexo Clips", "Open Nexo Clips"), null, (_, _) => Restore());
+        menu.Items.Add(Local("Guardar clip", "Save clip"), null, (_, _) => Save());
+        menu.Items.Add(Local("Activar / detener", "Toggle clips"), null, (_, _) => Toggle());
+        menu.Items.Add(Local("Grabar / detener", "Start / stop recording"), null, (_, _) => Record());
+        menu.Items.Add(Local("Foto de región", "Screenshot"), null, (_, _) => Photo());
+        menu.Items.Add(Local("Salir", "Quit"), null, (_, _) => Quit());
+    }
+    void ChangeLanguage(string value)
+    {
+        Spanish = value == "Español";
+        cfg.Language = Spanish ? "es" : "en";
+        BuildTray();
+        BuildTransport();
+        lastAction = Local("Sin atajos recibidos en esta sesión", "No shortcuts received this session");
+        Commit(true);
     }
     void Restore()
     {
@@ -202,7 +230,7 @@ public partial class MainWindow : Window
     IntPtr Hook(IntPtr h, int msg, IntPtr id, IntPtr l, ref bool handled)
     {
         if (msg == 0xFF && editing == 0 && !selecting && !IsActive)
-            keys.KeyboardInput(l, i => Dispatcher.InvokeAsync(() => Trigger(i, "Entrada directa")));
+            keys.KeyboardInput(l, i => Dispatcher.InvokeAsync(() => Trigger(i, Local("Entrada directa", "Raw input"))));
         if (msg == 0x312 && editing == 0)
         {
             handled = true;
@@ -240,9 +268,9 @@ public partial class MainWindow : Window
             keyTimer.Start();
         }
         if (failed.Length > 0)
-            Notice.Text = "Atajos ocupados · " + string.Join(", ", failed);
+            Notice.Text = Local("Atajos ocupados · ", "Shortcuts in use · ") + string.Join(", ", failed);
         else
-            Notice.Text = "Atajos globales disponibles.";
+            Notice.Text = Local("Atajos globales disponibles.", "Global shortcuts available.");
     }
     string BindingFor(int id) => id switch { 1 => cfg.SaveKey, 2 => cfg.ToggleKey, 3 => cfg.RecordKey, _ => cfg.PhotoKey };
     Button BindButton(int id)
@@ -259,7 +287,7 @@ public partial class MainWindow : Window
             Unbind();
             editing = id;
             recording = b;
-            b.Content = "Pulsa las teclas…";
+            b.Content = Local("Pulsa las teclas…", "Press keys…");
             b.Focus();
             Tell(Strings.Texto2);
         };
@@ -358,7 +386,7 @@ public partial class MainWindow : Window
     }
     void Stop()
     {
-        resetPreview?.Invoke();
+        StopPreview();
         pendingActive = false;
         capture.Stop();
         tracked = 0;
@@ -401,7 +429,7 @@ public partial class MainWindow : Window
             pendingActive = true;
             capture.Start(target, tracked, processId, Tones);
             started = Environment.TickCount64;
-            Tell(tracked == 0 ? "Capturando el monitor " + (target.Monitor + 1) : "Capturando solo " + target.Exe + ".exe · Puedes cambiar de ventana.");
+            Tell(tracked == 0 ? Local("Capturando el monitor ", "Capturing monitor ") + (target.Monitor + 1) : Local("Capturando solo ", "Capturing only ") + target.Exe + Local(".exe · Puedes cambiar de ventana.", ".exe · You can switch windows."));
             Update();
         }
         catch (Exception ex) { Log.Write("MainWindow.xaml.cs", ex); Fail(ex.Message); }
@@ -412,7 +440,7 @@ public partial class MainWindow : Window
         if (waiting)
             return;
         waiting = true;
-        string detail = Current.Exe == "" ? "Esperando un juego registrado." : "Esperando " + Current.Exe + ".exe";
+        string detail = Current.Exe == "" ? Local("Esperando un juego registrado.", "Waiting for a profiled game.") : Local("Esperando ", "Waiting for ") + Current.Exe + ".exe";
         Tell(detail);
         Popup(Alert.Wait, detail);
     }
@@ -425,7 +453,7 @@ public partial class MainWindow : Window
         Popup(Alert.Failure, Strings.Texto7 + reason.Trim());
         Log.Write("Captura", reason);
         Update();
-        Tell(Strings.Texto8 + reason.Trim()[..Math.Min(reason.Trim().Length, 165)] + " · Consulta el registro en Ajustes.");
+        Tell(Strings.Texto8 + reason.Trim()[..Math.Min(reason.Trim().Length, 165)] + Local(" · Consulta el registro en Ajustes.", " · Check the log in Settings."));
     }
     void Toggle()
     {
@@ -454,11 +482,7 @@ public partial class MainWindow : Window
         MonitorMovie();
         Detect();
         RefreshHud();
-        if (cfg.RefreshFrame && showingStudio && IsVisible && WindowState != WindowState.Minimized && snapshotButton?.IsEnabled == true && !loadingFrame && Environment.TickCount64 >= nextFrame)
-        {
-            nextFrame = Environment.TickCount64 + 5000;
-            snapshotButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        }
+        SyncPreview();
         if (tracked != 0 && !StillOpen())
         {
             Stop();
@@ -482,7 +506,7 @@ public partial class MainWindow : Window
         else if (rec?.AudioError is string audio)
             Fail(audio);
         else if (rec != null && rec.Duration == 0 && Environment.TickCount64 - started > 12000)
-            Fail("No llegaron imágenes. Revisa el monitor y el codificador.");
+            Fail(Local("No llegaron imágenes. Revisa el monitor y el codificador.", "No frames received. Check the monitor and encoder."));
         if (armed)
         {
             if (Environment.TickCount64 < retryAt)
@@ -495,12 +519,12 @@ public partial class MainWindow : Window
             else if (pendingActive && rec != null && rec.Duration > 0)
             {
                 if (retries > 0)
-                    Status("Captura recuperada · " + (alternate ? "Windows Graphics Capture" : "DXGI"));
+                    Status(Local("Captura recuperada · ", "Capture restored · ") + (alternate ? "Windows Graphics Capture" : "DXGI"));
                 waiting = false;
                 pendingActive = false;
                 string source = tracked != 0 ? running!.Name : "Monitor " + (running!.Monitor + 1);
                 if (Environment.TickCount64 >= detectedUntil)
-                    Popup(Alert.Active, $"{source}  ·  {running.Seconds} s  ·  Guardar con {Shortcut(cfg.SaveKey)}");
+                    Popup(Alert.Active, (Spanish ? $"{source}  ·  {running.Seconds} s  ·  Guardar con {Shortcut(cfg.SaveKey)}" : $"{source}  ·  {running.Seconds} s  ·  Save with {Shortcut(cfg.SaveKey)}"));
             }
         }
         if (IsVisible && WindowState != WindowState.Minimized && (armed || movie != null))
@@ -514,7 +538,7 @@ public partial class MainWindow : Window
         var r = rec;
         if (r == null)
         {
-            var msg = armed && Environment.TickCount64 < retryAt ? "Reconectando el monitor." : armed ? "Esperando la ventana del juego." : "Activa la captura con " + Shortcut(cfg.ToggleKey) + ".";
+            var msg = armed && Environment.TickCount64 < retryAt ? Local("Reconectando el monitor.", "Reconnecting monitor.") : armed ? Local("Esperando la ventana del juego.", "Waiting for the game window.") : Local("Activa la captura con ", "Enable capture with ") + Shortcut(cfg.ToggleKey) + ".";
             Tell(msg);
             Popup(Alert.Failure, msg);
             return;
@@ -528,7 +552,7 @@ public partial class MainWindow : Window
             int delay = running!.Delay;
             if (delay > 0)
             {
-                Tell($"Incluyendo {delay} s adicionales…");
+                Tell((Spanish ? $"Incluyendo {delay} s adicionales…" : $"Including {delay} extra seconds…"));
                 await Task.Delay(delay * 1000);
             }
             if (rec != r)
@@ -549,7 +573,7 @@ public partial class MainWindow : Window
     }
     void ProfilePicker(StackPanel s)
     {
-        Row(s, Strings.Texto16, Choice(cfg.Profiles.Select(x => x.Name), Current.Name, x => { pinned = null; cfg.Selected = cfg.Profiles.FindIndex(p => p.Name == x); Commit(true); }), "Los cambios se guardan automáticamente.");
+        Row(s, Strings.Texto16, Choice(cfg.Profiles.Select(x => x.Name), Current.Name, x => { pinned = null; cfg.Selected = cfg.Profiles.FindIndex(p => p.Name == x); Commit(true); }, translate: false), Local("Los cambios se guardan automáticamente.", "Changes are saved automatically."));
     }
     void Preset(int index)
     {
@@ -566,29 +590,29 @@ public partial class MainWindow : Window
         ComboBox Pick<V>(V[] values, V value, Action<V> set) => Choice(values, value, x => { set(x); Commit(true); });
         if (i == 1)
         {
-            Row(c, "Calidad", Line(Btn("Ligero", () => Preset(0)), Btn("Equilibrado", () => Preset(1)), Btn("Alta calidad", () => Preset(2))), "60 FPS · 720p, 1080p o nativa");
+            Row(c, DisplayOption("Calidad"), Line(Btn(Local("Ligero", "Light"), () => Preset(0)), Btn(DisplayOption("Equilibrado"), () => Preset(1)), Btn(Local("Alta calidad", "High quality"), () => Preset(2))), Local("60 FPS · 720p, 1080p o nativa", "60 FPS · 720p, 1080p or native"));
             c.Children.Add(Mono(Ram(p), 13, accent));
-            Row(c, Strings.Texto17, Line(Choice(new[] { 10, 15, 30, 45, 60, 90, 120, 180, 300 }, p.Seconds, x => { p.Seconds = x; Commit(true); }, 120), Mono("s", 13, dim)), "Tiempo que se guarda al pulsar el atajo.");
+            Row(c, Strings.Texto17, Line(Choice(new[] { 10, 15, 30, 45, 60, 90, 120, 180, 300 }, p.Seconds, x => { p.Seconds = x; Commit(true); }, 120), Mono("s", 13, dim)), Local("Tiempo que se guarda al pulsar el atajo.", "Amount of footage saved by the shortcut."));
             if (p.Exe == "")
                 Row(c, Strings.Texto18, Flag(cfg.OnlyGames, x => { cfg.OnlyGames = x; Commit(); }));
             if (p.Exe != "")
-                Row(c, Strings.Texto19, T(p.Exe + ".exe", 14, accent), "Se mantiene al cambiar de aplicación.");
+                Row(c, Strings.Texto19, T(p.Exe + ".exe", 14, accent), Local("Se mantiene al cambiar de aplicación.", "Stays pinned when switching apps."));
             else
-                Row(c, Strings.Texto20, Pick(Enumerable.Range(1, Math.Max(1, Forms.Screen.AllScreens.Length)).ToArray(), p.Monitor + 1, x => p.Monitor = x - 1), "Orden de salida de DirectX");
-            Row(c, Strings.Texto21, Pick(Hardware.Codecs, p.Codec, x => p.Codec = x), "NVENC utiliza la GPU de NVIDIA.");
-            Row(c, Strings.Texto22, Pick(["Nativa", "720p", "900p", "1080p", "1440p", "2160p"], p.Size, x => p.Size = x), "Nativa evita el escalado por CPU.");
+                Row(c, Strings.Texto20, Pick(Enumerable.Range(1, Math.Max(1, Forms.Screen.AllScreens.Length)).ToArray(), p.Monitor + 1, x => p.Monitor = x - 1), Local("Orden de salida de DirectX", "DirectX output order"));
+            Row(c, Strings.Texto21, Pick(Hardware.Codecs, p.Codec, x => p.Codec = x), Local("NVENC utiliza la GPU de NVIDIA.", "NVENC uses the NVIDIA GPU."));
+            Row(c, Strings.Texto22, Pick(["Nativa", "720p", "900p", "1080p", "1440p", "2160p"], p.Size, x => p.Size = x), Local("Nativa evita el escalado por CPU.", "Native avoids CPU scaling."));
             Row(c, Strings.Texto23, Pick([24, 30, 45, 60, 90, 120, 144], p.Fps, x => p.Fps = x));
             Row(c, Strings.Texto24, Pick([4, 6, 8, 10, 12, 16, 18, 20, 22, 25, 30, 40, 50, 60, 80, 100], p.Rate, x => p.Rate = x));
             Row(c, Strings.Texto25, Pick(["Rápido", "Equilibrado", "Calidad"], p.Speed, x => p.Speed = x));
             Row(c, Strings.Texto26, Pick(["mp4", "mkv"], p.Container, x => p.Container = x));
             Row(c, Strings.Texto27, Flag(p.Cursor, x => { p.Cursor = x; Commit(); }));
-            Row(c, Strings.Texto28, Pick([0, 1, 2, 3, 5], p.Delay, x => p.Delay = x), "Se incluyen dentro de la duración elegida en Inicio.");
+            Row(c, Strings.Texto28, Pick([0, 1, 2, 3, 5], p.Delay, x => p.Delay = x), Local("Se incluyen dentro de la duración elegida en Inicio.", "Included in the total clip length."));
         }
         else
         {
             DevicePanel(c, p);
-            Row(c, Strings.Texto29, Flag(p.Separate, x => { p.Separate = x; Commit(); }), "Juego o sistema y micrófono en pistas independientes.");
-            Row(c, Strings.Texto30, Choice(Enumerable.Range(-300, 601), p.OffsetMs, x => { p.OffsetMs = x; Commit(); }), "Valores positivos retrasan el audio.");
+            Row(c, Strings.Texto29, Flag(p.Separate, x => { p.Separate = x; Commit(); }), Local("Juego o sistema y micrófono en pistas independientes.", "Separate game or system and microphone tracks."));
+            Row(c, Strings.Texto30, Choice(Enumerable.Range(-300, 601), p.OffsetMs, x => { p.OffsetMs = x; Commit(); }), Local("Valores positivos retrasan el audio.", "Positive values delay audio."));
             c = Card();
             c.Children.Add(T(Strings.Texto31, 16, "White", true));
             foreach (bool mic in new[] { false, true })
@@ -608,25 +632,26 @@ public partial class MainWindow : Window
                 }
                 slider.PreviewMouseLeftButtonUp += (_, _) => Apply();
                 slider.KeyUp += (_, _) => Apply();
-                Row(c, mic ? "Micrófono" : p.Exe == "" ? "Sonido del sistema" : "Sonido del juego", Line(slider, label), mic ? "Sube el volumen para incluir tu voz." : p.Exe != "" ? "Solo el juego y sus subprocesos" : "Audio de la salida seleccionada");
+                Row(c, mic ? Local("Micrófono", "Microphone") : p.Exe == "" ? Local("Sonido del sistema", "System audio") : Local("Sonido del juego", "Game audio"), Line(slider, label), mic ? Local("Sube el volumen para incluir tu voz.", "Raise the volume to include your voice.") : p.Exe != "" ? Local("Solo el juego y sus subprocesos", "Game and child processes only") : Local("Audio de la salida seleccionada", "Audio from selected output"));
             }
-            c.Children.Add(T(p.Exe != "" ? "El nivel 0 desactiva la fuente. El micrófono se añade solo si lo activas." : "El nivel 0 desactiva la fuente. La salida incluye todas las aplicaciones que suenen por ese dispositivo.", 13, dim));
+            c.Children.Add(T(p.Exe != "" ? Local("El nivel 0 desactiva la fuente. El micrófono se añade solo si lo activas.", "Set a level to zero to mute it. The microphone is included only when enabled.") : Local("El nivel 0 desactiva la fuente. La salida incluye todas las aplicaciones que suenen por ese dispositivo.", "Set a level to zero to mute it. Output includes all apps using this device."), 13, dim));
         }
     }
 
 #if QA
  public async Task CheckPages(bool sample){
   if(sample){
+   cfg.SaveKey=new Config().SaveKey;cfg.ToggleKey=new Config().ToggleKey;BuildTransport();
    cfg.Folder=Path.Combine(Path.GetTempPath(),"NexoStudioTests");
    cfg.Profiles=[new Profile{Seconds=30,Fps=60,Rate=18}];cfg.Selected=0;
    cfg.OnlyGames=false;cfg.Auto=false;cfg.Notify=false;cfg.Webhook="";
    rec=new Recorder(Current,true);running=Current with{};armed=true;
    started=Environment.TickCount64;await Task.Delay(2600);
-   Notice.Text="Vista previa de prueba   /   Fuente sintética";
+   Notice.Text=Local("Vista previa de prueba   /   Fuente sintética", "Test preview   /   Synthetic source");
   }
   for(int i=0;i<titles.Length;i++){
    ShowPage(i);
-   if(sample&&i==0)snapshotButton?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   if(sample && i==0 && previewImage!=null && rec!=null) {previewImage.Source=await rec.Snapshot();previewPlaceholder!.Visibility=Visibility.Collapsed;}
    if(i is 0 or 4)await Task.Delay(1100);
    var root=(FrameworkElement)Content;
    root.Measure(new Size(1080,710));root.Arrange(new Rect(0,0,1080,710));root.UpdateLayout();
@@ -642,13 +667,13 @@ public partial class MainWindow : Window
     void Games()
     {
         var c = Card();
-        Row(c, Strings.Texto32, Flag(cfg.Auto, x => { cfg.Auto = x; if (x) { cfg.Selected = 0; pinned = null; } Commit(true); }), "Con General, fija el juego detectado aunque cambies de ventana.");
+        Row(c, Strings.Texto32, Flag(cfg.Auto, x => { cfg.Auto = x; if (x) { cfg.Selected = 0; pinned = null; } Commit(true); }), Local("Con General, fija el juego detectado aunque cambies de ventana.", "General pins the detected game even when you switch windows."));
         if (Current.Exe != "" || pinned != null)
-            Row(c, Strings.Texto33, Btn(Strings.Texto34, () => { pinned = null; cfg.Selected = 0; cfg.Auto = true; Commit(true); }), "Un perfil seleccionado manualmente tiene prioridad.");
-        Row(c, Strings.Texto35, Line(Btn(Strings.Texto36, PickWindow), Btn(Strings.Texto37, () => Pin(null))), pinned?.Title ?? "La selección manual tiene prioridad.");
+            Row(c, Strings.Texto33, Btn(Strings.Texto34, () => { pinned = null; cfg.Selected = 0; cfg.Auto = true; Commit(true); }), Local("Un perfil seleccionado manualmente tiene prioridad.", "A manually selected profile takes priority."));
+        Row(c, Strings.Texto35, Line(Btn(Strings.Texto36, PickWindow), Btn(Strings.Texto37, () => Pin(null))), pinned?.Title ?? Local("La selección manual tiene prioridad.", "Manual selection takes priority."));
         Row(c, Strings.Texto38, Btn(Strings.Texto39, () =>
         {
-            var dialog = new OpenFileDialog { Filter = "Aplicación (*.exe)|*.exe" };
+            var dialog = new OpenFileDialog { Filter = Local("Aplicación (*.exe)|*.exe", "Application (*.exe)|*.exe") };
             if (dialog.ShowDialog() != true)
                 return;
             var exe = Path.GetFileNameWithoutExtension(dialog.FileName);
@@ -666,15 +691,15 @@ public partial class MainWindow : Window
             pinned = null;
             cfg.Selected = cfg.Profiles.Count - 1;
             Commit(true);
-        }, true), "El nuevo perfil copia los ajustes del seleccionado.");
+        }, true), Local("El nuevo perfil copia los ajustes del seleccionado.", "The new profile copies the selected settings."));
         var list = Card();
         foreach (var p in cfg.Profiles.ToArray())
         {
-            var buttons = Line(Btn(Current == p ? "Seleccionado" : "Seleccionar", () => { pinned = null; cfg.Selected = cfg.Profiles.IndexOf(p); Commit(true); }, Current == p), Btn(Strings.Texto41, () => { pinned = null; cfg.Selected = cfg.Profiles.IndexOf(p); Commit(); ShowPage(1); }));
+            var buttons = Line(Btn(Current == p ? Local("Seleccionado", "Selected") : Local("Seleccionar", "Select"), () => { pinned = null; cfg.Selected = cfg.Profiles.IndexOf(p); Commit(true); }, Current == p), Btn(Strings.Texto41, () => { pinned = null; cfg.Selected = cfg.Profiles.IndexOf(p); Commit(); ShowPage(1); }));
             if (p.Exe != "")
                 buttons.Children.Add(Btn(Strings.Texto42, () =>
                 {
-                    if (MessageBox.Show("¿Quitar el perfil de " + p.Name + "? Los clips se conservarán.", "Nexo Clips", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                    if (MessageBox.Show(Local("¿Quitar el perfil de ", "Remove the profile for ") + p.Name + Local("? Los clips se conservarán.", "? Your clips will be kept."), "Nexo Clips", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                         return;
                     var old = Current;
                     cfg.Profiles.Remove(p);
@@ -682,7 +707,7 @@ public partial class MainWindow : Window
                     cfg.Selected = Math.Max(0, cfg.Profiles.IndexOf(old));
                     Commit(true);
                 }));
-            Row(list, p.Name, buttons, p.Exe == "" ? "Perfil base" : p.Exe + ".exe");
+            Row(list, p.Name, buttons, p.Exe == "" ? Local("Perfil base", "Base profile") : p.Exe + ".exe");
         }
     }
     static void Open(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
@@ -691,7 +716,7 @@ public partial class MainWindow : Window
     {
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 0, 0, 14) };
         Body.Children.Add(tabs);
-        string[] sections = ["General", "Atajos", "Notificaciones", "HUD", "Avanzado"];
+        string[] sections = ["General", Local("Atajos", "Shortcuts"), Local("Notificaciones", "Notifications"), "HUD", Local("Avanzado", "Advanced")];
         for (int i = 0; i < sections.Length; i++)
         {
             int tab = i;
@@ -707,13 +732,14 @@ public partial class MainWindow : Window
         var c = Card();
         if (settingsTab == 0)
         {
-            updateLabel=Mono(updateText,12,dim);
-            Row(c,"Actualizaciones automáticas",updateLabel);
-            Row(c, "Carpeta de guardado", Btn("Cambiar carpeta", ChooseFolder), cfg.Folder);
-            Row(c, "Iniciar con Windows", Flag(cfg.AutoStart, Login));
-            Row(c, "Abrir en segundo plano", Flag(cfg.StartHidden, x => { cfg.StartHidden = x; Commit(); }));
+            Row(c, Local("Idioma", "Language"), Choice(new[] { "English", "Español" }, Spanish ? "Español" : "English", ChangeLanguage));
+            updateLabel=Mono(updateText(),12,dim);
+            Row(c,Local("Actualizaciones automáticas", "Automatic updates"),updateLabel);
+            Row(c, Local("Carpeta de guardado", "Save folder"), Btn(Local("Cambiar carpeta", "Change folder"), ChooseFolder), cfg.Folder);
+            Row(c, Local("Iniciar con Windows", "Start with Windows"), Flag(cfg.AutoStart, Login));
+            Row(c, Local("Abrir en segundo plano", "Start in background"), Flag(cfg.StartHidden, x => { cfg.StartHidden = x; Commit(); }));
             Row(c, Strings.Texto57, Flag(cfg.Tray, x => { cfg.Tray = x; Commit(); }));
-            Row(c, "Salir de la aplicación", Btn(Strings.Texto56, Quit), "La X oculta Nexo en la bandeja y mantiene la captura activa.");
+            Row(c, Local("Salir de la aplicación", "Exit application"), Btn(Strings.Texto56, Quit), Local("La X oculta Nexo en la bandeja y mantiene la captura activa.", "Closing the window hides Nexo in the tray and keeps capture running."));
 
             return;
         }
@@ -729,10 +755,10 @@ public partial class MainWindow : Window
             Row(c, Strings.Texto49, BindButton(4));
             return;
         }
-        Row(c, Strings.Texto50, Choice(new[] { 0, 1, 2, 5, 10, 20, 50, 100, 200, 500 }, cfg.LimitGB, x => { cfg.LimitGB = x; Commit(); }), "0 desactiva el límite.");
+        Row(c, Strings.Texto50, Choice(new[] { 0, 1, 2, 5, 10, 20, 50, 100, 200, 500 }, cfg.LimitGB, x => { cfg.LimitGB = x; Commit(); }), Local("0 desactiva el límite.", "Set to zero for unlimited storage."));
         Row(c, Strings.Texto51, Flag(cfg.CleanOld, x => { cfg.CleanOld = x; Commit(); }));
-        Row(c, Strings.Texto54, Flag(cfg.GameKeys, x => { cfg.GameKeys = x; Commit(); Keys(); }), "Usa la entrada directa de Windows para los atajos cuando juegas.");
-        Row(c, Strings.Texto58, Btn(Strings.Texto59, () => Open(Directory.CreateDirectory(Log.Folder).FullName)), "Se conservan los últimos 14 días.");
+        Row(c, Strings.Texto54, Flag(cfg.GameKeys, x => { cfg.GameKeys = x; Commit(); Keys(); }), Local("Usa la entrada directa de Windows para los atajos cuando juegas.", "Use Windows raw input for shortcuts in games."));
+        Row(c, Strings.Texto58, Btn(Strings.Texto59, () => Open(Directory.CreateDirectory(Log.Folder).FullName)), Local("Se conservan los últimos 14 días.", "Logs are kept for 14 days."));
         SystemPanel();
     }
 }

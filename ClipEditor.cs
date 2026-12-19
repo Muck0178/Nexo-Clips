@@ -13,9 +13,9 @@ public partial class MainWindow
     internal static async Task<string> ExportCut(FileInfo source, long start, long end, int volume, CancellationToken token, bool fast = false, bool cpu = false)
     {
         if (start < 0 || end - start < 100 || volume < 0 || volume > 200)
-            throw new ArgumentException("Selecciona al menos 0,1 segundos.");
-        string prefix = Category(source) == "Grabaciones" ? "Grabación - " : "";
-        string result = Path.Combine(source.DirectoryName!, prefix + $"Edición {DateTime.Now:yyyy-MM-dd HH-mm-ss} " + Guid.NewGuid().ToString("N")[..6] + ".mp4");
+            throw new ArgumentException(Local("Selecciona al menos 0,1 segundos.", "Select at least 0.1 seconds."));
+        string prefix = Category(source) == "Grabaciones" ? Local("Grabación - ", "Recording - ") : "";
+        string result = Path.Combine(source.DirectoryName!, prefix + (Spanish ? $"Edición {DateTime.Now:yyyy-MM-dd HH-mm-ss} " : $"Edit {DateTime.Now:yyyy-MM-dd HH-mm-ss} ") + Guid.NewGuid().ToString("N")[..6] + ".mp4");
         var temp = result + ".tmp.mp4";
         static string Seconds(long ms) => (ms / 1000d).ToString("0.000", CultureInfo.InvariantCulture);
 
@@ -97,7 +97,7 @@ public partial class MainWindow
         {
             if (player != mp || mp.Length <= 0)
                 return;
-            range.Text = $"Inicio {Stamp(start)}    Fin {Stamp(end)}    Duración {Stamp(end - start)}";
+            range.Text = (Spanish ? $"Inicio {Stamp(start)}    Fin {Stamp(end)}    Duración {Stamp(end - start)}" : $"Start {Stamp(start)}    End {Stamp(end)}    Length {Stamp(end - start)}");
             double a = WidthPx() * start / mp.Length, b = WidthPx() * end / mp.Length;
             Canvas.SetLeft(left, a);
             Canvas.SetLeft(right, b + 16);
@@ -178,8 +178,8 @@ public partial class MainWindow
             if (panel.Visibility == Visibility.Visible)
             {
                 panel.Visibility = Visibility.Collapsed;
-                edit.Content = "Editar";
-                Heading.Text = "Vista previa";
+                edit.Content = Local("Editar", "Edit");
+                Heading.Text = Local("Vista previa", "Preview");
                 screen.Height = Math.Clamp(ActualHeight - 422, 200, 760);
                 preview = false;
                 mp.Volume = (int)volume.Value;
@@ -194,8 +194,8 @@ public partial class MainWindow
                 Reset();
             mp.SetPause(true);
             panel.Visibility = Visibility.Visible;
-            edit.Content = "Cerrar editor";
-            Heading.Text = "Editar video";
+            edit.Content = Local("Cerrar editor", "Close editor");
+            Heading.Text = Local("Editar video", "Edit video");
             screen.Height = Math.Clamp(ActualHeight - 592, 110, 650);
             Refresh();
             Sound();
@@ -250,7 +250,7 @@ public partial class MainWindow
             editingPath = file.FullName;
             stop.Visibility = Visibility.Visible;
             strip.IsEnabled = controls.IsEnabled = gain.IsEnabled = edit.IsEnabled = write.IsEnabled = false;
-            write.Content = "Exportando…";
+            write.Content = Local("Exportando…", "Exporting…");
             Tell(Strings.Texto126);
             try
             {
@@ -271,7 +271,7 @@ public partial class MainWindow
                 stop.Visibility = Visibility.Collapsed;
                 strip.IsEnabled = controls.IsEnabled = gain.IsEnabled = edit.IsEnabled = write.IsEnabled = true;
                 gain.IsEnabled = !fast;
-                write.Content = "Exportar copia";
+                write.Content = Local("Exportar copia", "Export copy");
             }
         };
     }

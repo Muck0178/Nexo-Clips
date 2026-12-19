@@ -79,7 +79,7 @@ internal sealed class ProcessSound : IDisposable
                 }
                 finally { Marshal.FreeCoTaskMem(args.Data); }
             }
-            catch (Exception ex) { error($"Audio del juego ({ex.HResult:X8}) · {ex.Message}. Puedes desactivar el sonido del juego en Audio."); }
+            catch (Exception ex) { error((Spanish ? $"Audio del juego ({ex.HResult:X8}) · {ex.Message}. Puedes desactivar el sonido del juego en Audio." : $"Game audio ({ex.HResult:X8}) · {ex.Message}. You can disable game sound in Audio.")); }
         });
     }
     public void Dispose()

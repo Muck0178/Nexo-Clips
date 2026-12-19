@@ -13,7 +13,7 @@ public partial class MainWindow
         long excess = files.Sum(f => f.Length) - limit;
         if (excess <= 0)
             return;
-        Tell("La carpeta supera el límite de medios.");
+        Tell(Local("La carpeta supera el límite de medios.", "Media folder exceeds the storage limit."));
         Popup(Alert.Failure, Notice.Text);
         if (!cfg.CleanOld)
             return;
@@ -27,7 +27,7 @@ public partial class MainWindow
             remove.Add(f);
             excess -= f.Length;
         }
-        if (remove.Count > 0 && MessageBox.Show($"¿Eliminar definitivamente los {remove.Count} archivos más antiguos de {folder}? Esta acción no se puede deshacer.", "Límite de medios", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (remove.Count > 0 && MessageBox.Show((Spanish ? $"¿Eliminar definitivamente los {remove.Count} archivos más antiguos de {folder}? Esta acción no se puede deshacer." : $"Permanently delete the {remove.Count} oldest files in {folder}? This cannot be undone."), Local("Límite de medios", "Media limit"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
         {
             foreach (var f in remove)
                 DeleteLocal(f.FullName);

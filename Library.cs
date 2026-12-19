@@ -78,17 +78,17 @@ public partial class MainWindow
                 label.Text = TimeLabel((long)(seconds * 1000));
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) { Log.Write("Duración", e); }
+        catch (Exception e) { Log.Write(Local("Duración", "Duration"), e); }
         finally { probeSlots.Release(); }
     }
     void Share(FileInfo f)
     {
         if (cfg.Webhook == "")
         {
-            Tell("Configura un webhook en Discord.");
+            Tell(Local("Configura un webhook en Discord.", "Set up a webhook in Discord."));
             return;
         }
-        if (MessageBox.Show(this, "¿Enviar " + f.Name + " al canal configurado en Discord?", "Compartir", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (MessageBox.Show(this, Local("¿Enviar ", "Send ") + f.Name + Local(" al canal configurado en Discord?", " to the configured Discord channel?"), Local("Compartir", "Share"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
             Upload(f.FullName);
     }
     string filter = "Todos";
@@ -118,7 +118,7 @@ public partial class MainWindow
                 var img = new Image { Width = 84, Height = 52, Stretch = Stretch.UniformToFill };
                 tiles.Add((f, img));
                 var labels = new StackPanel { Width = 122, VerticalAlignment = VerticalAlignment.Center };
-                var title = T(Category(f) + "   /   " + f.LastWriteTime.ToString("HH:mm:ss"), 12, "White", true);
+                var title = T(DisplayOption(Category(f)) + "   /   " + f.LastWriteTime.ToString("HH:mm:ss"), 12, "White", true);
                 title.TextTrimming = TextTrimming.CharacterEllipsis;
                 title.TextWrapping = TextWrapping.NoWrap;
                 labels.Children.Add(title);
@@ -149,7 +149,7 @@ public partial class MainWindow
                 Tell(Strings.Texto82);
                 return;
             }
-            if (MessageBox.Show(this, "¿Eliminar definitivamente este archivo? No se podrá recuperar desde la Papelera.\n\n" + file.FullName, "Eliminar definitivamente",
+            if (MessageBox.Show(this, Local("¿Eliminar definitivamente este archivo? No se podrá recuperar desde la Papelera.\n\n", "Permanently delete this file? It cannot be recovered from the Recycle Bin.\n\n") + file.FullName, Local("Eliminar definitivamente", "Delete permanently"),
              MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
             ClosePlayer();
@@ -163,8 +163,8 @@ public partial class MainWindow
             catch (Exception ex) { Log.Write("Library.cs", ex); Tell(Strings.Texto85 + ex.Message); }
             ShowPage(page);
         });
-        button.ToolTip = "Eliminar definitivamente · " + file.Name;
-        System.Windows.Automation.AutomationProperties.SetName(button, "Eliminar " + file.Name);
+        button.ToolTip = Local("Eliminar definitivamente · ", "Delete permanently · ") + file.Name;
+        System.Windows.Automation.AutomationProperties.SetName(button, Local("Eliminar ", "Delete ") + file.Name);
         if (compact)
         {
             button.Content = Glyph("\uE74D", 15);
@@ -197,11 +197,11 @@ public partial class MainWindow
                 ShowPage(4);
             }
             search.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Find(); };
-            var erase = Btn("Eliminar selección", () => { });
+            var erase = Btn(Local("Eliminar selección", "Delete selection"), () => { });
             erase.IsEnabled = false;
             erase.Click += (_, _) =>
             {
-                if (MessageBox.Show(this, $"¿Eliminar definitivamente {selected.Count} archivos? Esta acción no se puede deshacer.", "Biblioteca", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                if (MessageBox.Show(this, (Spanish ? $"¿Eliminar definitivamente {selected.Count} archivos? Esta acción no se puede deshacer." : $"Permanently delete {selected.Count} files? This cannot be undone."), Local("Biblioteca", "Library"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                     return;
                 try
                 {
@@ -215,9 +215,9 @@ public partial class MainWindow
                 catch (Exception ex) { Log.Write("Borrado", ex); Tell(ex.Message); }
                 ShowPage(4);
             };
-            Row(c, "Nombre o juego", Line(search, Btn("Buscar", Find), Choice(new[] { "Fecha", "Tamaño", "Juego" }, sort, x => { sort = x; ShowPage(4); }, 110), erase));
+            Row(c, Local("Nombre o juego", "Name or game"), Line(search, Btn(Local("Buscar", "Search"), Find), Choice(new[] { "Fecha", "Tamaño", "Juego" }, sort, x => { sort = x; ShowPage(4); }, 110), erase));
             var source = Files(filter, int.MaxValue).Where(f => f.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase));
-            var files = (sort == "Tamaño" ? source.OrderByDescending(f => f.Length) : sort == "Juego" ? source.OrderBy(f => f.Name.Replace("Grabación - ", "")) : source).Take(100).ToArray();
+            var files = (sort == "Tamaño" ? source.OrderByDescending(f => f.Length) : sort == "Juego" ? source.OrderBy(f => f.Name.Replace("Grabación - ", "").Replace("Recording - ", "")) : source).Take(100).ToArray();
             if (files.Length == 0)
             {
                 var blank = Card();
@@ -259,7 +259,7 @@ public partial class MainWindow
                 button.Background = ColorOf("#232527");
                 var tile = new Grid();
                 tile.Children.Add(button);
-                var check = new CheckBox { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 20, 66, 0), ToolTip = "Seleccionar" };
+                var check = new CheckBox { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 20, 66, 0), ToolTip = Local("Seleccionar", "Select") };
                 check.Click += (_, _) => { if (check.IsChecked == true) selected.Add(f.FullName); else selected.Remove(f.FullName); erase.IsEnabled = selected.Count > 0; };
                 tile.Children.Add(check);
                 if (Category(f) != "Fotos")
@@ -270,7 +270,7 @@ public partial class MainWindow
                     length.VerticalAlignment = VerticalAlignment.Bottom;
                     length.Margin = new(6);
                     frame.Children.Add(length);
-                    _ = SafeRun("Duración", () => DurationLabel(f, length, token));
+                    _ = SafeRun(Local("Duración", "Duration"), () => DurationLabel(f, length, token));
                     var cut = Btn(Strings.Texto41, () => PlayClip(f, true));
                     cut.HorizontalAlignment = HorizontalAlignment.Left;
                     cut.VerticalAlignment = VerticalAlignment.Top;
@@ -294,19 +294,20 @@ public partial class MainWindow
         catch (Exception ex) { Log.Write("Library.cs", ex); Tell(ex.Message); }
     }
     static string TimeLabel(long ms) => TimeSpan.FromMilliseconds(Math.Max(0, ms)).ToString(@"hh\:mm\:ss");
-    void PlayClip(FileInfo file, bool openEditor = false) => _ = SafeRun("Reproductor", () => PlayAsync(file, openEditor));
+    void PlayClip(FileInfo file, bool openEditor = false) => _ = SafeRun(Local("Reproductor", "Player"), () => PlayAsync(file, openEditor));
     async Task PlayAsync(FileInfo file, bool openEditor)
     {
         showingStudio = false;
+        StopPreview();
         ClosePlayer();
         Body.Children.Clear();
         Scroll.ScrollToTop();
-        Heading.Text = "Vista previa";
+        Heading.Text = Local("Vista previa", "Preview");
         var top = Card();
         var edit = Btn(Strings.Texto41, () => { }, true);
         if (Category(file) == "Fotos")
             edit.Visibility = Visibility.Collapsed;
-        Row(top, Path.GetFileNameWithoutExtension(file.Name), Line(edit, Btn("Enviar a Discord", () => Share(file)), RemoveButton(file, false), Btn(page == 0 ? "Volver al estudio" : "Volver a biblioteca", () => ShowPage(page))), file.LastWriteTime.ToString("g"));
+        Row(top, Path.GetFileNameWithoutExtension(file.Name), Line(edit, Btn(Local("Enviar a Discord", "Send to Discord"), () => Share(file)), RemoveButton(file, false), Btn(page == 0 ? Local("Volver al estudio", "Back to Studio") : Local("Volver a biblioteca", "Back to Library"), () => ShowPage(page))), file.LastWriteTime.ToString("g"));
         try
         {
             if (Category(file) == "Fotos")
@@ -319,11 +320,11 @@ public partial class MainWindow
             var version = playerVersion;
             var ready = GetPlayerEngine();
             if (!ready.IsCompleted)
-                Tell("Preparando reproductor…");
+                Tell(Local("Preparando reproductor…", "Preparing player…"));
             var engine = await ready;
             if (version != playerVersion)
                 return;
-            if (Notice.Text == "Preparando reproductor…")
+            if (Notice.Text == Local("Preparando reproductor…", "Preparing player…"))
                 Tell(file.Name);
             var mp = player = new MediaPlayer(engine);
             var screen = view = new VideoView { MediaPlayer = mp, Height = Math.Clamp(ActualHeight - 422, 200, 760) };
@@ -378,12 +379,12 @@ public partial class MainWindow
                 if (openEditor && mp.Length > 0 && mp.IsPlaying)
                 {
                     openEditor = false;
-                    if (Heading.Text != "Editar video")
+                    if (Heading.Text != Local("Editar video", "Edit video"))
                         edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
                 if (!moving && mp.IsPlaying && Environment.TickCount64 >= holdUntil)
                     seek.Value = Math.Max(0, mp.Position * 1000);
-                play.Content = mp.IsPlaying ? "Pausar" : "Reproducir";
+                play.Content = mp.IsPlaying ? Local("Pausar", "Pause") : Local("Reproducir", "Play");
                 clock.Text = TimeLabel((long)(seek.Value * mp.Length / 1000)) + " / " + TimeLabel(mp.Length);
             };
             screen.Loaded += (_, _) =>

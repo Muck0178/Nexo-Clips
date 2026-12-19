@@ -18,7 +18,7 @@ static class DeliveryCopy
         await errors;
         cancel.ThrowIfCancellationRequested();
         if (process.ExitCode != 0)
-            throw new InvalidDataException("No se pudo preparar la copia.");
+            throw new InvalidDataException(Local("No se pudo preparar la copia.", "Could not prepare the copy."));
         return await result;
     }
     internal static int Rate(long budget, double seconds) => (int)Math.Min(12000, budget * .89 * 8 / (Math.Max(1, seconds) * 1000) - 96);
@@ -43,7 +43,7 @@ static class DeliveryCopy
             double seconds = double.Parse(raw.Trim(), CultureInfo.InvariantCulture);
             int rate = Rate(budget, seconds);
             if (rate < 160)
-                throw new InvalidDataException("Video demasiado largo para el tamaño elegido.");
+                throw new InvalidDataException(Local("Video demasiado largo para el tamaño elegido.", "Video too long for the selected file size."));
             foreach (var step in Ladder(rate, fluid))
             {
                 if (File.Exists(copy))
@@ -55,7 +55,7 @@ static class DeliveryCopy
             }
         }
         if (new FileInfo(copy).Length > budget)
-            throw new InvalidDataException("La copia supera el tamaño elegido.");
+            throw new InvalidDataException(Local("La copia supera el tamaño elegido.", "Copy exceeds the selected size."));
         return copy;
     }
 }

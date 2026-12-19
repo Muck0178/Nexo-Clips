@@ -34,7 +34,7 @@ public partial class MainWindow
         if (now - lastPress[id] < 240)
             return;
         lastPress[id] = now;
-        Status(Shortcut(BindingFor(id)) + " · " + via + (id == 1 ? (rec == null ? " · Sin captura" : " · Guardar clip") : ""));
+        Status(Shortcut(BindingFor(id)) + " · " + via + (id == 1 ? (rec == null ? Local(" · Sin captura", " · No capture") : Local(" · Guardar clip", " · Save clip")) : ""));
         if (id == 1)
             Save();
         else if (id == 2)
@@ -49,8 +49,9 @@ public partial class MainWindow
     {
         if (editing != 0 || selecting || IsActive || !cfg.GameKeys)
             return;
-        foreach (var (id, chord) in shortcuts.ToArray())
+        for (int id = 1; id <= 4; id++)
         {
+            if (!shortcuts.TryGetValue(id, out var chord)) continue;
             bool pressed = Down(chord.key);
             bool edge = pressed && !held[id];
             held[id] = pressed;
@@ -58,7 +59,7 @@ public partial class MainWindow
                 continue;
             int mods = (Down(18) ? 1 : 0) | (Down(17) ? 2 : 0) | (Down(16) ? 4 : 0) | (Down(91) || Down(92) ? 8 : 0);
             if (chord.mods == mods)
-                Trigger(id, "Compatibilidad");
+                Trigger(id, Local("Compatibilidad", "Compatibility"));
         }
     }
 }

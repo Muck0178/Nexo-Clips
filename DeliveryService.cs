@@ -20,7 +20,7 @@ static class DeliveryService
     {
         var match = Regex.Match(value.Trim(), @"\Ahttps://(?:canary\.|ptb\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/([0-9]{15,22}/[a-zA-Z0-9_.-]{25,200})(?:\?wait=(?:true|false))?\z");
         if (!match.Success)
-            throw new ArgumentException("Usa la URL de un webhook de Discord válido.");
+            throw new ArgumentException(Local("Usa la URL de un webhook de Discord válido.", "Enter a valid Discord webhook URL."));
         return "https://discord.com/api/webhooks/" + match.Groups[1].Value + "?wait=true";
     }
     public static string Seal(string url) => Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(Validate(url)), null, DataProtectionScope.CurrentUser));
@@ -109,13 +109,13 @@ static class DeliveryService
                     continue;
                 }
                 if (response.IsSuccessStatusCode)
-                    return logo ? "Enviado a Discord" : "Enviado a Discord · Logo pendiente";
+                    return logo ? Local("Enviado a Discord", "Sent to Discord") : Local("Enviado a Discord · Logo pendiente", "Sent to Discord · Logo pending");
                 return (int)response.StatusCode switch
                 {
-                    413 => "Discord rechazó el archivo por su tamaño",
-                    429 => "Discord limitó la frecuencia de envíos",
-                    400 when (await response.Content.ReadAsStringAsync(cancel)).Contains("40005") => "El archivo supera el límite de Discord",
-                    _ => "Discord rechazó el envío (HTTP " + (int)response.StatusCode + ")"
+                    413 => Local("Discord rechazó el archivo por su tamaño", "Discord rejected the file size"),
+                    429 => Local("Discord limitó la frecuencia de envíos", "Discord rate limit reached"),
+                    400 when (await response.Content.ReadAsStringAsync(cancel)).Contains("40005") => Local("El archivo supera el límite de Discord", "File exceeds the Discord limit"),
+                    _ => Local("Discord rechazó el envío (HTTP ", "Discord rejected the upload (HTTP ") + (int)response.StatusCode + ")"
                 };
             }
         }
