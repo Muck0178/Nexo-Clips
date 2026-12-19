@@ -60,6 +60,11 @@ public partial class MainWindow {
    var p=Target()??throw new Exception("Selecciona un juego abierto para grabarlo.");
    (movieWindow,moviePid)=p.Exe==""?default:ResolveWindow(p);
    if(p.Exe!=""&&movieWindow==0)throw new Exception("Esperando la ventana de "+p.Exe+".exe");
+   Directory.CreateDirectory(cfg.Folder);
+   var free=new DriveInfo(Path.GetPathRoot(Path.GetFullPath(cfg.Folder))!).AvailableFreeSpace;
+   long minimum=(long)((p.Rate*125000L*1.1+(p.Mic>0?192000:0)+(p.Desktop>0?384000:0))*60*2);
+   if(free<minimum)throw new IOException("Espacio insuficiente para un minuto de grabación y su exportación.");
+   if(free<5L*1024*1024*1024&&MessageBox.Show("Quedan menos de 5 GB. ¿Continuar grabando?","Nexo Clips",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
    movie=new Recorder(p with{},window:movieWindow,pid:moviePid,destination:cfg.Folder);
    movieSource=p.Exe==""?"Monitor "+(p.Monitor+1):p.Name;
    Tell("Grabando "+movieSource);Popup(Alert.Recording,movieSource+"  ·  "+Shortcut(cfg.RecordKey)+" para detener");
