@@ -55,3 +55,15 @@ if($sign){Set-NexoSignature}
 $hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
 "$hash  $name"|Set-Content -LiteralPath "$exe.sha256" -Encoding ascii
 Write-Output "$name $hash"
+$signingKey="NexoClips.Release.v1"
+if([Security.Cryptography.CngKey]::Exists($signingKey)){
+ $key=[Security.Cryptography.CngKey]::Open($signingKey)
+ $ecdsa=[Security.Cryptography.ECDsaCng]::new($key)
+ try{
+  if([Convert]::ToBase64String($ecdsa.ExportSubjectPublicKeyInfo()) -cne (Get-Content UpdateKey.txt -Raw).Trim()){throw 'Clave pública incorrecta'}
+  $data=[Text.Encoding]::ASCII.GetBytes($env:NEXO_VERSION+':'+$hash)
+  $sig=$ecdsa.SignData($data,[Security.Cryptography.HashAlgorithmName]::SHA256)
+  if(!$ecdsa.VerifyData($data,$sig,[Security.Cryptography.HashAlgorithmName]::SHA256)){throw 'Firma de actualización inválida'}
+  [Convert]::ToBase64String($sig)|Set-Content "$exe.sig" -Encoding ascii
+ }finally{$ecdsa.Dispose();$key.Dispose()}
+}else{Write-Warning 'Sin clave de publicación. No publiques este archivo como actualización automática.'}

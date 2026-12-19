@@ -41,7 +41,7 @@ public partial class MainWindow
         Update();
         try
         {
-            delivery = await DeliveryService.Send(cfg.Webhook, path, cfg.DeliveryMB, cfg.Fluid, cfg.ApplyAvatar, token);
+            delivery = await DeliveryService.Send(cfg.Webhook, path, cfg.DeliveryMB, cfg.Fluid, token);
         }
         catch (OperationCanceledException) { delivery = token.IsCancellationRequested ? "Envío cancelado" : "Tiempo agotado en Discord"; }
         catch (InvalidDataException e) { delivery = e.Message; }
@@ -72,6 +72,7 @@ public partial class MainWindow
         {
             var sealedUrl = DeliveryService.Seal(secret.Password);
             CancelUploads();
+            cfg.WebhookConfigured=true;
             cfg.Webhook = sealedUrl;
             cfg.SendClips = cfg.SendPhotos = cfg.SendMovies = false;
             delivery = "";
@@ -80,6 +81,7 @@ public partial class MainWindow
         }, true), Btn(Strings.Texto42, () =>
         {
             CancelUploads();
+            cfg.WebhookConfigured=false;
             cfg.Webhook = "";
             cfg.SendClips = cfg.SendPhotos = cfg.SendMovies = false;
             delivery = "";
@@ -94,7 +96,6 @@ public partial class MainWindow
                 CancelUploads();
             Commit();
         }
-        Row(options, Strings.Texto100, Flag(cfg.ApplyAvatar, x => { cfg.ApplyAvatar = x; Commit(); }));
         Row(options, Strings.Texto101, Choice(new[] { "Resolución", "Fluidez" }, cfg.Fluid ? "Fluidez" : "Resolución", x => { cfg.Fluid = x == "Fluidez"; Commit(); }));
         Row(options, Strings.Texto102, Choice(new[] { "Original", "9 MB", "19 MB", "24 MB", "49 MB", "99 MB" }, cfg.DeliveryMB == 0 ? "Original" : cfg.DeliveryMB + " MB", v => { cfg.DeliveryMB = v == "Original" ? 0 : int.Parse(v.Split(' ')[0]); Commit(); }), "Si se supera el tamaño, se comprime una copia temporal. Usa CPU.");
         Row(options, Strings.Texto103, Flag(cfg.SendClips, v => { cfg.SendClips = v; Switch(v); }), "Al guardar el historial de repetición.");

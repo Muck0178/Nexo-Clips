@@ -2,12 +2,12 @@
 
 Captura los últimos segundos de una partida, graba una sesión completa o guarda una región de la pantalla. La aplicación para Windows incluye perfiles por juego, biblioteca, editor y envío opcional a Discord.
 
-**[Descargar Nexo Clips 1.2.0 para Windows x64](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.2.0/NexoClips-Setup-1.2.0-win-x64.exe)** · [Versiones y SHA256](https://github.com/Muck0178/Nexo-Clips/releases)
+**[Descargar Nexo Clips 1.3.0 para Windows x64](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.0/NexoClips-Setup-1.3.0-win-x64.exe)** · [Versiones y SHA256](https://github.com/Muck0178/Nexo-Clips/releases)
 
 ## Instalación
 
 1. Si usabas la versión portátil, elige **Salir** en la bandeja de Windows antes de instalar.
-2. Abre **NexoClips-Setup-1.2.0-win-x64.exe** y sigue el asistente. La opción de crear un acceso directo en el escritorio está marcada por defecto.
+2. Abre **NexoClips-Setup-1.3.0-win-x64.exe** y sigue el asistente. La opción de crear un acceso directo en el escritorio está marcada por defecto.
 3. Abre Nexo Clips desde el escritorio o Inicio. El instalador incluye .NET Desktop, FFmpeg, FFprobe y LibVLC. La versión no tiene firma digital.
 4. Para desinstalar, usa Aplicaciones instaladas de Windows. Tus videos y preferencias se conservan.
 
@@ -15,7 +15,6 @@ Captura los últimos segundos de una partida, graba una sesión completa o guard
 | --- | --- |
 | Activar o detener clips | Ctrl + Shift + F9 |
 | Guardar clip | Ctrl + Shift + F8 |
-| Guardar los últimos 15 segundos | Ctrl + Shift + F7 |
 | Iniciar o detener grabación | Ctrl + Shift + R |
 | Seleccionar una región | Ctrl + Shift + S |
 
@@ -103,11 +102,17 @@ La entrada directa es opcional para evitar conflictos con juegos que usan anti-c
 Se recomienda FFmpeg 9.1 full con gfxcapture, ddagrab y ffprobe. Windows 10 versión 2004 o superior para la comprobación de audio por proceso. La disponibilidad efectiva depende de la compilación de Windows y del dispositivo. NVIDIA con NVENC, AMD AMF o Intel QSV requieren controladores compatibles. CPU H.264 funciona sin codificador dedicado.
 Para los siete diagnósticos compila con dotnet build -c Release -p:QA=true. La publicación normal los excluye. Ejecuta dotnet test NexoClips.Tests/NexoClips.Tests.csproj.
 
-## Versión 1.2.0
+## Versión 1.3.0
 
-El reproductor se prepara en segundo plano y los ajustes del programa se dividen en General, Atajos, Notificaciones, HUD y Avanzado. El asistente de inicio se puede omitir. En Ajustes puedes revisar el sistema y los avisos, cambiar el indicador o desactivarlo. El segundo atajo Ctrl + Shift + F7 guarda 15 segundos por defecto, limitado al historial disponible. La actualización automática de la vista previa y el inicio con Windows son opcionales.
+El reproductor se prepara en segundo plano y los ajustes del programa se dividen en General, Atajos, Notificaciones, HUD y Avanzado. El asistente de inicio se puede omitir. En Ajustes puedes revisar el sistema y los avisos, cambiar el indicador o desactivarlo. La actualización automática de la vista previa y el inicio con Windows son opcionales.
 
-Con sonidos opcionales y salida predeterminada, la captura del sistema utiliza el audio por proceso con exclusión de Nexo. En salidas específicas se silencian los avisos mientras se captura. Las pistas separadas conservan ambas fuentes, aunque algunos reproductores solo reproducen una a la vez. El corte rápido mantiene todas las pistas sin ajustar volumen y aproxima el inicio al fotograma clave. En Biblioteca, abre el archivo para enviarlo manualmente a Discord. El envío automático se configura por categoría. Puedes impedir que se cambie el avatar. Los límites de tamaño incluyen 19 MB. El registro está en %LOCALAPPDATA%/NexoClips/logs.
+Con sonidos opcionales y salida predeterminada, la captura del sistema utiliza el audio por proceso con exclusión de Nexo. En salidas específicas se silencian los avisos mientras se captura. Las pistas separadas conservan ambas fuentes, aunque algunos reproductores solo reproducen una a la vez. El corte rápido mantiene todas las pistas sin ajustar volumen y aproxima el inicio al fotograma clave. En Biblioteca, abre el archivo para enviarlo manualmente a Discord. El envío automático se configura por categoría. El webhook usa el logo de Nexo Clips. Al migrar desde una versión anterior a 1.3.0, vuelve a configurar la URL y los tipos de archivo si deseas compartir contenido. Los límites de tamaño incluyen 19 MB. El registro está en %LOCALAPPDATA%/NexoClips/logs.
+
+## Actualizaciones automáticas
+
+El instalador propone Vídeos/Nexo Clips/Programa en instalaciones nuevas y conserva la ruta existente al actualizar. Los clips se guardan en Vídeos/Nexo Clips salvo que elijas otra carpeta. La versión 1.2.0 necesita una última instalación manual para activar esta función.
+
+La aplicación instalada consulta la última versión estable de GitHub al abrir y cada seis horas. Comprueba la firma ECDSA y el SHA256 del instalador y espera a que no haya clips activos, grabaciones, reproducción, exportaciones o envíos antes de reiniciarse. Puedes ver el estado en Ajustes > General. Si usas clips continuamente, desactívalos cuando quieras aplicar la actualización pendiente.
 
 ## Publicación
 Ejecuta ./publish.ps1 en PowerShell con .NET SDK, FFmpeg full y ffprobe en PATH. El script espera LICENSE en la raíz de la distribución de FFmpeg. Requiere Inno Setup 6 con el idioma español. Crea el instalador y su SHA256 en dist/. Para firmar se recomienda NEXO_CERT_THUMBPRINT de un certificado instalado en el almacén personal, o NEXO_CERT_PATH y NEXO_CERT_PASSWORD desde secretos de entorno. NEXO_TIMESTAMP_URL es opcional. Sin credenciales, la versión queda sin firmar. No almacenes secretos en el repositorio.
@@ -116,3 +121,4 @@ Ejecuta ./publish.ps1 en PowerShell con .NET SDK, FFmpeg full y ffprobe en PATH.
 ## Licencia
 
 El código de Nexo Clips se publica bajo la [licencia MIT](LICENSE). Las dependencias tienen sus propias [licencias](THIRD-PARTY.md).
+Para distribuir actualizaciones, usa PowerShell 7 en la cuenta de publicación con la clave CNG NexoClips.Release.v1. Publica el instalador y sus archivos .sha256 y .sig bajo la etiqueta vX.Y.Z. La firma de actualización es independiente de Authenticode. El repositorio contiene solo la clave pública.

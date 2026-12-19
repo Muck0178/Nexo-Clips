@@ -7,6 +7,21 @@ namespace NexoClips.Tests;
 public class Core
 {
     [Fact]
+    public void UpdatesCheck()
+    {
+        Assert.Null(Updates.Newer("v1.0.0"));
+        Assert.Null(Updates.Newer("v"+Updates.Current));
+        Assert.Null(Updates.Newer("v9.0.0-beta"));
+        Assert.NotNull(Updates.Newer("v9.0.0"));
+        using var key=System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var pk=key.ExportSubjectPublicKeyInfo();
+        var sig=key.SignData(System.Text.Encoding.ASCII.GetBytes("9.0.0:ABC"),System.Security.Cryptography.HashAlgorithmName.SHA256);
+        Assert.True(Updates.Valid("9.0.0","ABC",sig,pk));
+        Assert.False(Updates.Valid("9.0.0","XYZ",sig,pk));
+        Assert.False(Updates.Valid("9.0.1","ABC",sig,pk));
+        Assert.Empty(new Config().Webhook);
+    }
+    [Fact]
     public void Rate()
     {
         Assert.Equal(2040, DeliveryCopy.Rate(9000000, 30));

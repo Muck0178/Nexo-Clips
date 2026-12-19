@@ -126,13 +126,12 @@ public class Config
         get; set;
     }
     public bool Tray { get; set; } = true;
-    public string SecondKey { get; set; } = "Ctrl + Shift + F7";
-    public int SecondSeconds { get; set; } = 15;
     public string SaveKey { get; set; } = "Ctrl + Shift + F8";
     public string ToggleKey { get; set; } = "Ctrl + Shift + F9";
 
     public string RecordKey { get; set; } = "Ctrl + Shift + R";
     public string PhotoKey { get; set; } = "Ctrl + Shift + S";
+    public bool WebhookConfigured {get;set;}
     public string Webhook { get; set; } = "";
     public int LimitGB
     {
@@ -142,7 +141,6 @@ public class Config
     {
         get; set;
     }
-    public bool ApplyAvatar { get; set; } = true;
     public bool Fluid
     {
         get; set;
@@ -185,6 +183,10 @@ public class Config
         {
             var raw = File.ReadAllText(FileName);
             var c = JsonSerializer.Deserialize<Config>(raw)!;
+            if (!c.WebhookConfigured) {
+                c.Webhook="";
+                c.SendClips=c.SendPhotos=c.SendMovies=false;
+            }
             using var json = JsonDocument.Parse(raw);
             if (json.RootElement.TryGetProperty("Modifier", out var mod))
             {

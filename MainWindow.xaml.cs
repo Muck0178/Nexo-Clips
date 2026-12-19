@@ -126,6 +126,7 @@ public partial class MainWindow : Window
         Loaded += (_, _) => { if (BackgroundClose) _ = SafeRun("Inicio", InspectTools); };
         Loaded += (_, _) => { _ = SafeRun("Reproductor", WarmPlayer); if (BackgroundClose) Intro(); };
         InitializeComponent();
+        Loaded += (_, _) => {if(BackgroundClose) StartUpdates();};
         BuildTransport();
         PreviewKeyDown += RecordKey;
         Deactivated += (_, _) => CancelKey();
@@ -185,7 +186,7 @@ public partial class MainWindow : Window
             }
             CancelUploads();
         };
-        Closed += (_, _) => { timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); DisposeEngine(); Stop(); tray.Dispose(); Unbind(); };
+        Closed += (_, _) => { updates.Cancel(); timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); DisposeEngine(); Stop(); tray.Dispose(); Unbind(); };
         timer.Tick += (_, _) => Tick();
         timer.Start();
         ShowPage(0);
@@ -226,13 +227,13 @@ public partial class MainWindow : Window
         Array.Clear(rawHeld);
         keyTimer.Stop();
         shortcuts.Clear();
-        for (int i = 1; i <= 5; i++)
+        for (int i = 1; i <= 4; i++)
             UnregisterHotKey(hwnd, i);
     }
     void Keys()
     {
         Unbind();
-        var failed = Enumerable.Range(1, 5).Where(i => !Register(i, BindingFor(i))).Select(BindingFor).ToArray();
+        var failed = Enumerable.Range(1, 4).Where(i => !Register(i, BindingFor(i))).Select(BindingFor).ToArray();
         if (cfg.GameKeys)
         {
             RawMode(true);
@@ -243,7 +244,7 @@ public partial class MainWindow : Window
         else
             Notice.Text = "Atajos globales disponibles.";
     }
-    string BindingFor(int id) => id switch { 1 => cfg.SaveKey, 2 => cfg.ToggleKey, 3 => cfg.RecordKey, 4 => cfg.PhotoKey, _ => cfg.SecondKey };
+    string BindingFor(int id) => id switch { 1 => cfg.SaveKey, 2 => cfg.ToggleKey, 3 => cfg.RecordKey, _ => cfg.PhotoKey };
     Button BindButton(int id)
     {
         var b = Btn(Shortcut(BindingFor(id)), () => { });
@@ -294,7 +295,7 @@ public partial class MainWindow : Window
     void ApplyChord(int vk, ModifierKeys mods)
     {
         string chord = HotkeyService.ApplyChord(vk, mods);
-        if (Enumerable.Range(1, 5).Any(i => i != editing && BindingFor(i) == chord))
+        if (Enumerable.Range(1, 4).Any(i => i != editing && BindingFor(i) == chord))
         {
             Tell(Strings.Texto3);
             return;
@@ -313,8 +314,6 @@ public partial class MainWindow : Window
             cfg.RecordKey = chord;
         else if (editing == 4)
             cfg.PhotoKey = chord;
-        else
-            cfg.SecondKey = chord;
         BuildTransport();
         CancelKey();
         Commit();
@@ -708,6 +707,8 @@ public partial class MainWindow : Window
         var c = Card();
         if (settingsTab == 0)
         {
+            updateLabel=Mono(updateText,12,dim);
+            Row(c,"Actualizaciones automáticas",updateLabel);
             Row(c, "Carpeta de guardado", Btn("Cambiar carpeta", ChooseFolder), cfg.Folder);
             Row(c, "Iniciar con Windows", Flag(cfg.AutoStart, Login));
             Row(c, "Abrir en segundo plano", Flag(cfg.StartHidden, x => { cfg.StartHidden = x; Commit(); }));
@@ -723,7 +724,6 @@ public partial class MainWindow : Window
             diagnostic = Mono(lastAction, 13, accent);
             Row(c, Strings.Texto45, diagnostic);
             Row(c, Strings.Texto46, BindButton(1));
-            Row(c, "Segundo clip", Line(Choice(new[] { 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300 }, cfg.SecondSeconds, v => { cfg.SecondSeconds = v; Commit(); }, 85), Mono("s"), BindButton(5)), "Se guarda hasta el tiempo disponible.");
             Row(c, Strings.Texto47, BindButton(2));
             Row(c, Strings.Texto48, BindButton(3));
             Row(c, Strings.Texto49, BindButton(4));

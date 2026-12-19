@@ -5,7 +5,7 @@ AppName=Nexo Clips
 AppVersion={#AppVersion}
 AppPublisher=Muck
 AppPublisherURL=https://github.com/Muck0178/Nexo-Clips
-DefaultDirName={localappdata}\Programs\Nexo Clips
+DefaultDirName={code:DefaultFolder}
 DefaultGroupName=Nexo Clips
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -34,9 +34,38 @@ Name: "{autodesktop}\Nexo Clips"; Filename: "{app}\NexoClips.exe"; WorkingDir: "
 [Run]
 Filename: "{app}\NexoClips.exe"; Parameters: "--prepare-player"; StatusMsg: "Preparando el reproductor de video…"; Flags: runhidden waituntilterminated
 Filename: "{app}\NexoClips.exe"; Description: "Abrir Nexo Clips"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\NexoClips.exe"; Flags: nowait; Check: AutoUpdate
 [UninstallDelete]
 Type: files; Name: "{app}\libvlc\win-x64\plugins\plugins.dat"
 [Code]
+function GetVideosFolder(hwnd: Integer; csidl: Integer; token: Integer; flags: Integer; path: String): Integer;
+  external 'SHGetFolderPathW@shell32.dll stdcall';
+function DefaultFolder(Param: String): String;
+var
+  Folder: String;
+begin
+  SetLength(Folder, 260);
+  if GetVideosFolder(0, 14, 0, 0, Folder) = 0 then
+    Folder := Copy(Folder, 1, Pos(#0, Folder)-1)
+  else
+    Folder := ExpandConstant('{%USERPROFILE}\Videos');
+  Result := AddBackslash(Folder) + 'Nexo Clips\Programa';
+end;
+function AutoUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:NEXOUPDATE|0}') = '1';
+end;
+procedure InitializeWizard();
+var
+  I: Integer;
+begin
+  if AutoUpdate() then
+    for I := 1 to 50 do begin
+      if not CheckForMutexes('Local\NexoClipsDesktop') then Break;
+      Sleep(200);
+    end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Command: String;

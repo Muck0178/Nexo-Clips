@@ -82,7 +82,7 @@ static class DeliveryService
         form.Add(new StreamContent(file), "files[0]", "Nexo-" + Guid.NewGuid().ToString("N")[..8] + Path.GetExtension(path));
         return form;
     }
-    public static async Task<string> Send(string secret, string path, int mb, bool fluid, bool avatar, CancellationToken cancel)
+    public static async Task<string> Send(string secret, string path, int mb, bool fluid, CancellationToken cancel)
     {
         await gate.WaitAsync(cancel);
         string? folder = null;
@@ -96,7 +96,7 @@ static class DeliveryService
             }
 
             string url = Read(secret);
-            bool logo = !avatar || await ApplyLogo(url, cancel);
+            bool logo = await ApplyLogo(url, cancel);
             for (int attempt = 1; ; attempt++)
             {
                 using var form = Package(path);

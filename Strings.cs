@@ -97,11 +97,10 @@ static class Strings
     internal const string Texto93 = "No se pudo abrir el reproductor. ";
     internal const string Texto94 = "Guardado   /   ";
     internal const string Texto95 = "Webhook de Discord";
-    internal const string Texto96 = "Los mensajes se envían como Nexo Clips. Si está activado, el primer envío configura el logo como avatar del webhook compartido.";
+    internal const string Texto96 = "Los mensajes se envían como Nexo Clips. El primer envío configura el logo como avatar del webhook compartido.";
     internal const string Texto97 = "Cada categoría activada publica los archivos nuevos en el canal del webhook. Comparte solo contenido propio o autorizado. Revisa el escritorio, el audio y el micrófono antes de activar los envíos.";
     internal const string Texto98 = "Guardar URL";
     internal const string Texto99 = "Envío automático";
-    internal const string Texto100 = "Aplicar avatar de Nexo";
     internal const string Texto101 = "Priorizar";
     internal const string Texto102 = "Tamaño de la copia";
     internal const string Texto103 = "Clips";

@@ -28,7 +28,7 @@ public partial class MainWindow
     }
     void Trigger(int id, string via = "Windows")
     {
-        if (editing != 0 || selecting || id < 1 || id > 5)
+        if (editing != 0 || selecting || id < 1 || id > 4)
             return;
         var now = Environment.TickCount64;
         if (now - lastPress[id] < 240)
@@ -43,8 +43,7 @@ public partial class MainWindow
             Record();
         else if (id == 4)
             Photo();
-        else
-            _ = SafeRun("Segundo clip", () => SaveAsync(cfg.SecondSeconds));
+
     }
     void GameKeys()
     {
