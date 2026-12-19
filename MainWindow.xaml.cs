@@ -64,6 +64,7 @@ public partial class MainWindow : Window {
  static ComboBox Flag(bool value,Action<bool> set)=>Choice(new[]{"Sí","No"},value?"Sí":"No",v=>set(v=="Sí"),108);
  public MainWindow(){
   Loaded+=(_,_)=>{if(BackgroundClose&&Config.Warning!=null){Tell(Config.Warning);Popup(Alert.Failure,Config.Warning);}};
+  Loaded+=(_,_)=>{if(BackgroundClose)_=SafeRun("Inicio",InspectTools);};
   InitializeComponent();BuildTransport();
   PreviewKeyDown+=RecordKey;
   Deactivated+=(_,_)=>CancelKey();

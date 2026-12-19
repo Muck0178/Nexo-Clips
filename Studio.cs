@@ -85,6 +85,7 @@ public partial class MainWindow {
  Button? snapshotButton;
  Action? resetPreview;
  void Home(){
+  if(toolWarning!="")Body.Children.Add(T(toolWarning,13,accent));
   var layout=new Grid();
   layout.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
   layout.ColumnDefinitions.Add(new(){Width=new GridLength(342)});

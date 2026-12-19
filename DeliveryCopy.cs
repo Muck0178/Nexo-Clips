@@ -3,7 +3,7 @@ using System.Threading;
 namespace NexoClips;
 
 static class DeliveryCopy {
- static async Task<string> Tool(string exe,CancellationToken cancel,params string[] args){
+ internal static async Task<string> Tool(string exe,CancellationToken cancel,params string[] args){
 
   var options=new ProcessStartInfo(Tools.Path(exe)){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true};
   foreach(string arg in args)options.ArgumentList.Add(arg);
