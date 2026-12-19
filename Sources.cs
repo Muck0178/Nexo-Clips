@@ -42,10 +42,10 @@ public partial class MainWindow {
  }
  static List<Source> Scan(Profile[] profiles){
   List<Source> found=[];
-  foreach(var app in Process.GetProcesses()){
+  foreach(var profile in profiles)foreach(var app in Process.GetProcessesByName(profile.Exe)){
    using(app){
     try{
-     var p=profiles.FirstOrDefault(x=>Matches(x,app));
+     var p=Matches(profile,app)?profile:null;
      if(p!=null&&app.MainWindowHandle!=0)found.Add(new(app.MainWindowHandle,app.Id,p.Exe,p.Name));
     }catch{}
    }
@@ -61,7 +61,7 @@ public partial class MainWindow {
   if(scanning||Environment.TickCount64<nextScan)return;
   var profiles=cfg.Profiles.Skip(1).ToArray();
   if(profiles.Length==0){automatic=null;known.Clear();return;}
-  nextScan=Environment.TickCount64+1600;
+  nextScan=Environment.TickCount64+(rec!=null||movie!=null?4000:1600);
   scanning=true;
   try{
    var list=await Task.Run(()=>Scan(profiles));
