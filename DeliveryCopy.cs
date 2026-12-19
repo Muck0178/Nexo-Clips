@@ -32,8 +32,12 @@ static class DeliveryCopy {
    double seconds=double.Parse(raw.Trim(),CultureInfo.InvariantCulture);
    int rate=Rate(budget,seconds);
    if(rate<160)throw new InvalidDataException("Video demasiado largo para el tamaño elegido.");
-   var step=Ladder(rate,fluid).First();
+   foreach(var step in Ladder(rate,fluid)){
+   if(File.Exists(copy))File.Delete(copy);
    await Tool("ffmpeg.exe",cancel,"-nostdin","-v","error","-i",source,"-map","0:v:0","-map","0:a:0?","-vf",$"fps=min(source_fps\\,{step.fps}),scale=-2:trunc(min({step.h}\\,ih)/2)*2:flags=fast_bilinear","-c:v","libx264","-pix_fmt","yuv420p","-preset","veryfast","-threads","2","-b:v",rate+"k","-maxrate",rate+"k","-bufsize",rate+"k","-c:a","aac","-b:a","96k","-movflags","+faststart",copy);
+   if(new FileInfo(copy).Length<=budget)return copy;
+   rate=Math.Max(160,(int)(rate*.8));
+   }
   }
   if(new FileInfo(copy).Length>budget)throw new InvalidDataException("La copia supera el tamaño elegido.");
   return copy;
