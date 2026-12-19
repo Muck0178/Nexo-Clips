@@ -54,7 +54,7 @@ static class DiscordHook {
    form.Add(new StreamContent(file),"files[0]","Nexo-"+Guid.NewGuid().ToString("N")[..8]+Path.GetExtension(path));
    return form;
  }
- public static async Task<string> Send(string secret,string path,int mb,bool fluid,CancellationToken cancel){
+ public static async Task<string> Send(string secret,string path,int mb,bool fluid,bool avatar,CancellationToken cancel){
   await gate.WaitAsync(cancel);
   string? folder=null;
   try{
@@ -65,7 +65,7 @@ static class DiscordHook {
    }
 
    string url=Read(secret);
-   bool logo=await ApplyLogo(url,cancel);
+   bool logo=!avatar||await ApplyLogo(url,cancel);
    for(int attempt=1;;attempt++){
    using var form=Package(path);
    using var response=await client.PostAsync(url,form,cancel);
@@ -97,7 +97,7 @@ public partial class MainWindow {
  void Upload(string path)=>_=SafeRun("Upload",()=>UploadAsync(path));
  async Task UploadAsync(string path){
   var token=transfers.Token;pending++;Update();
-  try{delivery=await DiscordHook.Send(cfg.Webhook,path,cfg.DeliveryMB,cfg.Fluid,token);}
+  try{delivery=await DiscordHook.Send(cfg.Webhook,path,cfg.DeliveryMB,cfg.Fluid,cfg.ApplyAvatar,token);}
   catch(OperationCanceledException){delivery=token.IsCancellationRequested?"Envío cancelado":"Tiempo agotado en Discord";}
   catch(InvalidDataException e){delivery=e.Message;}
   catch{delivery="No se pudo enviar a Discord";}
@@ -111,7 +111,7 @@ public partial class MainWindow {
  void DiscordPanel(){
   var c=Card();
   c.Children.Add(T("Webhook de Discord",17,"White",true));
-  c.Children.Add(T("Los mensajes se envían como Nexo Clips. El primer envío configura el logo como avatar del webhook compartido.",13,dim));
+  c.Children.Add(T("Los mensajes se envían como Nexo Clips. Si está activado, el primer envío configura el logo como avatar del webhook compartido.",13,dim));
   c.Children.Add(T("Cada categoría activada publica los archivos nuevos en el canal del webhook. Comparte solo contenido propio o autorizado. Revisa el escritorio, el audio y el micrófono antes de activar los envíos.",13,dim));
   var secret=new PasswordBox{Width=355,Background=ColorOf("#151617"),Foreground=Brushes.White,BorderBrush=ColorOf("#545556"),Padding=new(8),MaxLength=512};
   Row(c,cfg.Webhook==""?"URL del webhook":"Reemplazar webhook",secret,"Clave cifrada para este usuario de Windows.");
@@ -124,6 +124,7 @@ public partial class MainWindow {
   var options=Card();options.IsEnabled=cfg.Webhook!="";
   options.Children.Add(T("Envío automático",16,"White",true));
   void Switch(bool on){if(!on)CancelUploads();Commit();}
+  Row(options,"Aplicar avatar de Nexo",Flag(cfg.ApplyAvatar,x=>{cfg.ApplyAvatar=x;Commit();}));
   Row(options,"Priorizar",Choice(new[]{"Resolución","Fluidez"},cfg.Fluid?"Fluidez":"Resolución",x=>{cfg.Fluid=x=="Fluidez";Commit();}));
   Row(options,"Tamaño de la copia",Choice(new[]{"Original","9 MB","19 MB","24 MB","49 MB","99 MB"},cfg.DeliveryMB==0?"Original":cfg.DeliveryMB+" MB",v=>{cfg.DeliveryMB=v=="Original"?0:int.Parse(v.Split(' ')[0]);Commit();}),"Si se supera el tamaño, se comprime una copia temporal. Usa CPU.");
   Row(options,"Clips",Flag(cfg.SendClips,v=>{cfg.SendClips=v;Switch(v);}),"Al guardar el historial de repetición.");
