@@ -1,3 +1,4 @@
+// Captura únicamente el árbol del PID indicado. Sin acceso al proceso no se sustituye por el audio general.
 using System.Runtime.InteropServices;
 using System.Threading;
 using NAudio.CoreAudioApi;

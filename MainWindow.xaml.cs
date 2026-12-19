@@ -31,7 +31,7 @@ public partial class MainWindow : Window {
  TextBlock counter=null!,summary=null!,estimate=null!;
  Border fill=null!;
  long started;
- const string accent="#F3B449",dim="#B5B8BB",green="#F3B449";
+ const string accent="#F3B449",dim="#B5B8BB";
  static Brush ColorOf(string color)=> (Brush)new BrushConverter().ConvertFromString(color)!;
  static TextBlock T(string text,double size=13,string color="#EFEFEF",bool bold=false)=>new(){Text=text,FontSize=size,Foreground=ColorOf(color),FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
  static Button Btn(string name,Action action,bool primary=false){
@@ -280,7 +280,7 @@ public partial class MainWindow : Window {
    c.Children.Add(Mono(Ram(p),13,accent));
    Row(c,"Duración del clip",Line(Choice(new[]{10,15,30,45,60,90,120,180,300},p.Seconds,x=>{p.Seconds=x;Commit(true);},120),Mono("s",13,dim)),"Tiempo que se guarda al pulsar el atajo.");
    if(p.Exe=="")Row(c,"Solo juegos registrados",Flag(cfg.OnlyGames,x=>{cfg.OnlyGames=x;Commit();}));
-   if(p.Exe!="")Row(c,"Ventana fija",T(p.Exe+".exe",14,green),"Se mantiene al cambiar de aplicación.");
+   if(p.Exe!="")Row(c,"Ventana fija",T(p.Exe+".exe",14,accent),"Se mantiene al cambiar de aplicación.");
    else Row(c,"Monitor",Pick(Enumerable.Range(1,Math.Max(1,Forms.Screen.AllScreens.Length)).ToArray(),p.Monitor+1,x=>p.Monitor=x-1),"Orden de salida de DirectX");
    Row(c,"Codificador",Pick(Hardware.Codecs,p.Codec,x=>p.Codec=x),"NVENC utiliza la GPU de NVIDIA.");
    Row(c,"Resolución",Pick(["Nativa","720p","900p","1080p","1440p","2160p"],p.Size,x=>p.Size=x),"Nativa evita el escalado por CPU.");

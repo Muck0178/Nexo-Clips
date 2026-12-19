@@ -149,6 +149,7 @@ class Sound : IDisposable {
   }
  }
  public volatile string? Failed;
+ // Alinear paquetes por el final del video, rellenando silencios y recortando solapamientos.
  public void Write(string file,long end,double duration){
   var fmt=format;
   int stride=fmt.BlockAlign;
@@ -260,6 +261,7 @@ partial class Recorder : IDisposable {
   if(b.Length-i<188||b[i]!=71)throw new InvalidDataException();
   return ((b[i+1]&31)<<8)+b[i+2];
  }
+ // La cabecera TS identifica el comienzo del fotograma y la marca de acceso aleatorio inicia un GOP.
  void Packet(byte[] b,int i){
   if(b[i]!=71)throw new InvalidDataException("Flujo de video inválido.");
   int pid=PacketPid(b,i);
