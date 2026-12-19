@@ -78,22 +78,22 @@ public partial class MainWindow {
    foreach(var item in tiles){if(token.IsCancellationRequested)return;await Preview(item.f,item.image,token);}
   }catch(Exception e){Tell(e.Message);}
  }
- internal static void DeleteLocal(string path)=>File.Delete(path);
+ internal static void DeleteLocal(string path)=>Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
  Button RemoveButton(FileInfo file,bool compact){
   var button=Btn("Eliminar",()=>{
    if(editingPath==file.FullName){Tell("Espera a que termine la exportación.");return;}
-   if(MessageBox.Show(this,"¿Eliminar definitivamente este archivo? No pasará por la Papelera y no se podrá deshacer.\n\n"+file.FullName,"Eliminar definitivamente",
+   if(MessageBox.Show(this,"¿Mover este archivo a la Papelera de reciclaje?\n\n"+file.FullName,"Mover a la Papelera",
     MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
    ClosePlayer();
    try{
     DeleteLocal(file.FullName);
     foreach(var key in images.Keys.Where(x=>x.StartsWith(file.FullName+"|",StringComparison.OrdinalIgnoreCase)).ToArray())images.Remove(key);
-    Tell("Eliminado definitivamente · "+file.Name);
+    Tell("Enviado a la Papelera · "+file.Name);
    }catch(OperationCanceledException){Tell("Eliminación cancelada.");}
    catch(Exception ex){Log.Write("Library.cs",ex);Tell("No se pudo eliminar el archivo. "+ex.Message);}
    ShowPage(page);
   });
-  button.ToolTip="Eliminar definitivamente · "+file.Name;
+  button.ToolTip="Mover a la Papelera · "+file.Name;
   System.Windows.Automation.AutomationProperties.SetName(button,"Eliminar "+file.Name);
   if(compact){button.Content=Glyph("\uE74D",15);button.Padding=new(8);button.VerticalAlignment=VerticalAlignment.Center;}
   return button;

@@ -19,7 +19,7 @@ La barra inferior está disponible en todas las pestañas. Activar clips mantien
 
 La grabación usa espacio temporal en la carpeta de medios para el video y el audio sin comprimir. Al detenerla se genera el archivo final. Deja espacio para ambos. Si la finalización falla, el aviso indica la carpeta temporal que contiene los datos disponibles.
 
-En Biblioteca o en los archivos recientes, pulsa la papelera para eliminar una foto, grabación o clip. También puedes usar Eliminar en la vista previa. Se pide confirmación. La eliminación local es definitiva y omite la Papelera. Las copias enviadas a Discord permanecen allí.
+En Biblioteca o en los archivos recientes, pulsa la papelera para eliminar una foto, grabación o clip. También puedes usar Eliminar en la vista previa. Se pide confirmación. El archivo local se envía a la Papelera de Windows. Las copias enviadas a Discord permanecen allí.
 
 En Biblioteca pulsa Editar sobre un video. Arrastra los extremos de la franja ámbar o usa Marcar inicio y Marcar final desde la posición actual. Elige el volumen de salida o Silencio y usa Probar corte. Exportar copia guarda un MP4 local sin modificar el original ni enviarlo a Discord.
 
