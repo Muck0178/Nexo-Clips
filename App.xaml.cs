@@ -6,6 +6,7 @@ public partial class App : Application
  protected override async void OnStartup(StartupEventArgs e){
 
 #if QA
+  if(e.Args.Length>0)Config.Root=Path.Combine(Path.GetTempPath(),"NexoQASandbox");
   if(e.Args.Contains("--recovery-test")){
    ShutdownMode=ShutdownMode.OnExplicitShutdown;
    var log=Path.Combine(Path.GetTempPath(),"nexo-recovery.txt");

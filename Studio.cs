@@ -151,7 +151,7 @@ public partial class MainWindow {
   loadingFrame=true;
   try{
    var frame=await r.Snapshot();
-   if(rec==r&&page==0){image.Source=frame;empty.Visibility=Visibility.Collapsed;Tell(Strings.Texto69);}
+   if(rec==r&&page==0){image.Source=frame;empty.Visibility=Visibility.Collapsed;if(!cfg.RefreshFrame)Tell(Strings.Texto69);}
   }catch(Exception ex){Log.Write("Studio.cs",ex);Tell(ex.Message);}finally{loadingFrame=false;}
  }
 }

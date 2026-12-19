@@ -9,6 +9,7 @@ namespace NexoClips;
 public partial class MainWindow {
  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out System.Drawing.Rectangle bounds);
  internal async Task CheckNotifications(string folder){
+  timer.Stop();
   var checks=new List<string>();
   foreach(bool mic in new[]{true,false}){
    var endpoints=Endpoint.List(mic).Skip(1).ToList();
@@ -36,6 +37,20 @@ public partial class MainWindow {
   checks.Add($"Dismissed={!toast.IsVisible}");
   cfg.Notify=false;Popup(Alert.Saved,"Prueba",display);
   checks.Add($"Disabled={!toast.IsVisible}");
+  cfg.Notify=true;cfg.ToastSeconds=1;
+  Popup(Alert.Preview,"Prueba 1",display);Popup(Alert.Preview,"Prueba 2",display);Popup(Alert.Preview,"Prueba 2",display);
+  Popup(Alert.Failure,"Prueba de prioridad",display);
+  if(toast.Queued!=2)throw new Exception("Merge");
+  await Task.Delay(1200);
+  if(toast.CurrentKind!=Alert.Failure)throw new Exception("Priority");
+  await Task.Delay(2200);
+  checks.Add($"Queue={!toast.IsVisible}");
+  var indicator=new ClipToast();
+  foreach(var style in new[]{"Discreto","Normal","Completo"}){
+   cfg.Hud=style;indicator.RenderHud(cfg,display,"REC","REC 00:00:01");
+   if(indicator.IsActive||!indicator.IsVisible)throw new Exception(style);
+  }
+  indicator.Close();checks.Add("HUD OK");
   File.WriteAllLines(Path.Combine(folder,"alerts.txt"),checks);
  }
 }

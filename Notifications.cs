@@ -18,6 +18,10 @@ sealed partial class ClipToast : Window {
  readonly DispatcherTimer expire=new();
  readonly LinkedList<(Alert kind,string detail,Screen screen,Config config)> queue=new();
  (Alert kind,string text)? active;
+#if QA
+ internal Alert? CurrentKind=>active?.kind;
+ internal int Queued=>queue.Count;
+#endif
  public void Enqueue(Alert kind,string detail,Screen screen,Config config){
   if(queue.Last!=null?queue.Last.Value.kind==kind&&queue.Last.Value.detail==detail:active==(kind,detail))return;
   if(!IsVisible){Present(kind,detail,screen,config);return;}
@@ -52,6 +56,7 @@ sealed partial class ClipToast : Window {
  static TextBlock Label(string text,double size,Brush color,FontWeight weight)=>new(){
   Text=text,Foreground=color,FontSize=size,FontWeight=weight,TextTrimming=TextTrimming.CharacterEllipsis,
   TextWrapping=TextWrapping.NoWrap,FontFamily=new("Segoe UI")};
+ public void Clear(){queue.Clear();Dismiss();}
  public void Dismiss(){active=null;expire.Stop();Hide();shell.BeginAnimation(OpacityProperty,null);time.BeginAnimation(ScaleTransform.ScaleXProperty,null);}
  public void Present(Alert kind,string detail,Screen screen,Config config){
   active=(kind,detail);expire.Stop();
@@ -135,7 +140,7 @@ public partial class MainWindow {
    Row(h,"Parpadeo",Flag(cfg.Blink,v=>{cfg.Blink=v;Commit();}));
   }
   var c=Card();
-  Row(c,Strings.Texto70,Flag(cfg.Notify,on=>{cfg.Notify=on;if(!on)toast?.Dismiss();Commit(true);}),"Se muestran encima del juego sin quitarle el foco.");
+  Row(c,Strings.Texto70,Flag(cfg.Notify,on=>{cfg.Notify=on;if(!on)toast?.Clear();Commit(true);}),"Se muestran encima del juego sin quitarle el foco.");
   if(!cfg.Notify)return;
   Row(c,"Tamaño",Choice(new[]{"Pequeño","Normal","Grande"},cfg.ToastSize,v=>{cfg.ToastSize=v;Commit();}));
   Row(c,"Opacidad (%)",Choice(Enumerable.Range(30,71),cfg.ToastOpacity,v=>{cfg.ToastOpacity=v;Commit();}));
