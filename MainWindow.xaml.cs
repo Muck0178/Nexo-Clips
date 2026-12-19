@@ -380,6 +380,8 @@ public partial class MainWindow : Window {
   Row(c,"Iniciar o detener grabación",BindButton(3));
   Row(c,"Foto de región",BindButton(4));
   c=Card();
+  Row(c,"Límite de medios en GB",Choice(new[]{0,1,2,5,10,20,50,100,200,500},cfg.LimitGB,x=>{cfg.LimitGB=x;Commit();}),"0 desactiva el límite.");
+  Row(c,"Ofrecer limpieza de archivos antiguos",Flag(cfg.CleanOld,x=>{cfg.CleanOld=x;Commit();}));
   Row(c,"Carpeta de medios",Btn("Cambiar carpeta",()=>{
    var d=new OpenFolderDialog();if(d.ShowDialog()==true){cfg.Folder=d.FolderName;Commit(true);}
   }),cfg.Folder);

@@ -1,0 +1,24 @@
+using System.Windows;
+namespace NexoClips;
+public partial class MainWindow {
+ async Task CheckLimit(string latest){
+  var folder=cfg.Folder;
+  long limit=cfg.LimitGB*1073741824L;
+  var files=await Task.Run(()=>Files(count:int.MaxValue));
+  if(folder!=cfg.Folder)return;
+  long excess=files.Sum(f=>f.Length)-limit;
+  if(excess<=0)return;
+  Tell("La carpeta supera el límite de medios.");Popup(Alert.Failure,Notice.Text);
+  if(!cfg.CleanOld)return;
+  var remove=new List<FileInfo>();
+  foreach(var f in files.Reverse()){
+   if(excess<=0)break;
+   if(f.FullName==latest||f.FullName==editingPath)continue;
+   remove.Add(f);excess-=f.Length;
+  }
+  if(remove.Count>0&&MessageBox.Show($"¿Enviar los {remove.Count} archivos más antiguos de {folder} a la Papelera?","Límite de medios",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)==MessageBoxResult.Yes){
+   foreach(var f in remove)DeleteLocal(f.FullName);
+   if(page==4||page==0)ShowPage(page);
+  }
+ }
+}

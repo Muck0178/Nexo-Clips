@@ -89,6 +89,7 @@ public partial class MainWindow {
  int pending;
  string delivery="";
  void Saved(string path,MediaKind kind){
+  if(cfg.LimitGB>0)_=SafeRun("Espacio",()=>CheckLimit(path));
   Tell("Guardado   /   "+Path.GetFileName(path));
   if(cfg.Webhook!="" && (kind switch{MediaKind.Movie=>cfg.SendMovies,MediaKind.Photo=>cfg.SendPhotos,_=>cfg.SendClips}))Upload(path);
   if((page==4||page==0)&&player==null){filter="Todos";ShowPage(page);}
