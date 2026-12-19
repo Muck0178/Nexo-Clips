@@ -2,34 +2,6 @@ using System.Runtime.InteropServices;
 using System.Windows.Controls;
 namespace NexoClips;
 public partial class MainWindow {
- [StructLayout(LayoutKind.Sequential)]
- struct KeyboardDevice {public ushort page,usage; public uint flags;public IntPtr target;}
- [DllImport("user32.dll")]static extern bool RegisterRawInputDevices(ref KeyboardDevice device,uint count,uint size);
- [DllImport("user32.dll")]static extern uint GetRawInputData(IntPtr handle,uint command,IntPtr buffer,ref uint size,uint header);
- bool rawEnabled;
- void RawMode(bool enable){
-  if(rawEnabled==enable)return;
-  var device=new KeyboardDevice{page=1,usage=6,flags=enable?0x100u:1u,target=enable?hwnd:0};
-  if(RegisterRawInputDevices(ref device,1,(uint)Marshal.SizeOf<KeyboardDevice>()))rawEnabled=enable;
- }
- static int Modifiers()=>(Down(18)?1:0)|(Down(17)?2:0)|(Down(16)?4:0)|(Down(91)||Down(92)?8:0);
- readonly bool[] rawHeld=new bool[5];
- void KeyboardInput(IntPtr handle){
-  if(!rawEnabled||editing!=0||selecting||IsActive)return;
-  const int header=24;
-  uint size=40;
-  var buffer=Marshal.AllocHGlobal(40);
-  try{
-   if(GetRawInputData(handle,0x10000003,buffer,ref size,header)!=40||Marshal.ReadInt32(buffer)!=1)return;
-   int key=Marshal.ReadInt16(buffer,header+6);
-   bool down=(Marshal.ReadInt16(buffer,header+2)&1)==0;
-   foreach(var (id,chord) in shortcuts){
-    if(key!=chord.key)continue;
-    bool edge=down&&!rawHeld[id];rawHeld[id]=down;
-    if(edge&&Modifiers()==chord.mods)_=Dispatcher.InvokeAsync(()=>Trigger(id,"Entrada directa"));
-   }
-  }finally{Marshal.FreeHGlobal(buffer);}
- }
  string lastAction="Sin atajos recibidos en esta sesión";
  TextBlock? diagnostic;
  void Status(string message){

@@ -4,11 +4,7 @@ using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 namespace NexoClips;
 public partial class MainWindow {
- [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
- static bool Down(int key)=>(GetAsyncKeyState(key)&0x8000)!=0;
  readonly DispatcherTimer keyTimer=new(){Interval=TimeSpan.FromMilliseconds(24)};
- readonly Dictionary<int,(int key,int mods)> shortcuts=new();
- readonly bool[] held=new bool[5];
  readonly long[] lastPress=new long[5];
  bool exiting;
  public bool BackgroundClose {get;set;}

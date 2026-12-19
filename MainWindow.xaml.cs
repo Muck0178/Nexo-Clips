@@ -10,8 +10,6 @@ using Microsoft.Win32;
 namespace NexoClips;
 
 public partial class MainWindow : Window {
- [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
- [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
 
  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int val,int len);
@@ -72,6 +70,7 @@ public partial class MainWindow : Window {
   SourceInitialized+=(_,_)=>{
    hwnd=new WindowInteropHelper(this).Handle;
    int dark=1;DwmSetWindowAttribute(hwnd,20,ref dark,4);
+   keys.hwnd=hwnd;
    HwndSource.FromHwnd(hwnd).AddHook(Hook);
    Keys();
   };
@@ -100,18 +99,18 @@ public partial class MainWindow : Window {
  }
  void Restore(){Show();WindowState=WindowState.Normal;Activate();tray.Visible=false;}
  IntPtr Hook(IntPtr h,int msg,IntPtr id,IntPtr l,ref bool handled){
-  if(msg==0xFF)KeyboardInput(l);
+  if(msg==0xFF&&editing==0&&!selecting&&!IsActive)keys.KeyboardInput(l,i=>Dispatcher.InvokeAsync(()=>Trigger(i,"Entrada directa")));
   if(msg==0x312 && editing==0){handled=true;if(selecting)return IntPtr.Zero;Trigger((int)id);}return IntPtr.Zero;
  }
  int editing;
  Button? recording;
- bool Register(int id,string chord){
-  var keys=chord.Split(" + ");
-  uint mod=0x4000;
-  foreach(var k in keys.SkipLast(1))mod|=k switch{"Ctrl"=>2u,"Alt"=>1u,"Shift"=>4u,"Win"=>8u,_=>0u};
-  if(!Enum.TryParse<Forms.Keys>(keys.Last(),out var code)||!RegisterHotKey(hwnd,id,mod,(uint)code))return false;
-  shortcuts[id]=((int)code,(int)mod&15);held[id]=Down((int)code);return true;
- }
+ readonly HotkeyService keys=new();
+ bool rawEnabled=>keys.rawEnabled;
+ bool[] held=>keys.held;
+ bool[] rawHeld=>keys.rawHeld;
+ Dictionary<int,(int key,int mods)> shortcuts=>keys.shortcuts;
+ void RawMode(bool state)=>keys.RawMode(state);
+ bool Register(int id,string chord)=>keys.Register(id,chord);
  void Unbind(){RawMode(false);Array.Clear(rawHeld);keyTimer.Stop();shortcuts.Clear();for(int i=1;i<=4;i++)UnregisterHotKey(hwnd,i);}
  void Keys(){
   Unbind();
@@ -119,12 +118,6 @@ public partial class MainWindow : Window {
   if(cfg.GameKeys){RawMode(true);keyTimer.Start();}
   if(failed.Length>0)Notice.Text="Atajos ocupados · "+string.Join(", ",failed);
   else Notice.Text="Atajos globales disponibles.";
- }
- static string Shortcut(string key){
-  var names=key.Split(" + ");
-  var name=names.Last();
-  if(name.Length==2&&name[0]=='D'&&char.IsDigit(name[1]))names[^1]=name[1..];
-  return string.Join(" + ",names);
  }
  string BindingFor(int id)=>id switch{1=>cfg.SaveKey,2=>cfg.ToggleKey,3=>cfg.RecordKey,_=>cfg.PhotoKey};
  Button BindButton(int id){
