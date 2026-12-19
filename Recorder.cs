@@ -47,6 +47,13 @@ public class Config {
  public bool ToneSave {get;set;}
  public bool ToneError {get;set;}
  public int ToneVolume {get;set;}=35;
+ public string Hud {get;set;}="Discreto";
+ public string HudCorner {get;set;}="Arriba a la derecha";
+ public int HudOpacity {get;set;}=70;
+ public int HudSize {get;set;}=100;
+ public bool MovieOnly {get;set;}
+ public bool DimHud {get;set;}=true;
+ public bool Blink {get;set;}
  public bool Notify {get;set;}=true;
  public string Corner {get;set;}="Arriba a la izquierda";
  public int ToastSeconds {get;set;}=3;

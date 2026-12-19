@@ -95,7 +95,7 @@ public partial class MainWindow : Window {
    if(pending>0&&MessageBox.Show("Hay envíos a Discord en curso. ¿Cancelarlos y salir?","Nexo Clips",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;closeAfter=false;return;}
    CancelUploads();
   };
-  Closed+=(_,_)=>{timer.Stop();toast?.Close();ClosePlayer();engine?.Dispose();Stop();tray.Dispose();Unbind();};
+  Closed+=(_,_)=>{timer.Stop();hud?.Close();toast?.Close();ClosePlayer();engine?.Dispose();Stop();tray.Dispose();Unbind();};
   timer.Tick+=(_,_)=>Tick();timer.Start();
   ShowPage(0);
   Notice.Text="General captura el monitor. Selecciona un juego para capturar solo su ventana.";
@@ -223,7 +223,7 @@ public partial class MainWindow : Window {
   Update();
  }
  void Tick(){
-  MonitorMovie();Detect();
+  MonitorMovie();Detect();RefreshHud();
   if(tracked!=0&&!StillOpen()){Stop();Tell(Strings.Texto11);}
   else if(rec?.Error is string err){if(Recover(err))return;
    if(running!=null&&!running.Codec.StartsWith("CPU")&&Environment.TickCount64-started<8000){

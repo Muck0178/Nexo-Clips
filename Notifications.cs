@@ -10,7 +10,7 @@ namespace NexoClips;
 
 enum Alert { Detected, Recording,MovieSaved,PhotoSaved, Saved, Active, Off, Wait, Failure, Preview }
 
-sealed class ClipToast : Window {
+sealed partial class ClipToast : Window {
  [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")] static extern IntPtr GetStyle(IntPtr handle,int index);
  [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")] static extern IntPtr SetStyle(IntPtr handle,int index,IntPtr value);
  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr handle,IntPtr order,int x,int y,int width,int height,uint flags);
