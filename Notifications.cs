@@ -124,6 +124,16 @@ public partial class MainWindow {
   }catch(Exception ex){Notice.Text="No se pudo mostrar el aviso. "+ex.Message;}
  }
  void NotificationSettings(){
+  var h=Card();
+  Row(h,"Indicador en pantalla",Choice(new[]{"Desactivado","Discreto","Normal","Completo"},cfg.Hud,v=>{cfg.Hud=v;Commit(true);}));
+  if(cfg.Hud!="Desactivado"){
+   Row(h,"Esquina",Choice(new[]{"Arriba a la izquierda","Arriba a la derecha","Abajo a la izquierda","Abajo a la derecha"},cfg.HudCorner,v=>{cfg.HudCorner=v;Commit();},212));
+   Row(h,"Tamaño (%)",Choice(new[]{75,100,125,150},cfg.HudSize,v=>{cfg.HudSize=v;Commit();}));
+   Row(h,"Opacidad (%)",Choice(Enumerable.Range(30,71),cfg.HudOpacity,v=>{cfg.HudOpacity=v;Commit();}));
+   Row(h,"Solo al grabar",Flag(cfg.MovieOnly,v=>{cfg.MovieOnly=v;Commit();}));
+   Row(h,"Atenuar tras 10 s",Flag(cfg.DimHud,v=>{cfg.DimHud=v;Commit();}));
+   Row(h,"Parpadeo",Flag(cfg.Blink,v=>{cfg.Blink=v;Commit();}));
+  }
   var c=Card();
   Row(c,Strings.Texto70,Flag(cfg.Notify,on=>{cfg.Notify=on;if(!on)toast?.Dismiss();Commit(true);}),"Se muestran encima del juego sin quitarle el foco.");
   if(!cfg.Notify)return;
