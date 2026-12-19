@@ -89,6 +89,7 @@ public partial class MainWindow : Window {
   keyTimer.Tick+=(_,_)=>GameKeys();
   StateChanged+=(_,_)=>{if(WindowState==WindowState.Minimized && cfg.Tray)ToTray();};
   Closing+=(_,e)=>{
+   Remember();
    if(BackgroundClose&&!exiting){e.Cancel=true;_=Dispatcher.InvokeAsync(ToTray);return;}
    if(export!=null){e.Cancel=true;if(MessageBox.Show(this,"¿Cancelar la exportación en curso?","Nexo Clips",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)export.Cancel();return;}
    if(busy||finishing||selecting){e.Cancel=true;Tell(Strings.Texto1);return;}
@@ -380,6 +381,8 @@ public partial class MainWindow : Window {
   }),cfg.Folder);
   Row(c,Strings.Texto54,Flag(cfg.GameKeys,x=>{cfg.GameKeys=x;Commit();Keys();}),"Usa la entrada directa de Windows para los atajos cuando juegas.");
   Row(c,Strings.Texto55,Btn(Strings.Texto56,Quit),"La X oculta Nexo en la bandeja y mantiene la captura activa.");
+  Row(c,"Iniciar con Windows",Flag(cfg.AutoStart,Login));
+  Row(c,"Iniciar minimizado en la bandeja",Flag(cfg.StartHidden,x=>{cfg.StartHidden=x;Commit();}));
   Row(c,Strings.Texto57,Flag(cfg.Tray,x=>{cfg.Tray=x;Commit();}));
 
   NotificationSettings();SystemPanel();

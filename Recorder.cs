@@ -61,6 +61,12 @@ public class Config {
  public bool NotifyState {get;set;}=true;
  public bool NotifyError {get;set;}=true;
  public bool GameKeys {get;set;}=false;
+ public bool StartHidden {get;set;}
+ public bool AutoStart {get;set;}
+ public double X {get;set;}
+ public double Y {get;set;}
+ public double W {get;set;}
+ public double H {get;set;}
  public bool Tray {get;set;}=true;
  public string SecondKey {get;set;}="Ctrl + Shift + F7";
  public int SecondSeconds {get;set;}=15;
