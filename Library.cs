@@ -88,7 +88,7 @@ public partial class MainWindow {
     labels.Children.Add(title);labels.Children.Add(Mono($"{f.LastWriteTime:dd/MM/yyyy}   {f.Extension[1..].ToUpper()}",12,dim));
     var b=Btn("",()=>PlayClip(f));b.Content=Line(img,labels);b.Padding=new(6);b.ToolTip=f.Name;b.Margin=new(0,0,0,5);b.HorizontalContentAlignment=HorizontalAlignment.Left;list.Children.Add(Pair(b,RemoveButton(f,true)));
    }
-   foreach(var item in tiles){if(token.IsCancellationRequested)return;await Preview(item.f,item.image,token);}
+   try{await Task.WhenAll(tiles.Select(item=>Preview(item.f,item.image,token)));}catch(OperationCanceledException){}
   }catch(Exception e){Tell(e.Message);}
  }
  internal static void DeleteLocal(string path)=>Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
@@ -153,7 +153,7 @@ public partial class MainWindow {
     remove.HorizontalAlignment=HorizontalAlignment.Right;remove.VerticalAlignment=VerticalAlignment.Top;
     remove.Margin=new(0,14,24,0);tile.Children.Add(remove);grid.Children.Add(tile);
    }
-   foreach(var item in items){if(token.IsCancellationRequested)return;await Preview(item.file,item.thumbnail,token);}
+   try{await Task.WhenAll(items.Select(item=>Preview(item.file,item.thumbnail,token)));}catch(OperationCanceledException){}
   }catch(Exception ex){Log.Write("Library.cs",ex);Tell(ex.Message);}
  }
  static BitmapImage LoadPhoto(FileInfo f,int width=0){
