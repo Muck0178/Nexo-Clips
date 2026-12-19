@@ -198,7 +198,7 @@ partial class Recorder : IDisposable {
   string vf=scale==""?"":"-vf "+scale.TrimEnd(',');
   string opts=cpu?"-tune zerolatency -threads 4 -sc_threshold 0":"-tune ll -rc cbr -rc-lookahead 0 -forced-idr 1";
   try{
-   if(p.Desktop>0)audio.Add((new Sound(false,p.Seconds,test,pid,p.OutputId),p.Desktop));
+   if(p.Desktop>0&&(pid==0||OperatingSystem.IsWindowsVersionAtLeast(10,0,19041)))audio.Add((new Sound(false,p.Seconds,test,pid,p.OutputId),p.Desktop));
    if(p.Mic>0)audio.Add((new Sound(true,p.Seconds,test,deviceId:p.MicrophoneId),p.Mic));
    string sink="pipe:1";
    if(destination!=null){

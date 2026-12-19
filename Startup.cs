@@ -3,6 +3,7 @@ namespace NexoClips;
 public partial class MainWindow {
  string toolWarning="";
  async Task InspectTools(){
+  if(!OperatingSystem.IsWindowsVersionAtLeast(10,0,19041))Popup(Alert.Failure,"Audio por juego desactivado. Actualiza Windows.");
   if(Directory.Exists(cfg.Folder))foreach(var dir in new DirectoryInfo(cfg.Folder).EnumerateDirectories(".nexo-*")){
    if(!Guid.TryParseExact(dir.Name[6..],"N",out _)||dir.Attributes.HasFlag(FileAttributes.ReparsePoint)||dir.GetFileSystemInfos().Any(x=>x.Attributes.HasFlag(FileAttributes.ReparsePoint)))continue;
    var profile=Path.Combine(dir.FullName,"profile.json");
