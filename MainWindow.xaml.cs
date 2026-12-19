@@ -21,9 +21,10 @@ public partial class MainWindow : Window {
  readonly string[] titles=["Estudio","Video","Audio","Perfiles","Biblioteca","Ajustes","Discord"];
  int page;
  bool armed,busy;
- Recorder? rec;
+ readonly CaptureService capture=new();
+ Recorder? rec{get=>capture.Recorder;set=>capture.Recorder=value;}
  Profile Current=>cfg.Profiles[cfg.Selected];
- Profile? running;
+ Profile? running{get=>capture.Running;set=>capture.Running=value;}
  IntPtr hwnd;
  Button toggle=null!,save=null!,recordButton=null!,photoButton=null!;
  TextBlock counter=null!,summary=null!,estimate=null!;
@@ -195,14 +196,14 @@ public partial class MainWindow : Window {
   GetWindowThreadProcessId(tracked,out int id);
   return id!=0 && id==processId;
  }
- void Stop(){resetPreview?.Invoke();pendingActive=false;rec?.Dispose();rec=null;running=null;tracked=0;processId=0;}
+ void Stop(){resetPreview?.Invoke();pendingActive=false;capture.Stop();tracked=0;processId=0;}
  Profile? cpuFallback;
  void Sync(){
   if(retryAt>Environment.TickCount64)return;
   var target=Target();
   if(cpuFallback!=null&&target==cpuFallback)target=target with{Codec="CPU H.264"};
   var expected=pinned?.Handle??(automatic!=null&&automatic.Exe==target?.Exe?automatic.Handle:tracked);
-  if(target==running&&(tracked==0||StillOpen()&&tracked==expected))return;
+  if(!capture.Sync(target,tracked,expected,StillOpen()))return;
   Stop();
   if(target==null){Waiting();Update();return;}
   try{
@@ -212,7 +213,7 @@ public partial class MainWindow : Window {
    }
    captureScreen=tracked!=0?Forms.Screen.FromHandle(tracked):Forms.Screen.AllScreens.ElementAtOrDefault(target.Monitor);
    pendingActive=true;
-   running=target with{};rec=new Recorder(running,window:tracked,pid:processId,graphics:alternate&&tracked==0);
+   capture.Start(target,tracked,processId);
    started=Environment.TickCount64;
    Tell(tracked==0?"Capturando el monitor "+(target.Monitor+1):"Capturando solo "+target.Exe+".exe · Puedes cambiar de ventana.");Update();
   }catch(Exception ex){Log.Write("MainWindow.xaml.cs",ex);Fail(ex.Message);}

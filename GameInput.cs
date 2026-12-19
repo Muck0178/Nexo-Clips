@@ -36,15 +36,11 @@ public partial class MainWindow {
   lastAction=$"{DateTime.Now:HH:mm:ss}   {message}";
   if(diagnostic!=null)diagnostic.Text=lastAction;
  }
- bool alternate;
- int retries;
- long retryAt;
+ bool alternate=>capture.Alternate;
+ int retries{get=>capture.Retries;set=>capture.Retries=value;}
+ long retryAt{get=>capture.RetryAt;set=>capture.RetryAt=value;}
  bool Recover(string error){
-  if(!armed||tracked!=0||running?.Exe!=""||retries>=3)return false;
-  if(!alternate&&!error.Contains("887a0026",StringComparison.OrdinalIgnoreCase)&&!error.Contains("AcquireNextFrame",StringComparison.OrdinalIgnoreCase))return false;
-  retries++;
-  alternate=retries!=2&&System.Windows.Forms.Screen.AllScreens.Length==1;
-  retryAt=Environment.TickCount64+retries*600;
+  if(!armed||tracked!=0||!capture.Recover(error,System.Windows.Forms.Screen.AllScreens.Length==1))return false;
   Stop();
   Tell("Cambio de pantalla · Reconectando la captura…");
   Status("Reconectando monitor · intento "+retries);
