@@ -18,7 +18,7 @@ public partial class MainWindow {
    cfg.Folder=dir;ShowActivated=false;ShowInTaskbar=false;Left=60;Top=80;
    Show();ShowPage(4);
    await Task.Delay(3700);
-   Log($"Video={r.Duration} err={r.Error} audio={r.AudioError} previews={images.Count} keys={cfg.SaveKey},{cfg.ToggleKey}");
+   Log($"Video={r.Duration} err={r.Error} audio={r.AudioError} previews={library.Count} keys={cfg.SaveKey},{cfg.ToggleKey}");
    if(r.Duration>1)Log(await r.Save(dir));
   }finally{clock.Stop();win.Close();}
   var temp=Config.Root;

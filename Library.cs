@@ -10,14 +10,6 @@ using LibVLCSharp.WPF;
 namespace NexoClips;
 public partial class MainWindow {
  CancellationTokenSource? previews;
- readonly Dictionary<string,BitmapImage> images=new();
- readonly LinkedList<string> order=new();
- static readonly SemaphoreSlim slots=new(2);
- static string Disk(string key)=>Path.Combine(Config.Root,"thumbs",Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))+".jpg");
- void Cache(string key,BitmapImage bmp){
-  images[key]=bmp;order.Remove(key);order.AddFirst(key);
-  if(order.Count>100){images.Remove(order.Last!.Value);order.RemoveLast();}
- }
  LibVLC? engine;
  MediaPlayer? player;
  VideoView? view;
@@ -30,42 +22,13 @@ public partial class MainWindow {
   view?.Dispose();view=null;
 
  }
+ readonly LibraryService library=new();
  async Task Preview(FileInfo f,Image image,CancellationToken token){
-  string key=f.FullName+"|"+f.LastWriteTimeUtc.Ticks+"|"+f.Length;
-  if(images.TryGetValue(key,out var cached)){Cache(key,cached);image.Source=cached;return;}
-  await slots.WaitAsync(token);
-  try{
-   var path=Disk(key);
-   if(File.Exists(path)){
-    try{var hit=LoadPhoto(new FileInfo(path));Cache(key,hit);image.Source=hit;return;}catch{File.Delete(path);}
-   }
-   if(Category(f)=="Fotos"){
-    var photo=LoadPhoto(f,480);Cache(key,photo);image.Source=photo;return;
-   }
-
-   using var ff=Process.Start(new ProcessStartInfo(Tools.Path("ffmpeg.exe")){
-    UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,
-    ArgumentList={"-v","error","-nostdin","-threads","2","-ss","0.1","-i",f.FullName,"-frames:v","1","-vf","scale=480:-2","-f","image2pipe","-c:v","mjpeg","pipe:1"}
-   })!;
-   using var cancel=token.Register(()=>{try{ff.Kill();}catch{}});
-   using var data=new MemoryStream();
-   var errors=ff.StandardError.ReadToEndAsync();
-   await ff.StandardOutput.BaseStream.CopyToAsync(data,token);
-   await ff.WaitForExitAsync(token);await errors;
-   if(token.IsCancellationRequested||data.Length==0)return;
-   data.Position=0;
-   BitmapImage bmp=new();bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.StreamSource=data;bmp.EndInit();bmp.Freeze();
-   Cache(key,bmp);image.Source=bmp;
-   Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-   await File.WriteAllBytesAsync(path,data.ToArray(),token);
-  }catch(Exception){/* Keep the play button available for unreadable thumbnails. */}finally{slots.Release();}
+  var result=await library.Preview(f,token);
+  if(!token.IsCancellationRequested)image.Source=result;
  }
+ FileInfo[] Files(string category="Todos",int count=100)=>LibraryService.Files(cfg.Folder,category,count);
  string filter="Todos";
- static string Category(FileInfo f)=>f.Extension.Equals(".png",StringComparison.OrdinalIgnoreCase)?"Fotos":f.Name.StartsWith("Grabación - ")?"Grabaciones":"Clips";
- FileInfo[] Files(string category="Todos",int count=100){
-  if(!Directory.Exists(cfg.Folder))return [];
-  return new DirectoryInfo(cfg.Folder).EnumerateFiles().Where(f=>(f.Extension.ToLowerInvariant() is ".mp4" or ".mkv" or ".png")&&!f.Name.Contains(".tmp.")&&(category=="Todos"||Category(f)==category)).OrderByDescending(f=>f.LastWriteTime).Take(count).ToArray();
- }
  void Recent(StackPanel list)=>_=SafeRun("Recent",()=>RecentAsync(list));
  async Task RecentAsync(StackPanel list){
   try{
@@ -100,7 +63,7 @@ public partial class MainWindow {
    ClosePlayer();
    try{
     DeleteLocal(file.FullName);
-    foreach(var key in images.Keys.Where(x=>x.StartsWith(file.FullName+"|",StringComparison.OrdinalIgnoreCase)).ToArray()){images.Remove(key);order.Remove(key);File.Delete(Disk(key));}
+    library.Forget(file);
     Tell("Enviado a la Papelera · "+file.Name);
    }catch(OperationCanceledException){Tell("Eliminación cancelada.");}
    catch(Exception ex){Log.Write("Library.cs",ex);Tell("No se pudo eliminar el archivo. "+ex.Message);}
@@ -155,9 +118,6 @@ public partial class MainWindow {
    }
    try{await Task.WhenAll(items.Select(item=>Preview(item.file,item.thumbnail,token)));}catch(OperationCanceledException){}
   }catch(Exception ex){Log.Write("Library.cs",ex);Tell(ex.Message);}
- }
- static BitmapImage LoadPhoto(FileInfo f,int width=0){
-  using var data=f.OpenRead();BitmapImage image=new();image.BeginInit();image.StreamSource=data;image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=width;image.EndInit();image.Freeze();return image;
  }
  static string TimeLabel(long ms)=>TimeSpan.FromMilliseconds(Math.Max(0,ms)).ToString(@"hh\:mm\:ss");
  void PlayClip(FileInfo file,bool openEditor=false){
