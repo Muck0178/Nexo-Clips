@@ -61,6 +61,7 @@ public class Config {
  public bool NotifyState {get;set;}=true;
  public bool NotifyError {get;set;}=true;
  public bool GameKeys {get;set;}=false;
+ public bool RefreshFrame {get;set;}
  public bool StartHidden {get;set;}
  public bool AutoStart {get;set;}
  public double X {get;set;}

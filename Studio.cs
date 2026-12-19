@@ -118,6 +118,9 @@ public partial class MainWindow {
   resetPreview=()=>{image.Source=null;empty.Visibility=Visibility.Visible;};
   snapshotButton=Btn(Strings.Texto62,asyncSnapshot);
   void asyncSnapshot()=>LoadSnapshot(image,empty);
+  var autoFrame=new CheckBox{Content="Actualizar fotograma cada 5 s",IsChecked=cfg.RefreshFrame,Foreground=Brushes.White,Margin=new(0,0,0,7)};
+  autoFrame.Click+=(_,_)=>{cfg.RefreshFrame=autoFrame.IsChecked==true;Commit();};
+  source.Children.Add(autoFrame);
   source.Children.Add(Pair(Line(Mono(Current.Desktop>0?"Audio "+Current.Desktop+" %":"Sin audio",12,dim),Mono(Current.Mic>0?"Mic "+Current.Mic+" %":"Mic apagado",12,dim),Btn(Strings.Texto31,()=>ShowPage(2))),snapshotButton));
   deck.Children.Add(PanelBox(source));
   var buffer=new StackPanel();
@@ -141,12 +144,15 @@ public partial class MainWindow {
   deck.SizeChanged+=(_,_)=>area.MaxHeight=Math.Max(145,deck.ActualHeight-100);
   Recent(list);
  }
+ bool loadingFrame;
+ long nextFrame;
  async void LoadSnapshot(Image image,StackPanel empty){
-  var r=rec;if(r==null)return;
+  var r=rec;if(r==null||loadingFrame)return;
+  loadingFrame=true;
   try{
    var frame=await r.Snapshot();
    if(rec==r&&page==0){image.Source=frame;empty.Visibility=Visibility.Collapsed;Tell(Strings.Texto69);}
-  }catch(Exception ex){Log.Write("Studio.cs",ex);Tell(ex.Message);}
+  }catch(Exception ex){Log.Write("Studio.cs",ex);Tell(ex.Message);}finally{loadingFrame=false;}
  }
 }
 partial class Recorder {

@@ -226,6 +226,9 @@ public partial class MainWindow : Window {
  }
  void Tick(){
   MonitorMovie();Detect();RefreshHud();
+  if(cfg.RefreshFrame&&showingStudio&&IsVisible&&WindowState!=WindowState.Minimized&&snapshotButton?.IsEnabled==true&&!loadingFrame&&Environment.TickCount64>=nextFrame){
+   nextFrame=Environment.TickCount64+5000;snapshotButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  }
   if(tracked!=0&&!StillOpen()){Stop();Tell(Strings.Texto11);}
   else if(rec?.Error is string err){if(Recover(err))return;
    if(running!=null&&!running.Codec.StartsWith("CPU")&&Environment.TickCount64-started<8000){
