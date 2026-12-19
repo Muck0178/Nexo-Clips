@@ -54,14 +54,14 @@ static class DiscordHook {
    form.Add(new StreamContent(file),"files[0]","Nexo-"+Guid.NewGuid().ToString("N")[..8]+Path.GetExtension(path));
    return form;
  }
- public static async Task<string> Send(string secret,string path,int mb,CancellationToken cancel){
+ public static async Task<string> Send(string secret,string path,int mb,bool fluid,CancellationToken cancel){
   await gate.WaitAsync(cancel);
   string? folder=null;
   try{
    long budget=mb*1000000L;
    if(mb>0&&new FileInfo(path).Length>budget){
     folder=Directory.CreateTempSubdirectory("NexoShare-").FullName;
-    path=await DeliveryCopy.Create(path,folder,budget,cancel);
+    path=await DeliveryCopy.Create(path,folder,budget,cancel,fluid);
    }
 
    string url=Read(secret);
@@ -96,7 +96,7 @@ public partial class MainWindow {
  void Upload(string path)=>_=SafeRun("Upload",()=>UploadAsync(path));
  async Task UploadAsync(string path){
   var token=transfers.Token;pending++;Update();
-  try{delivery=await DiscordHook.Send(cfg.Webhook,path,cfg.DeliveryMB,token);}
+  try{delivery=await DiscordHook.Send(cfg.Webhook,path,cfg.DeliveryMB,cfg.Fluid,token);}
   catch(OperationCanceledException){delivery=token.IsCancellationRequested?"Envío cancelado":"Tiempo agotado en Discord";}
   catch(InvalidDataException e){delivery=e.Message;}
   catch{delivery="No se pudo enviar a Discord";}
@@ -123,6 +123,7 @@ public partial class MainWindow {
   var options=Card();options.IsEnabled=cfg.Webhook!="";
   options.Children.Add(T("Envío automático",16,"White",true));
   void Switch(bool on){if(!on)CancelUploads();Commit();}
+  Row(options,"Priorizar",Choice(new[]{"Resolución","Fluidez"},cfg.Fluid?"Fluidez":"Resolución",x=>{cfg.Fluid=x=="Fluidez";Commit();}));
   Row(options,"Tamaño de la copia",Choice(new[]{"Original","9 MB","19 MB","24 MB","49 MB","99 MB"},cfg.DeliveryMB==0?"Original":cfg.DeliveryMB+" MB",v=>{cfg.DeliveryMB=v=="Original"?0:int.Parse(v.Split(' ')[0]);Commit();}),"Si se supera el tamaño, se comprime una copia temporal. Usa CPU.");
   Row(options,"Clips",Flag(cfg.SendClips,v=>{cfg.SendClips=v;Switch(v);}),"Al guardar el historial de repetición.");
   Row(options,"Grabaciones",Flag(cfg.SendMovies,v=>{cfg.SendMovies=v;Switch(v);}),"Al detener la grabación manual.");

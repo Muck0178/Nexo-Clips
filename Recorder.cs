@@ -54,6 +54,7 @@ public class Config {
  public string RecordKey {get;set;}="Ctrl + Shift + R";
  public string PhotoKey {get;set;}="Ctrl + Shift + S";
  public string Webhook {get;set;}="";
+ public bool Fluid {get;set;}
  public int DeliveryMB {get;set;}=9;
  public bool SendClips {get;set;}
  public bool SendPhotos {get;set;}
