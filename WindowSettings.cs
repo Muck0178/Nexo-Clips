@@ -31,7 +31,8 @@ public partial class MainWindow
             Width = cfg.W;
             Height = cfg.H;
         }
-        if (cfg.StartHidden && !Config.FirstRun)
+        BeginLaunch();
+        if (cfg.StartHidden && !Config.FirstRun && !showChanges)
         {
             ShowActivated = false;
             Opacity = 0;

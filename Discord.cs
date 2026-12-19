@@ -30,6 +30,7 @@ public partial class MainWindow
         if ((page == 4 || page == 0) && player == null)
         {
             filter = "Todos";
+            libraryPage = 0;
             ShowPage(page);
         }
     }

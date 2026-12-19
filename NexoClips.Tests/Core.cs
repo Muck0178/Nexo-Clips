@@ -1,4 +1,5 @@
 using Xunit;
+using System.Threading.Tasks;
 using System.IO;
 using System.Linq;
 using System.Windows.Input;
@@ -16,6 +17,28 @@ public class Core
     {
         var json = System.Text.Json.JsonSerializer.SerializeToElement(new { draft = false, prerelease = false, tag_name = "v9.0.0", body });
         Assert.Equal(required, Updates.ParseRelease(json)!.Required);
+    }
+    sealed class Meter : System.IProgress<(long bytes, long total)>
+    {
+        public long Received;
+        public void Report((long bytes, long total) size)
+        {
+            Assert.InRange(size.bytes, Received, size.total);
+            Received = size.bytes;
+        }
+    }
+    [Fact]
+    public async Task ProgressAndIncompleteDownload()
+    {
+        var meter = new Meter();
+        var input = new MemoryStream(new byte[500000]);
+        var output = new MemoryStream();
+        await Updates.CopyDownload(input, output, input.Length, meter, default);
+        Assert.Equal(input.Length, meter.Received);
+        Assert.Equal(input.Length, output.Length);
+        input.Position = 0;
+        await Assert.ThrowsAsync<EndOfStreamException>(() => Updates.CopyDownload(input, output, input.Length + 1, new Meter(), default));
+        await Assert.ThrowsAnyAsync<System.OperationCanceledException>(() => Updates.CopyDownload(input, output, 1, new Meter(), new System.Threading.CancellationToken(true)));
     }
     [Fact]
     public void UpdatesCheck()

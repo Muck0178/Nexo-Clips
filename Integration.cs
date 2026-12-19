@@ -77,9 +77,25 @@ public partial class MainWindow {
    }
   }
   static void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-  Button ActionButton(string text)=>Children<Button>(UpdateActions).Single(b=>b.Content as string==text);
+  Button ActionButton(string text)=>Children<Button>(UpdateBlocked ? GateActions : UpdateActions).Single(b=>b.Content as string==text);
+  void Snapshot(string name)
+  {
+   UpdateLayout();
+   var root=(FrameworkElement)Content;
+   var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth,(int)root.ActualHeight,96,96,PixelFormats.Pbgra32);
+   bmp.Render(root);
+   var png=new System.Windows.Media.Imaging.PngBitmapEncoder();
+   png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+   using var file=File.Create(Path.Combine(dir,name+".png"));png.Save(file);
+  }
+  startupCheck=true;
+  DrawUpdate();
+  if(Workspace.IsEnabled || !UpdateGate.IsVisible || !DownloadBar.IsIndeterminate || shortcuts.Count!=0)
+   throw new Exception("Startup not locked");
+  Snapshot("startup");
+  startupCheck=false;
   int downloads=0;
-  downloadUpdate=(_,_)=>{downloads++;throw new IOException("QA simulated download failure");};
+  downloadUpdate=(_,_,_)=>{downloads++;throw new IOException("QA simulated download failure");};
   var next=new Updates.Release(new Version(9,0,0));
   OfferUpdate(next);
   Click(ActionButton("Later"));
@@ -101,27 +117,60 @@ public partial class MainWindow {
   Click(staleLater);
   OfferUpdate(next with { Required=true });
   Click(staleLater);
-  if(!UpdateBar.IsVisible || reviewUpdate!.IsVisible || Children<Button>(UpdateActions).Count()!=1 ||
-     downloads!=1 || !InstalledVersion.Text.Contains(Updates.Current.ToString()))throw new Exception("Required update was deferred");
+  if(!UpdateGate.IsVisible || Workspace.IsEnabled || UpdateBar.IsVisible || downloads!=1 ||
+     Children<Button>(GateActions).Any(x=>x.Content as string=="Más tarde"))throw new Exception("Required update was deferred");
+  Trigger(2);
+  if(armed || shortcuts.Count>0)throw new Exception("Hotkey bypass");
+  Snapshot("required");
   Click(ActionButton("Actualizar y reiniciar"));
-  if(downloads!=2 || !UpdateBar.IsVisible || Children<Button>(UpdateActions).Count()!=1)
-   throw new Exception("Required update lost on retry");
+  if(downloads!=2 || !UpdateGate.IsVisible || Workspace.IsEnabled)throw new Exception("Required update lost on retry");
   ChangeLanguage("English");
+  downloadUpdate=async (_,token,progress)=>{
+   downloads++;
+   progress.Report((52428800,104857600));
+   await Task.Delay(10000,token);
+   throw new IOException("Unexpected timeout");
+  };
+  Click(ActionButton("Update and restart"));
+  await Task.Delay(100);
+  if(!installing||DownloadBar.Value!=50||!DownloadStats.Text.Contains("50%"))throw new Exception("Progress");
+  Snapshot("progress");
+  Click(ActionButton("Cancel download"));
+  await Task.Delay(150);
+  if(installing||!UpdateBlocked||Workspace.IsEnabled)throw new Exception("Cancellation unlocked required update");
+  showChanges=true;
+  OfferUpdate(null);
+  Snapshot("success");
+  Click(ActionButton("Continue"));
+  if(UpdateBlocked||!Workspace.IsEnabled)throw new Exception("Release notes");
   for(int tab=0;tab<5;tab++)
   {
    settingsTab=tab;ShowPage(5);
-   if(!SettingsFooter.IsVisible || !InstalledVersion.Text.EndsWith(Updates.Current.ToString()) ||
-      Children<Button>(UpdateActions).Count()!=1 || !UpdateMessage.Text.Contains("Required update"))
-    throw new Exception("Settings version or required prompt");
+   if(!SettingsFooter.IsVisible || !InstalledVersion.Text.EndsWith(Updates.Current.ToString()))throw new Exception("Settings version");
   }
+  Log("Startup gate, blocked hotkeys, progress, cancellation, success dialog OK");
   settingsTab=0;
   OfferUpdate(new Updates.Release(new Version(9,0,1)));
   Click(ActionButton("Later"));
-  if(UpdateBar.IsVisible || downloads!=2)throw new Exception("Optional release after required");
+  if(UpdateBar.IsVisible || downloads!=3)throw new Exception("Optional release after required");
   OfferUpdate(null);
   Log("Required update, explicit confirmation, failed retry and five settings footers OK");
   Log("Update consent, defer, review, busy, retry and Spanish buttons OK");
   ShowPage(4);
+  await Task.Delay(400);
+  if(Directory.GetFiles(dir,"*.png").Length>PageSize)
+  {
+   Click(Children<Button>(Body).Single(b=>b.Content as string=="Next"));
+   await Task.Delay(400);
+   if(libraryPage!=1)throw new Exception("Paging");
+   Log("Library paging OK");
+  }
+  librarySearch!.Text="NVENC";
+  await Task.Delay(550);
+  if(searchText!="NVENC" || librarySearch?.Text!="NVENC")throw new Exception("Live search");
+  Click(Children<Button>(Body).Single(b=>b.Content as string=="Clear"));
+  if(searchText!="")throw new Exception("Clear filter");
+  Log("Live search and clear OK");
   foreach(string filter in new[]{"NVENC H.264*.mp4","NVENC HEVC*.mp4","CPU*.mkv"}){
    var f=new DirectoryInfo(dir).GetFiles(filter).FirstOrDefault();
    if(f==null)continue;
@@ -132,6 +181,12 @@ public partial class MainWindow {
    Log("Editor "+Heading.Text);
    Log($"{filter} VLC {player?.State} {player?.Time} {player?.Hwnd} {Notice.Text}");
    if(player?.State!=LibVLCSharp.Shared.VLCState.Paused)throw new Exception("Editor did not open");
+   var level=Children<Slider>(Body).First(x=>x.Maximum==100);
+   level.Value=51;
+   playbackKey!(System.Windows.Input.Key.M);
+   if(level.Value!=0 || cfg.PlaybackVolume!=0)throw new Exception("Mute");
+   playbackKey!(System.Windows.Input.Key.M);
+   if(level.Value!=51 || cfg.PlaybackVolume!=51)throw new Exception("Restore playback level");
    var seek=Children<Slider>(Body).First(x=>x.Maximum==1000);
    seek.Value=200;
    Click(Children<Button>(Body).Single(x=>x.Content as string==Strings.Texto118));

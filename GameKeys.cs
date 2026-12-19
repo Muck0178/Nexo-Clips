@@ -28,7 +28,7 @@ public partial class MainWindow
     }
     void Trigger(int id, string via = "Windows")
     {
-        if (editing != 0 || selecting || id < 1 || id > 4)
+        if (UpdateBlocked || editing != 0 || selecting || id < 1 || id > 4)
             return;
         var now = Environment.TickCount64;
         if (now - lastPress[id] < 240)

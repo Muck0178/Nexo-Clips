@@ -130,9 +130,6 @@ public partial class MainWindow : Window
     static ComboBox Flag(bool value, Action<bool> set) => Choice(new[] { "Sí", "No" }, value ? "Sí" : "No", v => set(v == "Sí"), 108);
     public MainWindow()
     {
-        Loaded += (_, _) => { if (BackgroundClose && Config.Warning != null) { Tell(Config.Warning); Popup(Alert.Failure, Config.Warning); } };
-        Loaded += (_, _) => { if (BackgroundClose) _ = SafeRun("Inicio", InspectTools); };
-        Loaded += (_, _) => { _ = SafeRun(Local("Reproductor", "Player"), WarmPlayer); if (BackgroundClose) Intro(); };
         UiLanguage.Spanish = cfg.Language == "es";
         lastAction = Local("Sin atajos recibidos en esta sesión", "No shortcuts received this session");
         InitializeComponent();
@@ -140,9 +137,14 @@ public partial class MainWindow : Window
         Deactivated += (_, _) => StopPreview();
         IsVisibleChanged += (_, _) => SyncPreview();
         StateChanged += (_, _) => SyncPreview();
-        Loaded += (_, _) => {if(BackgroundClose) StartUpdates();};
+        Loaded += (_, _) =>
+        {
+            if (BackgroundClose) StartUpdates();
+            else _ = SafeRun("Player", WarmPlayer);
+        };
         BuildTransport();
         PreviewKeyDown += RecordKey;
+        PreviewKeyDown += LibraryKeys;
         Deactivated += (_, _) => CancelKey();
         SourceInitialized += (_, _) =>
         {
@@ -151,7 +153,7 @@ public partial class MainWindow : Window
             DwmSetWindowAttribute(hwnd, 20, ref dark, 4);
             keys.hwnd = hwnd;
             HwndSource.FromHwnd(hwnd).AddHook(Hook);
-            Keys();
+            if (!UpdateBlocked) Keys();
         };
         tray.DoubleClick += (_, _) => Restore();
         BuildTray();
@@ -159,8 +161,9 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized && cfg.Tray) ToTray(); };
         Closing += (_, e) =>
         {
-            Remember();
-            if (BackgroundClose && !exiting)
+            if (installing && !exiting) { e.Cancel = true; return; }
+            if (!startupCheck) Remember();
+            if (BackgroundClose && !exiting && !UpdateBlocked)
             {
                 e.Cancel = true;
                 _ = Dispatcher.InvokeAsync(ToTray);
@@ -195,6 +198,7 @@ public partial class MainWindow : Window
             CancelUploads();
         };
         Closed += (_, _) => { StopPreview(); updates.Cancel(); timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); DisposeEngine(); Stop(); tray.Dispose(); Unbind(); };
+        searchTimer.Tick += (_, _) => ApplySearch();
         timer.Tick += (_, _) => Tick();
         timer.Start();
         ShowPage(0);
@@ -205,11 +209,16 @@ public partial class MainWindow : Window
         tray.ContextMenuStrip?.Dispose();
         var menu = tray.ContextMenuStrip = new Forms.ContextMenuStrip();
         menu.Items.Add(Local("Abrir Nexo Clips", "Open Nexo Clips"), null, (_, _) => Restore());
-        menu.Items.Add(Local("Guardar clip", "Save clip"), null, (_, _) => Save());
-        menu.Items.Add(Local("Activar / detener", "Toggle clips"), null, (_, _) => Toggle());
-        menu.Items.Add(Local("Grabar / detener", "Start / stop recording"), null, (_, _) => Record());
-        menu.Items.Add(Local("Foto de región", "Screenshot"), null, (_, _) => Photo());
+        menu.Items.Add(Local("Guardar clip", "Save clip"), null, (_, _) => { if (!UpdateBlocked) Save(); });
+        menu.Items.Add(Local("Activar / detener", "Toggle clips"), null, (_, _) => { if (!UpdateBlocked) Toggle(); });
+        menu.Items.Add(Local("Grabar / detener", "Start / stop recording"), null, (_, _) => { if (!UpdateBlocked) Record(); });
+        menu.Items.Add(Local("Foto de región", "Screenshot"), null, (_, _) => { if (!UpdateBlocked) Photo(); });
         menu.Items.Add(Local("Salir", "Quit"), null, (_, _) => Quit());
+        menu.Opening += (_, _) =>
+        {
+            for (int i = 1; i <= 4; i++) menu.Items[i].Enabled = !UpdateBlocked;
+            menu.Items[5].Enabled = !installing;
+        };
     }
     void ChangeLanguage(string value)
     {
@@ -262,6 +271,7 @@ public partial class MainWindow : Window
     void Keys()
     {
         Unbind();
+        if (UpdateBlocked) return;
         var failed = Enumerable.Range(1, 4).Where(i => !Register(i, BindingFor(i))).Select(BindingFor).ToArray();
         if (cfg.GameKeys)
         {
@@ -480,6 +490,11 @@ public partial class MainWindow : Window
     }
     void Tick()
     {
+        if (UpdateBlocked)
+        {
+            if (movie != null) MonitorMovie();
+            return;
+        }
         MonitorMovie();
         Detect();
         RefreshHud();
@@ -719,7 +734,9 @@ public partial class MainWindow : Window
         UpdateControls.Children.Clear();
         updateLabel = Mono(updateText(), 12, dim);
         reviewUpdate = Btn(Local("Ver actualización", "Review update"), () => { deferred = null; DrawUpdate(); });
-        UpdateControls.Children.Add(Line(updateLabel, reviewUpdate));
+        checkNow = Btn(Local("Buscar actualizaciones", "Check for updates"), () => _ = CheckNow());
+        checkNow.IsEnabled = !checkingUpdates;
+        UpdateControls.Children.Add(Line(updateLabel, reviewUpdate, checkNow));
         DrawUpdate();
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 0, 0, 14) };
         Body.Children.Add(tabs);

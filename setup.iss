@@ -38,8 +38,8 @@ Name: "{autoprograms}\Nexo Clips"; Filename: "{app}\NexoClips.exe"; WorkingDir: 
 Name: "{autodesktop}\Nexo Clips"; Filename: "{app}\NexoClips.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 [Run]
 Filename: "{app}\NexoClips.exe"; Parameters: "--prepare-player"; StatusMsg: "{cm:Prepare}"; Flags: runhidden waituntilterminated
-Filename: "{app}\NexoClips.exe"; Description: "{cm:LaunchProgram,Nexo Clips}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\NexoClips.exe"; Flags: nowait; Check: AutoUpdate
+Filename: "{app}\NexoClips.exe"; Parameters: "{code:LaunchArgs}"; Description: "{cm:LaunchProgram,Nexo Clips}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\NexoClips.exe"; Parameters: "--updated={#AppVersion}"; Flags: nowait; Check: AutoUpdate
 [UninstallDelete]
 Type: files; Name: "{app}\libvlc\win-x64\plugins\plugins.dat"
 [Code]
@@ -60,15 +60,90 @@ function AutoUpdate(): Boolean;
 begin
   Result := ExpandConstant('{param:NEXOUPDATE|0}') = '1';
 end;
+var
+  Upgrade: Boolean;
+  Phase: TNewStaticText;
+  Track, Fill: TPanel;
+
+function LaunchArgs(Param: String): String;
+begin
+  Result := '';
+  if Upgrade then Result := '--updated={#AppVersion}';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  OldVersion: String;
+begin
+  Result := '';
+  Upgrade := GetVersionNumbersString(ExpandConstant('{app}\NexoClips.exe'), OldVersion)
+    and (OldVersion <> '{#AppVersion}.0');
+end;
+
+{ Older clients request /SILENT. Use a compact Nexo progress view in place of the wizard. }
+function StatusText(Y, H, Size: Integer; Text: String; Ink: TColor): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(WizardForm);
+  Result.Parent := WizardForm;
+  Result.AutoSize := False;
+  Result.SetBounds(ScaleX(24), ScaleY(Y), ScaleX(412), ScaleY(H));
+  Result.Font.Name := 'Segoe UI';
+  Result.Font.Size := Size;
+  Result.Font.Color := Ink;
+  Result.Caption := Text;
+end;
+
+procedure UpdateView;
+var
+  Header: TNewStaticText;
+begin
+  WizardForm.Caption := 'Nexo Clips';
+  WizardForm.Color := $232120;
+  WizardForm.OuterNotebook.Visible := False;
+  WizardForm.Bevel.Visible := False;
+  WizardForm.CancelButton.Visible := False;
+  WizardForm.ClientWidth := ScaleX(460);
+  WizardForm.ClientHeight := ScaleY(134);
+  Header := StatusText(18, 24, 10, 'NEXO CLIPS     /     {#AppVersion}', $49B4F3);
+  Header.Font.Style := [fsBold];
+  Phase := StatusText(50, 34, 13, 'Nexo Clips', $EFEFEF);
+  Track := TPanel.Create(WizardForm);
+  Track.Parent := WizardForm;
+  Track.SetBounds(ScaleX(24), ScaleY(96), ScaleX(412), ScaleY(6));
+  Track.BevelOuter := bvNone;
+  Track.Color := $464341;
+  Fill := TPanel.Create(Track);
+  Fill.Parent := Track;
+  Fill.SetBounds(0, 0, 0, Track.Height);
+  Fill.BevelOuter := bvNone;
+  Fill.Color := $49B4F3;
+  Fill.Width := 0;
+end;
+
+procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
+var
+  Percent: Integer;
+begin
+  if (Phase = nil) or (MaxProgress <= 0) then Exit;
+  Percent := Round(100.0 * CurProgress / MaxProgress);
+  Fill.Width := Track.Width * Percent div 100;
+  if ExpandConstant('{param:NEXOLANG|auto}') = 'es' then
+    Phase.Caption := 'Instalando actualización…  ' + IntToStr(Percent) + '%'
+  else
+    Phase.Caption := 'Installing update…  ' + IntToStr(Percent) + '%';
+end;
+
 procedure InitializeWizard();
 var
   I: Integer;
 begin
-  if AutoUpdate() then
+  if AutoUpdate() then begin
+    UpdateView;
     for I := 1 to 50 do begin
       if not CheckForMutexes('Local\NexoClipsDesktop') then Break;
       Sleep(200);
     end;
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

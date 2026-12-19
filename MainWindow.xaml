@@ -59,7 +59,8 @@
    </ControlTemplate></Setter.Value></Setter>
   </Style>
  </Window.Resources>
- <DockPanel Background="#151617">
+ <Grid Background="#151617">
+ <DockPanel Name="Workspace" Background="#151617">
   <Border DockPanel.Dock="Top" Height="57" Background="#1E2022" BorderBrush="#383A3C" BorderThickness="0,0,0,1" Padding="20,0">
    <DockPanel>
     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,26,0" VerticalAlignment="Center">
@@ -107,4 +108,20 @@
    </ScrollViewer>
   </DockPanel>
  </DockPanel>
+ <Grid Name="UpdateGate" Background="#151617" Visibility="Collapsed">
+  <Border VerticalAlignment="Center" HorizontalAlignment="Center" Width="520" Padding="26,22" Background="#202123" BorderBrush="#414346" BorderThickness="1" CornerRadius="4">
+   <StackPanel>
+    <DockPanel>
+     <TextBlock Text="NEXO CLIPS" FontSize="12" FontWeight="SemiBold" Foreground="#F3B449"/>
+     <TextBlock Name="GateVersion" FontFamily="Consolas" FontSize="13" HorizontalAlignment="Right" Foreground="#BFC1C4"/>
+    </DockPanel>
+    <TextBlock Name="GateTitle" Margin="0,18,0,8" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock Name="GateDetail" Foreground="#D0D2D4" FontSize="14" LineHeight="21" TextWrapping="Wrap"/>
+    <ProgressBar Name="DownloadBar" Height="6" Margin="0,18,0,0" Minimum="0" Maximum="100" Background="#414346" Foreground="#F3B449" BorderThickness="0" Visibility="Collapsed"/>
+    <TextBlock Name="DownloadStats" FontFamily="Consolas" FontSize="13" Margin="0,8,0,0" Foreground="#C7C9CB"/>
+    <WrapPanel Name="GateActions" HorizontalAlignment="Right" Margin="0,14,0,0"/>
+   </StackPanel>
+  </Border>
+ </Grid>
+ </Grid>
 </Window>

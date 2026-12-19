@@ -122,6 +122,7 @@ public class Config
     {
         get; set;
     }
+    public int PlaybackVolume { get; set; } = 70;
     public bool Tray { get; set; } = true;
     public string SaveKey { get; set; } = "Ctrl + Shift + F8";
     public string ToggleKey { get; set; } = "Ctrl + Shift + F9";

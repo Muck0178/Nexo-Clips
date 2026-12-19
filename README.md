@@ -2,7 +2,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**[Download Nexo Clips 1.3.3 for Windows x64](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.3/NexoClips-Setup-1.3.3-win-x64.exe)** · [Release notes and checksums](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.3)
+**Windows x64 · [Download NexoClips-Setup-1.3.4-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.4/NexoClips-Setup-1.3.4-win-x64.exe)**
+
+**Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
+
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.4-win-x64.exe**. No necesitas ningún otro archivo.
+
+[What's new in 1.3.4](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.4)
 
 ![Capture studio showing a synthetic test signal](Estudio.png)
 
@@ -40,24 +46,24 @@ The replay buffer uses RAM. Saving remuxes the video without re-encoding. The pr
 
 ## Storage and sharing
 
-Media defaults to `Videos\Nexo Clips`. Change the folder under **Settings → General**. The library lists up to 100 recent MP4, MKV and PNG files. Preferences and logs are in `%LOCALAPPDATA%\NexoClips`.
+Media defaults to `Videos\Nexo Clips`. Change the folder under **Settings → General**. The library shows MP4, MKV and PNG files in pages of 48. Press **Ctrl + F** to search across all pages. Results update as you type. Press **Esc** in the search field to clear it.
+
+During playback, **Space** toggles pause, **← / →** jump five seconds, **M** toggles mute and **Esc** returns to the previous view. The player remembers your volume separately from capture levels.
+
+Preferences and logs are in `%LOCALAPPDATA%\NexoClips`.
 
 Discord uploads are optional. No webhook is preconfigured. Keep the URL private. Upload individual files from the player or enable specific categories under **Discord**. Check the screen and audio sources first and share only authorized content. Uploads use the Nexo Clips name and logo. A size limit creates a temporary compressed copy and leaves the original intact.
 
 ## Updates
 
-The installed version appears at the bottom of every **Settings** tab, next to the update status. Nexo checks GitHub at startup and every six hours. Both update types wait for you to click **Update and restart** before downloading or installing anything.
+The installed version and **Check for updates** are at the bottom of Settings. Nexo checks GitHub before enabling the workspace and every six hours afterward. If the service is unreachable at startup, Nexo opens after a short timeout unless it has already detected a required update.
 
-- **Optional** updates include **Later**. Use **Review update** at the bottom of Settings to reopen the offer.
-- **Required** updates keep the banner visible until you update. There is no **Later** button. Finish your current work and confirm when ready.
+- **Optional** updates show a banner. Select **Later** and reopen it from the Settings footer when ready.
+- **Required** updates show a centered prompt. Confirm with **Update and restart** or quit. Canceling the download returns to that prompt.
 
-Version 1.3.3 is a required release. Clients running 1.3.2 still show their existing **Later** button for this upgrade. Required banners are supported from 1.3.3 onward.
+After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-Disable clips and finish playback, recording, exports and uploads before updating. Keep Nexo in the foreground during the download. If it becomes busy or loses focus, click the button again when ready. The updater verifies the ECDSA signature and SHA-256 checksum before launching Setup with a visible progress window.
-
-Versions 1.3.0 and 1.3.1 still use the previous automatic installer when upgrading to 1.3.3.
-
-For manual installation, download only the setup executable. The accompanying `.sig` and `.sha256` files are for verification. The update signature is separate from Windows Authenticode. The 1.3.3 installer has no Authenticode certificate. Use Windows Installed apps to uninstall. Your media and preferences remain.
+**1.3.4 is required.** Earlier versions use their previous updater for this upgrade, so you may still see a Setup window. The new installation flow applies to updates started from 1.3.4 onward.
 
 ## Development
 
@@ -74,7 +80,9 @@ Run `./publish.ps1` with PowerShell 7 and Inno Setup 6 with Spanish language sup
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.3.3 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.3.4 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+
+The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 
 ## License
 

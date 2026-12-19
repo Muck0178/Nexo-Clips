@@ -284,6 +284,7 @@ public partial class MainWindow
                 filter = "Todos";
                 sort = "Fecha";
                 searchText = "";
+                libraryPage = 0;
                 try { ShowPage(4); }
                 catch (Exception ex) { Log.Write("Library refresh", ex); }
             }

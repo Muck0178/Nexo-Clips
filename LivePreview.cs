@@ -30,7 +30,7 @@ public partial class MainWindow
 
     void SyncPreview()
     {
-        if (!BackgroundClose || !showingStudio || previewImage == null || !IsVisible ||
+        if (UpdateBlocked || !BackgroundClose || !showingStudio || previewImage == null || !IsVisible ||
             !IsActive || WindowState == WindowState.Minimized || hwnd == 0 || GetForegroundWindow() != hwnd)
         {
             if (previewProcess != null) StopPreview();

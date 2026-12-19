@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using System.Windows.Input;
 using System.Threading;
 using LibVLCSharp.Shared;
 using MediaPlayer = LibVLCSharp.Shared.MediaPlayer;
@@ -60,8 +61,66 @@ public partial class MainWindow
     MediaPlayer? player;
     VideoView? view;
     DispatcherTimer? playback;
+    TextBox? librarySearch;
+    int libraryPage;
+    const int PageSize = 48;
+    bool viewingMedia;
+    Action<Key>? playbackKey;
+    readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(260) };
+
+    void LibraryKeys(object sender, KeyEventArgs e)
+    {
+        if (UpdateBlocked || editing != 0 || e.Handled) return;
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
+        {
+            if (viewingMedia || page != 4) ShowPage(4);
+            librarySearch?.Focus();
+            librarySearch?.SelectAll();
+            e.Handled = true;
+            return;
+        }
+        if (Keyboard.Modifiers != ModifierKeys.None || !viewingMedia || Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return;
+        if (e.Key == Key.Escape)
+        {
+            ShowPage(page);
+            e.Handled = true;
+        }
+        else if (playbackKey != null && e.Key is Key.Space or Key.Left or Key.Right or Key.M &&
+                 Keyboard.FocusedElement is not (ComboBox or Slider or TextBox))
+        {
+            if (!e.IsRepeat || e.Key is Key.Left or Key.Right) playbackKey(e.Key);
+            e.Handled = true;
+        }
+    }
+
+    void ApplySearch()
+    {
+        searchTimer.Stop();
+        if (UpdateBlocked || librarySearch is not { } box || page != 4 || viewingMedia) return;
+        int caret = box.CaretIndex;
+        bool active = box.IsKeyboardFocusWithin;
+        if (searchText == box.Text) return;
+        searchText = box.Text;
+        libraryPage = 0;
+        ShowPage(4);
+        if (active && librarySearch != null)
+        {
+            var next = librarySearch;
+            _ = Dispatcher.InvokeAsync(() =>
+            {
+                if (next != librarySearch || UpdateBlocked) return;
+                next.Focus();
+                next.CaretIndex = Math.Min(caret, next.Text.Length);
+            }, DispatcherPriority.Loaded);
+        }
+    }
+
     void ClosePlayer()
     {
+        searchTimer.Stop();
+        librarySearch = null;
+        playbackKey = null;
+        viewingMedia = false;
         playerVersion++;
         previews?.Cancel();
         previews?.Dispose();
@@ -216,17 +275,26 @@ public partial class MainWindow
     async Task LibraryAsync()
     {
         var c = Card();
-        Row(c, Strings.Texto86, Line(Choice(new[] { "Todos", "Clips", "Grabaciones", "Fotos" }, filter, v => { filter = v; ShowPage(4); }, 130), Btn(Strings.Texto87, () => ShowPage(4)), Btn(Strings.Texto68, () => Open(Directory.CreateDirectory(cfg.Folder).FullName), true)), cfg.Folder);
+        Row(c, Strings.Texto86, Line(Choice(new[] { "Todos", "Clips", "Grabaciones", "Fotos" }, filter, v => { filter = v; libraryPage = 0; ShowPage(4); }, 130), Btn(Strings.Texto87, () => ShowPage(4)), Btn(Strings.Texto68, () => Open(Directory.CreateDirectory(cfg.Folder).FullName), true)), cfg.Folder);
         try
         {
             var selected = new HashSet<string>();
-            var search = new TextBox { Text = searchText, Width = 210, Foreground = Brushes.White, Background = ColorOf("#171819"), Padding = new(6) };
-            void Find()
+            var search = librarySearch = new TextBox { Text = searchText, Width = 212, Foreground = Brushes.White, Background = ColorOf("#171819"), Padding = new(6), ToolTip = "Ctrl + F" };
+            var clear = Btn(Local("Limpiar", "Clear"), () => { search.Clear(); ApplySearch(); });
+            clear.IsEnabled = search.Text.Length != 0;
+            search.TextChanged += (_, _) =>
             {
-                searchText = search.Text.Trim();
-                ShowPage(4);
-            }
-            search.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Find(); };
+                clear.IsEnabled = search.Text.Length != 0;
+                searchTimer.Stop();
+                searchTimer.Start();
+            };
+            search.KeyDown += (_, e) =>
+            {
+                if (e.Key is not (Key.Escape or Key.Enter)) return;
+                if (e.Key == Key.Escape) search.Clear();
+                ApplySearch();
+                e.Handled = true;
+            };
             var erase = Btn(Local("Eliminar selección", "Delete selection"), () => { });
             erase.IsEnabled = false;
             erase.Click += (_, _) =>
@@ -245,15 +313,29 @@ public partial class MainWindow
                 catch (Exception ex) { Log.Write("Borrado", ex); Tell(ex.Message); }
                 ShowPage(4);
             };
-            Row(c, Local("Nombre o juego", "Name or game"), Line(search, Btn(Local("Buscar", "Search"), Find), Choice(new[] { "Fecha", "Tamaño", "Juego" }, sort, x => { sort = x; ShowPage(4); }, 110), erase));
+            Row(c, Local("Nombre o juego", "Name or game"), Line(search, clear, Choice(new[] { "Fecha", "Tamaño", "Juego" }, sort, x => { sort = x; libraryPage = 0; ShowPage(4); }, 110), erase));
             int version = playerVersion;
             var (folder, category, query, ordering) = (cfg.Folder, filter, searchText, sort);
-            var files = await Task.Run(() =>
+            var matches = await Task.Run(() =>
             {
-                var source = LibraryService.Files(folder, category, int.MaxValue).Where(f => f.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
-                return (ordering == "Tamaño" ? source.OrderByDescending(f => f.Length) : ordering == "Juego" ? source.OrderBy(f => f.Name.Replace("Grabación - ", "").Replace("Recording - ", "")) : source).Take(100).ToArray();
+                var source = LibraryService.Files(folder, category, int.MaxValue).Where(f => f.Name.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase));
+                return (ordering == "Tamaño" ? source.OrderByDescending(f => f.Length) : ordering == "Juego" ? source.OrderBy(f => f.Name.Replace("Grabación - ", "").Replace("Recording - ", "")) : source).ToArray();
             });
             if (playerVersion != version) return;
+            int pages = Math.Max(1, (matches.Length + PageSize - 1) / PageSize);
+            libraryPage = Math.Clamp(libraryPage, 0, pages - 1);
+            var files = matches.Skip(libraryPage * PageSize).Take(PageSize).ToArray();
+            if (matches.Length > 0)
+            {
+                var previous = Btn(Local("Anterior", "Previous"), () => { libraryPage--; ShowPage(4); });
+                var next = Btn(Local("Siguiente", "Next"), () => { libraryPage++; ShowPage(4); });
+                previous.IsEnabled = libraryPage > 0;
+                next.IsEnabled = libraryPage + 1 < pages;
+                var count = Mono($"{libraryPage * PageSize + 1}–{libraryPage * PageSize + files.Length} / {matches.Length}", 13, dim);
+                var controls = Line(previous, Mono($"{libraryPage + 1} / {pages}"), next);
+                controls.Visibility = pages > 1 ? Visibility.Visible : Visibility.Collapsed;
+                c.Children.Add(Pair(count, controls));
+            }
             if (files.Length == 0)
             {
                 var blank = Card();
@@ -296,7 +378,8 @@ public partial class MainWindow
                 var tile = new Grid();
                 tile.Children.Add(button);
                 var check = new CheckBox { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 20, 66, 0), ToolTip = Local("Seleccionar", "Select") };
-                check.Click += (_, _) => { if (check.IsChecked == true) selected.Add(f.FullName); else selected.Remove(f.FullName); erase.IsEnabled = selected.Count > 0; };
+                check.Click += (_, _) => { if (check.IsChecked == true) selected.Add(f.FullName); else selected.Remove(f.FullName); erase.IsEnabled = selected.Count > 0;
+                    erase.Content = Local("Eliminar selección", "Delete selection") + (selected.Count > 0 ? $" ({selected.Count})" : ""); };
                 tile.Children.Add(check);
                 if (Category(f) != "Fotos")
                 {
@@ -341,6 +424,7 @@ public partial class MainWindow
         showingStudio = false;
         StopPreview();
         ClosePlayer();
+        viewingMedia = true;
         Body.Children.Clear();
         Scroll.ScrollToTop();
         Heading.Text = Local("Vista previa", "Preview");
@@ -372,7 +456,7 @@ public partial class MainWindow
             Body.Children.Add(screen);
             var panel = Card();
             var seek = new Slider { Minimum = 0, Maximum = 1000, IsMoveToPointEnabled = true, Margin = new(0, 0, 0, 9) };
-            var volume = new Slider { Minimum = 0, Maximum = 100, Value = 70, Width = 90, VerticalAlignment = VerticalAlignment.Center };
+            var volume = new Slider { Minimum = 0, Maximum = 100, Value = Math.Clamp(cfg.PlaybackVolume, 0, 100), Width = 90, VerticalAlignment = VerticalAlignment.Center };
             var clock = Mono("00:00 / 00:00", 13, dim);
             var play = Btn(Strings.Texto90, () =>
             {
@@ -387,6 +471,22 @@ public partial class MainWindow
                     mp.Play();
             }, true);
             var locate = Btn(Strings.Texto89, () => Process.Start("explorer.exe", "/select,\"" + file.FullName + "\""));
+            var shortcutsHint = Local("Espacio · Pausa     ← / → · 5 s     M · Silencio     Esc · Volver",
+                "Space · Play / pause     ← / → · 5 s     M · Mute     Esc · Back");
+            play.ToolTip = shortcutsHint;
+            double audibleVolume = volume.Value > 0 ? volume.Value : 70;
+            playbackKey = key =>
+            {
+                if (player != mp) return;
+                if (key == Key.Space) play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                else if (key == Key.M) volume.Value = volume.Value > 0 ? 0 : audibleVolume;
+                else if (mp.Length > 0)
+                {
+                    long target = Math.Clamp(mp.Time + (key == Key.Left ? -5000 : 5000), 0, mp.Length - 1);
+                    mp.Time = target;
+                    seek.Value = 1000d * target / mp.Length;
+                }
+            };
             panel.Children.Add(seek);
             panel.Children.Add(Pair(Line(play, clock, T(Strings.Texto91, 13, dim), volume), locate));
             bool moving = false;
@@ -408,7 +508,13 @@ public partial class MainWindow
             seek.PreviewMouseLeftButtonUp += (_, _) => Seek();
             seek.LostMouseCapture += (_, _) => { if (moving) Seek(); };
             seek.KeyUp += (_, _) => Seek();
-            volume.ValueChanged += (_, _) => { if (mp == player) mp.Volume = (int)volume.Value; };
+            volume.ValueChanged += (_, _) =>
+            {
+                if (mp != player) return;
+                cfg.PlaybackVolume = (int)volume.Value;
+                if (volume.Value > 0) audibleVolume = volume.Value;
+                mp.Volume = cfg.PlaybackVolume;
+            };
             playback = new()
             {
                 Interval = TimeSpan.FromMilliseconds(60)
@@ -436,6 +542,7 @@ public partial class MainWindow
                 using var media = new Media(engine, file.FullName, FromType.FromPath);
                 mp.EncounteredError += (_, _) => Dispatcher.InvokeAsync(() => { if (mp == player) Tell(Strings.Texto92); });
                 mp.Volume = (int)volume.Value;
+                Tell(shortcutsHint);
                 media.AddOption(":file-caching=100");
                 mp.Play(media);
                 playback.Start();
