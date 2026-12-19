@@ -1,6 +1,24 @@
-# Nexo Clips para Windows
+# Nexo Clips
 
-Inicia Programa\NexoClips.exe. Conserva la carpeta libvlc junto al ejecutable para la reproducción integrada. Esta versión usa .NET Desktop Runtime 10 x64 y FFmpeg con ddagrab y gfxcapture. Puede usar ffmpeg.exe junto al programa o desde el PATH.
+Captura los últimos segundos de una partida, graba una sesión completa o guarda una región de la pantalla. La aplicación para Windows incluye perfiles por juego, biblioteca, editor y envío opcional a Discord.
+
+**[Descargar Nexo Clips 1.1.0 para Windows x64](https://github.com/jm083333644-sketch/Nexo-Clips/releases/download/v1.1.0/NexoClips-v1.1.0-win-x64.zip)** · [Versiones y SHA256](https://github.com/jm083333644-sketch/Nexo-Clips/releases)
+
+## Instalación
+
+1. Instala [.NET Desktop Runtime 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0) si aún no lo tienes.
+2. Descarga el ZIP de la versión y extrae la carpeta completa. Incluye FFmpeg, FFprobe y LibVLC.
+3. Abre `Programa/NexoClips.exe`. Esta versión se distribuye sin firma digital.
+
+| Acción | Atajo inicial |
+| --- | --- |
+| Activar o detener clips | Ctrl + Shift + F9 |
+| Guardar clip | Ctrl + Shift + F8 |
+| Guardar los últimos 15 segundos | Ctrl + Shift + F7 |
+| Iniciar o detener grabación | Ctrl + Shift + R |
+| Seleccionar una región | Ctrl + Shift + S |
+
+![Estudio de Nexo Clips con una señal de prueba](https://raw.githubusercontent.com/jm083333644-sketch/Nexo-Clips/main/Estudio.png)
 
 ## Capturar un juego
 
@@ -92,3 +110,8 @@ Con sonidos opcionales y salida predeterminada, la captura del sistema utiliza e
 
 ## Publicación
 Ejecuta ./publish.ps1 en PowerShell con .NET SDK, FFmpeg full y ffprobe en PATH. El script espera LICENSE en la raíz de la distribución de FFmpeg. Crea Programa, el ZIP y su SHA256. Para firmar se recomienda NEXO_CERT_THUMBPRINT de un certificado instalado en el almacén personal, o NEXO_CERT_PATH y NEXO_CERT_PASSWORD desde secretos de entorno. NEXO_TIMESTAMP_URL es opcional. Sin credenciales, la versión queda sin firmar. No almacenes secretos en el repositorio.
+
+
+## Licencia
+
+El código de Nexo Clips se publica bajo la [licencia MIT](LICENSE). Las dependencias tienen sus propias [licencias](THIRD-PARTY.md).
