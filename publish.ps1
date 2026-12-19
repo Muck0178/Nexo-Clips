@@ -35,3 +35,6 @@ function Set-NexoSignature {
  & $tool verify /pa /v $exe
  if($LASTEXITCODE -or !(Get-AuthenticodeSignature -LiteralPath $exe).TimeStamperCertificate){throw 'Firma o sello de tiempo inválido'}
 }
+if($env:NEXO_CERT_THUMBPRINT -or $env:NEXO_CERT_PATH){Set-NexoSignature}else{
+ Write-Warning 'Sin certificado de firma configurado. NexoClips.exe se distribuye sin firma.'
+}
