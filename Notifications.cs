@@ -118,7 +118,7 @@ public partial class MainWindow {
    Alert.Saved or Alert.MovieSaved or Alert.PhotoSaved=>cfg.NotifySaved,Alert.Failure=>cfg.NotifyError,_=>cfg.NotifyState
   })))return;
   try{
-   Effect(type);
+   PlayEffect(type);
    var display=screen??(tracked!=0?Screen.FromHandle(tracked):captureScreen)??Screen.FromHandle(hwnd);
    (toast??=new()).Enqueue(type,detail,display,cfg);
   }catch(Exception ex){Notice.Text="No se pudo mostrar el aviso. "+ex.Message;}

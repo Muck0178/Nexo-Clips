@@ -2,7 +2,7 @@ using NAudio.Wave;
 namespace NexoClips;
 public partial class MainWindow{
  bool Tones=>cfg.ToneError||cfg.ToneSave||cfg.ToneStart;
- void Effect(Alert type){
+ void PlayEffect(Alert type){
   if(rec?.CanPlayTone==false||movie?.CanPlayTone==false||finishing)return;
   if(!(type switch{Alert.Active or Alert.Recording=>cfg.ToneStart,Alert.Failure=>cfg.ToneError,Alert.Saved or Alert.MovieSaved or Alert.PhotoSaved=>cfg.ToneSave,_=>false}))return;
   try{

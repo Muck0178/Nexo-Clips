@@ -375,7 +375,7 @@ public partial class MainWindow : Window {
   Row(c,Strings.Texto55,Btn(Strings.Texto56,Quit),"La X oculta Nexo en la bandeja y mantiene la captura activa.");
   Row(c,Strings.Texto57,Flag(cfg.Tray,x=>{cfg.Tray=x;Commit();}));
 
-  NotificationSettings();
+  NotificationSettings();SystemPanel();
   Row(c,Strings.Texto58,Btn(Strings.Texto59,()=>Open(Directory.CreateDirectory(Log.Folder).FullName)),"Se conservan los últimos 14 días.");
  }
 }
