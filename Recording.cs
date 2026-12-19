@@ -9,6 +9,30 @@ partial class Recorder {
  readonly string? movieDir;
  readonly long movieStart;
  readonly Task<string>? movieErrors;
+ internal static async Task<string> FinalizeMedia(string movieDir,Profile p,int[] volumes,bool live=false){
+   var video=Path.Combine(movieDir,"video.ts");
+   if(!live){p.Name="Recuperada";p.Container="mp4";}
+   var output=Path.Combine(Path.GetDirectoryName(movieDir)!,$"Grabación - {p.Name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.{p.Container}");
+   var tmp=Path.Combine(movieDir,Guid.NewGuid().ToString("N")+".final."+p.Container);
+   var args=$"-i \"{video}\" ";
+   string graph="";
+   for(int i=0;i<volumes.Length;i++){
+
+    var raw=Path.Combine(movieDir,i+".raw");
+    if(new FileInfo(raw).Length==0)await File.WriteAllBytesAsync(raw,new byte[1024]);
+    var channels=i==0&&p.Desktop>0?2:1;
+    args+=$"-f f32le -ar 48000 -ac {channels} -i \"{raw}\" ";
+    graph+=$"[{i+1}:a]volume={volumes[i]}/100,apad[a{i}];";
+   }
+   if(volumes.Length>0)args+="-filter_complex \""+graph+(volumes.Length==2?"[a0][a1]amix=inputs=2:normalize=0":"[a0]anull")+"\" -c:a aac -b:a 192k -shortest ";
+   using var mux=Run(args+$"-map 0:v -c:v copy \"{tmp}\"",false);
+   var error=await mux.StandardError.ReadToEndAsync();
+   await mux.WaitForExitAsync();
+   if(mux.ExitCode!=0)throw new IOException(error);
+   File.Move(tmp,output);
+   if(live)try{Directory.Delete(movieDir,true);}catch{}
+   return output;
+ }
  public bool Ended=>proc.HasExited;
  public TimeSpan Elapsed=>TimeSpan.FromMilliseconds(Environment.TickCount64-movieStart);
  public async Task<string> Finish(){
@@ -22,26 +46,8 @@ partial class Recorder {
    }
    string err=await movieErrors!;
    if(!File.Exists(video)||new FileInfo(video).Length==0)throw new IOException(string.IsNullOrWhiteSpace(err)?"No se recibieron fotogramas.":err);
-   var output=Path.Combine(Path.GetDirectoryName(movieDir)!,$"Grabación - {p.Name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.{p.Container}");
-   var tmp=Path.Combine(movieDir,"final."+p.Container);
-   var args=$"-i \"{video}\" ";
-   string graph="";
-   for(int i=0;i<audio.Count;i++){
-    audio[i].sound.EndTrack();
-    var raw=Path.Combine(movieDir,i+".raw");
-    if(new FileInfo(raw).Length==0)await File.WriteAllBytesAsync(raw,new byte[1024]);
-    var channels=i==0&&p.Desktop>0?2:1;
-    args+=$"-f f32le -ar 48000 -ac {channels} -i \"{raw}\" ";
-    graph+=$"[{i+1}:a]volume={audio[i].volume}/100,apad[a{i}];";
-   }
-   if(audio.Count>0)args+="-filter_complex \""+graph+(audio.Count==2?"[a0][a1]amix=inputs=2:normalize=0":"[a0]anull")+"\" -c:a aac -b:a 192k -shortest ";
-   using var mux=Run(args+$"-map 0:v -c:v copy \"{tmp}\"",false);
-   var error=await mux.StandardError.ReadToEndAsync();
-   await mux.WaitForExitAsync();
-   if(mux.ExitCode!=0)throw new IOException(error);
-   File.Move(tmp,output);
-   try{Directory.Delete(movieDir,true);}catch{}
-   return output;
+   foreach(var item in audio)item.sound.EndTrack();
+   return await FinalizeMedia(movieDir,p,audio.Select(x=>x.volume).ToArray(),true);
   }catch(Exception e){throw new IOException("Revisa "+movieDir+" · "+e.Message,e);}
   finally{Dispose();}
  }

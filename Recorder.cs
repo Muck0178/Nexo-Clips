@@ -204,6 +204,7 @@ partial class Recorder : IDisposable {
    if(destination!=null){
     Directory.CreateDirectory(destination);
     movieDir=Directory.CreateDirectory(Path.Combine(destination,".nexo-"+Guid.NewGuid().ToString("N"))).FullName;
+    File.WriteAllText(Path.Combine(movieDir,"profile.json"),JsonSerializer.Serialize(p));
     sink="\""+Path.Combine(movieDir,"video.ts")+"\"";
     movieStart=Environment.TickCount64;
     for(int i=0;i<audio.Count;i++)audio[i].sound.BeginTrack(Path.Combine(movieDir,i+".raw"),movieStart);

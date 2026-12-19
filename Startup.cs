@@ -3,6 +3,18 @@ namespace NexoClips;
 public partial class MainWindow {
  string toolWarning="";
  async Task InspectTools(){
+  if(Directory.Exists(cfg.Folder))foreach(var dir in new DirectoryInfo(cfg.Folder).EnumerateDirectories(".nexo-*")){
+   if(!Guid.TryParseExact(dir.Name[6..],"N",out _)||dir.Attributes.HasFlag(FileAttributes.ReparsePoint)||dir.GetFileSystemInfos().Any(x=>x.Attributes.HasFlag(FileAttributes.ReparsePoint)))continue;
+   var profile=Path.Combine(dir.FullName,"profile.json");
+   var reply=MessageBox.Show(this,"Grabación interrumpida del "+dir.CreationTime+". ¿Recuperarla? Sí recupera, No envía los temporales a la Papelera y Cancelar conserva los archivos."+(File.Exists(profile)?"":" Sin metadatos se recuperará solo el video."),"Recuperación",MessageBoxButton.YesNoCancel,MessageBoxImage.Question,MessageBoxResult.Cancel);
+   if(reply==MessageBoxResult.Cancel)continue;
+   if(reply==MessageBoxResult.Yes){
+    var p=File.Exists(profile)?System.Text.Json.JsonSerializer.Deserialize<Profile>(File.ReadAllText(profile))!:new Profile{Desktop=0};
+    var path=await Recorder.FinalizeMedia(dir.FullName,p,new[]{p.Desktop,p.Mic}.Where(x=>x>0).ToArray());
+    Tell("Recuperada · "+path);
+   }
+   Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(dir.FullName,Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+  }
   var problems=new List<string>();
   try{Tools.Path("ffprobe.exe");}catch(Exception e){problems.Add(e.Message);}
   try{
