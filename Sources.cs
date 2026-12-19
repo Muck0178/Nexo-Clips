@@ -87,7 +87,7 @@ public partial class MainWindow {
   }
   var one=Make("Nexo prueba A");var two=Make("Nexo prueba B");
   try{
-   var items=Windows(true).Where(x=>x.Pid==Environment.ProcessId).ToList();
+   var items=SourceService.Windows(true).Where(x=>x.Pid==Environment.ProcessId).ToList();
    var a=items.Single(x=>x.Title==one.Title);var b=items.Single(x=>x.Title==two.Title);
    var games=Scan([cfg.Profiles[1]]);
    if(!games.Any(x=>x.Pid==Environment.ProcessId))throw new Exception("Scan");
@@ -125,7 +125,7 @@ public partial class MainWindow {
     }
     if(expanded)Add("PERFILES",null);
     for(int i=0;i<cfg.Profiles.Count;i++)Add(cfg.Profiles[i].Name,i,pinned==null&&cfg.Selected==i);
-    var windows=expanded?Windows(testing):new List<Source>();
+    var windows=expanded?SourceService.Windows(testing):new List<Source>();
     if(pinned!=null&&!windows.Any(w=>w.Handle==pinned.Handle))windows.Insert(0,pinned);
     if(expanded)Add(windows.Count==0?"SIN VENTANAS DISPONIBLES":"VENTANAS ABIERTAS",null);
     foreach(var win in windows.OrderBy(w=>w.Exe,StringComparer.OrdinalIgnoreCase)){
@@ -149,7 +149,7 @@ public partial class MainWindow {
   var root=new DockPanel{Margin=new(18)};dialog.Content=root;
   var items=new StackPanel();
   var search=new TextBox{Padding=new(9),Background=ColorOf("#292B2D"),Foreground=Brushes.White,BorderBrush=ColorOf("#535557"),VerticalContentAlignment=VerticalAlignment.Center};
-  var windows=Windows();
+  var windows=SourceService.Windows();
   void Render(){
    items.Children.Clear();
    foreach(var win in windows.Where(w=>(w.Exe+" "+w.Title).Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase))){
@@ -161,7 +161,7 @@ public partial class MainWindow {
    if(items.Children.Count==0)items.Children.Add(T("No hay ventanas que coincidan.",13,dim));
   }
   var head=T("Buscar por título o ejecutable",14,"White",true);DockPanel.SetDock(head,Dock.Top);root.Children.Add(head);
-  var tools=Pair(search,Btn("Actualizar",()=>{windows=Windows();Render();}));tools.Margin=new(0,8,0,12);DockPanel.SetDock(tools,Dock.Top);root.Children.Add(tools);
+  var tools=Pair(search,Btn("Actualizar",()=>{windows=SourceService.Windows();Render();}));tools.Margin=new(0,8,0,12);DockPanel.SetDock(tools,Dock.Top);root.Children.Add(tools);
   var footer=T("Solo se fija la ventana elegida. El audio incluye el proceso y sus subprocesos. Si cierras la ventana, se detiene la captura.",12,dim);
   footer.Margin=new(0,10,0,0);DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
   root.Children.Add(new ScrollViewer{Content=items,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
