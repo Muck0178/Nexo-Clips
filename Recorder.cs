@@ -192,13 +192,14 @@ partial class Recorder : IDisposable {
   if(!test && profile.Exe!="" && (window==0||pid<=0))throw new Exception("Falta una ventana del juego.");
   p=profile;
   bool cpu=p.Codec.StartsWith("CPU");
-  string codec=cpu?"libx264":p.Codec.Contains("HEVC")?"hevc_nvenc":"h264_nvenc";
+  string codec=Hardware.Encoder(p.Codec);
+  bool other=codec.EndsWith("_amf")||codec.EndsWith("_qsv");
   string preset=p.Speed switch{"Rápido"=>cpu?"ultrafast":"p1","Calidad"=>cpu?"veryfast":"p5",_=>cpu?"superfast":"p3"};
   string src=test?$"testsrc2=size=640x360:rate={p.Fps}":$"ddagrab=output_idx={p.Monitor}:framerate={p.Fps}:draw_mouse={(p.Cursor?1:0)}";
   if(graphics&&!test&&window==0)src=$"gfxcapture=monitor_idx={p.Monitor}:max_framerate={p.Fps}:capture_cursor={(p.Cursor?1:0)}:output_fmt=bgra:width=-2:height=-2";
   if(window!=0)src=$"gfxcapture=hwnd={window.ToInt64()}:max_framerate={p.Fps}:capture_cursor={(p.Cursor?1:0)}:output_fmt=bgra:width=-2:height=-2:resize_mode=scale_aspect";
   string scale="";
-  if((cpu||p.Size!="Nativa")&&!test)scale="hwdownload,format=bgra,";
+  if((cpu||other||p.Size!="Nativa")&&!test)scale="hwdownload,format=bgra,";
   if(p.Size!="Nativa"){
    var h=int.Parse(p.Size.TrimEnd('p'));
    scale+=$"scale=-2:{h}:flags=fast_bilinear,";
@@ -206,6 +207,10 @@ partial class Recorder : IDisposable {
   if(cpu)scale+="format=yuv420p,";
   string vf=scale==""?"":"-vf "+scale.TrimEnd(',');
   string opts=cpu?"-tune zerolatency -threads 4 -sc_threshold 0":"-tune ll -rc cbr -rc-lookahead 0 -forced-idr 1";
+  if(other){
+   preset=codec.EndsWith("_amf")?("-quality "+(p.Speed=="Rápido"?"speed":p.Speed=="Calidad"?"quality":"balanced")):"-preset "+(p.Speed=="Rápido"?"veryfast":p.Speed=="Calidad"?"slow":"medium");
+   opts="";
+  }else preset="-preset "+preset;
   try{
    if(p.Desktop>0&&(pid==0||OperatingSystem.IsWindowsVersionAtLeast(10,0,19041)))audio.Add((new Sound(false,p.Seconds,test,pid,p.OutputId,p.OffsetMs),p.Desktop));
    if(p.Mic>0)audio.Add((new Sound(true,p.Seconds,test,deviceId:p.MicrophoneId,shift:p.OffsetMs),p.Mic));
@@ -218,7 +223,7 @@ partial class Recorder : IDisposable {
     movieStart=Clock.Now;
     for(int i=0;i<audio.Count;i++)audio[i].sound.BeginTrack(Path.Combine(movieDir,i+".raw"),movieStart);
    }
-   proc=Run($"{(test?"-re":"")} -f lavfi -i {src} {vf} -an -fps_mode cfr -r {p.Fps} -c:v {codec} -preset {preset} {opts} -b:v {p.Rate}M -maxrate {p.Rate}M -bufsize {p.Rate*2}M -g {p.Fps} -bf 0 -pix_fmt {(cpu||test?"yuv420p":p.Size=="Nativa"?"d3d11":"nv12")} -mpegts_start_pid 256 -flush_packets 1 -f mpegts {sink}",destination==null,destination!=null);
+   proc=Run($"{(test?"-re":"")} -f lavfi -i {src} {vf} -an -fps_mode cfr -r {p.Fps} -c:v {codec} {preset} {opts} -b:v {p.Rate}M -maxrate {p.Rate}M -bufsize {p.Rate*2}M -g {p.Fps} -bf 0 -pix_fmt {(other?"nv12":cpu||test?"yuv420p":p.Size=="Nativa"?"d3d11":"nv12")} -mpegts_start_pid 256 -flush_packets 1 -f mpegts {sink}",destination==null,destination!=null);
   }catch{foreach(var a in audio)a.sound.Dispose();if(movieDir!=null)try{Directory.Delete(movieDir,true);}catch{}throw;}
   if(movieDir==null)Task.Run(Read);
   else movieErrors=proc.StandardError.ReadToEndAsync();

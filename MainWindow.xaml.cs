@@ -294,7 +294,7 @@ public partial class MainWindow : Window {
    if(p.Exe=="")Row(c,"Solo juegos registrados",Flag(cfg.OnlyGames,x=>{cfg.OnlyGames=x;Commit();}));
    if(p.Exe!="")Row(c,"Ventana fija",T(p.Exe+".exe",14,green),"Se mantiene al cambiar de aplicación.");
    else Row(c,"Monitor",Pick(Enumerable.Range(1,Math.Max(1,Forms.Screen.AllScreens.Length)).ToArray(),p.Monitor+1,x=>p.Monitor=x-1),"Orden de salida de DirectX");
-   Row(c,"Codificador",Pick(["NVENC H.264","NVENC HEVC","CPU H.264"],p.Codec,x=>p.Codec=x),"NVENC utiliza la GPU de NVIDIA.");
+   Row(c,"Codificador",Pick(Hardware.Codecs,p.Codec,x=>p.Codec=x),"NVENC utiliza la GPU de NVIDIA.");
    Row(c,"Resolución",Pick(["Nativa","720p","900p","1080p","1440p","2160p"],p.Size,x=>p.Size=x),"Nativa evita el escalado por CPU.");
    Row(c,"Fotogramas por segundo",Pick([24,30,45,60,90,120,144],p.Fps,x=>p.Fps=x));
    Row(c,"Tasa de bits · Mbps",Pick([4,6,8,10,12,16,18,20,22,25,30,40,50,60,80,100],p.Rate,x=>p.Rate=x));

@@ -22,7 +22,7 @@ public partial class MainWindow {
    var filters=await DeliveryCopy.Tool("ffmpeg.exe",default,"-hide_banner","-filters");
    var encoders=await DeliveryCopy.Tool("ffmpeg.exe",default,"-hide_banner","-encoders");
    foreach(var filter in new[]{"gfxcapture","ddagrab"})if(!filters.Contains(filter))problems.Add(filter);
-   foreach(var codec in cfg.Profiles.Select(p=>p.Codec.StartsWith("CPU")?"libx264":p.Codec.Contains("HEVC")?"hevc_nvenc":"h264_nvenc").Distinct())
+   foreach(var codec in cfg.Profiles.Select(p=>Hardware.Encoder(p.Codec)).Distinct())
     if(!encoders.Contains(codec))problems.Add(codec);
   }catch(Exception e){problems.Add(e.Message);}
   if(problems.Count>0){
