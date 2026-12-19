@@ -302,7 +302,8 @@ public partial class MainWindow : Window {
    Row(c,"Mostrar cursor",Flag(p.Cursor,x=>{p.Cursor=x;Commit();}));
    Row(c,"Segundos después del atajo",Pick([0,1,2,3,5],p.Delay,x=>p.Delay=x),"Se incluyen dentro de la duración elegida en Inicio.");
   }else{
-   DevicePanel(c,p);c=Card();
+   DevicePanel(c,p);
+   Row(c,"Desfase de audio (ms)",Choice(Enumerable.Range(-300,601),p.OffsetMs,x=>{p.OffsetMs=x;Commit();}),"Valores positivos retrasan el audio.");c=Card();
    c.Children.Add(T("Configuración de audio",16,"White",true));
    foreach(bool mic in new[]{false,true}){
     int v=mic?p.Mic:p.Desktop;var label=Mono(v+" %",14,accent);label.Width=54;

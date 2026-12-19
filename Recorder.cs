@@ -30,6 +30,7 @@ public record Profile {
  public string OutputId {get;set;}="";
  public int Mic {get;set;}
  public string Container {get;set;}="mp4";
+ public int OffsetMs {get;set;}
  public int Delay {get;set;}
 }
 public class Config {
@@ -100,13 +101,15 @@ class Sound : IDisposable {
  readonly MMDevice? endpoint;
  FileStream? continuous;
  long origin;
+ readonly long offset;
  public void BeginTrack(string path,long start){
-  lock(chunks){continuous=File.Create(path,65536);origin=start;}
+  lock(chunks){continuous=File.Create(path,65536);origin=start-offset;}
  }
  public void EndTrack(){
   lock(chunks){continuous?.Dispose();continuous=null;}
  }
- public Sound(bool mic,int length,bool test,int pid=0,string deviceId=""){
+ public Sound(bool mic,int length,bool test,int pid=0,string deviceId="",int shift=0){
+  offset=Math.Clamp(shift,-300,300)*Stopwatch.Frequency/1000;
   format=WaveFormat.CreateIeeeFloatWaveFormat(48000,mic?1:2);
   if(test)return;
   seconds=length;
@@ -117,7 +120,9 @@ class Sound : IDisposable {
      try{
       long start=Clock.Frames(now-origin)*format.BlockAlign-data.Length;
       if(start>continuous.Position+48000*format.BlockAlign/20)continuous.Position=start;
-      continuous.Write(data);
+      int skip=(int)Math.Min(data.Length,Math.Max(0,-start));
+      if(continuous.Position==0&&start>0)continuous.Position=start;
+      continuous.Write(data,skip,data.Length-skip);
      }catch(Exception ex){Failed=ex.Message;}
      return;
     }
@@ -151,7 +156,7 @@ class Sound : IDisposable {
   void Silence(int to){while(pos<to){int n=Math.Min(48000,to-pos);wav.Write(zero,0,n*stride);pos+=n;}}
   foreach(var (time,data) in copy){
    int count=data.Length/stride;
-   int start=frames+(int)(Clock.Frames(time-end))-count;
+   int start=frames+(int)(Clock.Frames(time-end+offset))-count;
    if(start>=frames)break;
    if(start+count<=0)continue;
    if(pos>0 && Math.Abs(start-pos)<1440)start=pos;
@@ -202,8 +207,8 @@ partial class Recorder : IDisposable {
   string vf=scale==""?"":"-vf "+scale.TrimEnd(',');
   string opts=cpu?"-tune zerolatency -threads 4 -sc_threshold 0":"-tune ll -rc cbr -rc-lookahead 0 -forced-idr 1";
   try{
-   if(p.Desktop>0&&(pid==0||OperatingSystem.IsWindowsVersionAtLeast(10,0,19041)))audio.Add((new Sound(false,p.Seconds,test,pid,p.OutputId),p.Desktop));
-   if(p.Mic>0)audio.Add((new Sound(true,p.Seconds,test,deviceId:p.MicrophoneId),p.Mic));
+   if(p.Desktop>0&&(pid==0||OperatingSystem.IsWindowsVersionAtLeast(10,0,19041)))audio.Add((new Sound(false,p.Seconds,test,pid,p.OutputId,p.OffsetMs),p.Desktop));
+   if(p.Mic>0)audio.Add((new Sound(true,p.Seconds,test,deviceId:p.MicrophoneId,shift:p.OffsetMs),p.Mic));
    string sink="pipe:1";
    if(destination!=null){
     Directory.CreateDirectory(destination);
