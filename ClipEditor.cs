@@ -131,7 +131,7 @@ public partial class MainWindow {
     if(player==mp){filter="Todos";ShowPage(4);}
     Tell("Copia guardada · "+Path.GetFileName(path));
    }catch(OperationCanceledException){Tell("Exportación cancelada.");}
-   catch(Exception ex){Tell("No se pudo exportar. "+ex.Message);}
+   catch(Exception ex){Log.Write("ClipEditor.cs",ex);Tell("No se pudo exportar. "+ex.Message);}
    finally{
     export=null;editingPath=null;stop.Visibility=Visibility.Collapsed;strip.IsEnabled=controls.IsEnabled=gain.IsEnabled=edit.IsEnabled=write.IsEnabled=true;write.Content="Exportar copia";
    }

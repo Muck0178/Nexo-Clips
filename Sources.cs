@@ -52,7 +52,8 @@ public partial class MainWindow {
   }
   return found;
  }
- async void Detect(){
+ void Detect()=>_=SafeRun("Detect",()=>DetectAsync());
+ async Task DetectAsync(){
   if(pinned!=null&&!pinned.Open){
    pinned=null;armed=false;waiting=false;Stop();if(showingStudio)ShowPage(0);Update();
    Tell("La ventana fijada se cerró. Clips desactivados.");Popup(Alert.Off,Notice.Text);
@@ -66,7 +67,7 @@ public partial class MainWindow {
    var list=await Task.Run(()=>Scan(profiles));
    if(!timer.IsEnabled||!cfg.Profiles.Skip(1).SequenceEqual(profiles))return;
    ApplyDetection(list);
-  }catch(Exception ex){Debug.WriteLine(ex.Message);}
+  }catch(Exception ex){Log.Write("Sources.cs",ex);Debug.WriteLine(ex.Message);}
   finally{scanning=false;}
  }
  void ApplyDetection(List<Source> list){

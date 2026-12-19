@@ -212,7 +212,7 @@ public partial class MainWindow : Window {
    running=target with{};rec=new Recorder(running,window:tracked,pid:processId,graphics:alternate&&tracked==0);
    started=Environment.TickCount64;
    Tell(tracked==0?"Capturando el monitor "+(target.Monitor+1):"Capturando solo "+target.Exe+".exe · Puedes cambiar de ventana.");Update();
-  }catch(Exception ex){Fail(ex.Message);}
+  }catch(Exception ex){Log.Write("MainWindow.xaml.cs",ex);Fail(ex.Message);}
  }
  bool waiting;
  void Waiting(){
@@ -257,7 +257,8 @@ public partial class MainWindow : Window {
   }
   if(IsVisible && WindowState!=WindowState.Minimized && (armed||movie!=null))Update();
  }
- async void Save(){
+ void Save()=>_=SafeRun("Save",()=>SaveAsync());
+ async Task SaveAsync(){
   if(busy)return;
   var r=rec;
   if(r==null){

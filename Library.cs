@@ -53,7 +53,8 @@ public partial class MainWindow {
   if(!Directory.Exists(cfg.Folder))return [];
   return new DirectoryInfo(cfg.Folder).EnumerateFiles().Where(f=>(f.Extension.ToLowerInvariant() is ".mp4" or ".mkv" or ".png")&&!f.Name.Contains(".tmp.")&&(category=="Todos"||Category(f)==category)).OrderByDescending(f=>f.LastWriteTime).Take(count).ToArray();
  }
- async void Recent(StackPanel list){
+ void Recent(StackPanel list)=>_=SafeRun("Recent",()=>RecentAsync(list));
+ async Task RecentAsync(StackPanel list){
   try{
    var items=Files(count:12);
    if(items.Length==0){
@@ -89,7 +90,7 @@ public partial class MainWindow {
     foreach(var key in images.Keys.Where(x=>x.StartsWith(file.FullName+"|",StringComparison.OrdinalIgnoreCase)).ToArray())images.Remove(key);
     Tell("Eliminado definitivamente · "+file.Name);
    }catch(OperationCanceledException){Tell("Eliminación cancelada.");}
-   catch(Exception ex){Tell("No se pudo eliminar el archivo. "+ex.Message);}
+   catch(Exception ex){Log.Write("Library.cs",ex);Tell("No se pudo eliminar el archivo. "+ex.Message);}
    ShowPage(page);
   });
   button.ToolTip="Eliminar definitivamente · "+file.Name;
@@ -100,7 +101,8 @@ public partial class MainWindow {
  void ChooseFolder(){
   var d=new Microsoft.Win32.OpenFolderDialog();if(d.ShowDialog()==true){cfg.Folder=d.FolderName;Commit(true);}
  }
- async void Library(){
+ void Library()=>_=SafeRun("Library",()=>LibraryAsync());
+ async Task LibraryAsync(){
   var c=Card();
   Row(c,"Medios locales",Line(Choice(new[]{"Todos","Clips","Grabaciones","Fotos"},filter,v=>{filter=v;ShowPage(4);},130),Btn("Actualizar",()=>ShowPage(4)),Btn("Abrir carpeta",()=>Open(Directory.CreateDirectory(cfg.Folder).FullName),true)),cfg.Folder);
   try{
@@ -139,7 +141,7 @@ public partial class MainWindow {
     remove.Margin=new(0,14,24,0);tile.Children.Add(remove);grid.Children.Add(tile);
    }
    foreach(var item in items){if(token.IsCancellationRequested)return;await Preview(item.file,item.thumbnail,token);}
-  }catch(Exception ex){Tell(ex.Message);}
+  }catch(Exception ex){Log.Write("Library.cs",ex);Tell(ex.Message);}
  }
  static BitmapImage LoadPhoto(FileInfo f,int width=0){
   using var data=f.OpenRead();BitmapImage image=new();image.BeginInit();image.StreamSource=data;image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=width;image.EndInit();image.Freeze();return image;
@@ -200,7 +202,7 @@ public partial class MainWindow {
     mp.Volume=(int)volume.Value;
     mp.Play(media);playback.Start();
    };
-  }catch(Exception ex){ClosePlayer();Tell("No se pudo abrir el reproductor. "+ex.Message);}
+  }catch(Exception ex){Log.Write("Library.cs",ex);ClosePlayer();Tell("No se pudo abrir el reproductor. "+ex.Message);}
  }
 }
 

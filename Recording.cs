@@ -63,7 +63,7 @@ public partial class MainWindow {
    movie=new Recorder(p with{},window:movieWindow,pid:moviePid,destination:cfg.Folder);
    movieSource=p.Exe==""?"Monitor "+(p.Monitor+1):p.Name;
    Tell("Grabando "+movieSource);Popup(Alert.Recording,movieSource+"  ·  "+Shortcut(cfg.RecordKey)+" para detener");
-  }catch(Exception ex){Tell(ex.Message);Popup(Alert.Failure,ex.Message);}
+  }catch(Exception ex){Log.Write("Recording.cs",ex);Tell(ex.Message);Popup(Alert.Failure,ex.Message);}
   Update();
  }
  void MonitorMovie(){
@@ -73,7 +73,8 @@ public partial class MainWindow {
    EndMovie(movie.AudioError??"La fuente de grabación se cerró.");
   }
  }
- async void EndMovie(string reason=""){
+ void EndMovie(string reason="")=>_=SafeRun("EndMovie",()=>EndMovieAsync(reason));
+ async Task EndMovieAsync(string reason=""){
   if(movie==null)return;
   var r=movie;movie=null;finishing=true;Update();
   try{
@@ -81,10 +82,11 @@ public partial class MainWindow {
    Saved(path,MediaKind.Movie);
    Popup(Alert.MovieSaved,Path.GetFileName(path));
    if(reason!="")Tell(reason+" Se guardó la parte disponible.");
-  }catch(Exception ex){Tell("No se pudo finalizar. "+ex.Message);Popup(Alert.Failure,Notice.Text);}
+  }catch(Exception ex){Log.Write("Recording.cs",ex);Tell("No se pudo finalizar. "+ex.Message);Popup(Alert.Failure,Notice.Text);}
   finally{finishing=false;Update();if(closeAfter){closeAfter=false;_=Dispatcher.InvokeAsync(Quit);}}
  }
- async void Photo(){
+ void Photo()=>_=SafeRun("Photo",()=>PhotoAsync());
+ async Task PhotoAsync(){
   if(selecting)return;
   selecting=true;
   bool restore=IsActive&&WindowState!=WindowState.Minimized;

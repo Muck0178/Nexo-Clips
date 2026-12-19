@@ -86,7 +86,8 @@ public partial class MainWindow {
   if(cfg.Webhook!="" && (kind switch{MediaKind.Movie=>cfg.SendMovies,MediaKind.Photo=>cfg.SendPhotos,_=>cfg.SendClips}))Upload(path);
   if((page==4||page==0)&&player==null){filter="Todos";ShowPage(page);}
  }
- async void Upload(string path){
+ void Upload(string path)=>_=SafeRun("Upload",()=>UploadAsync(path));
+ async Task UploadAsync(string path){
   var token=transfers.Token;pending++;Update();
   try{delivery=await DiscordHook.Send(cfg.Webhook,path,cfg.DeliveryMB,token);}
   catch(OperationCanceledException){delivery=token.IsCancellationRequested?"Envío cancelado":"Tiempo agotado en Discord";}

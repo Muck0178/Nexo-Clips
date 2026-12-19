@@ -139,7 +139,7 @@ public partial class MainWindow {
   try{
    var frame=await r.Snapshot();
    if(rec==r&&page==0){image.Source=frame;empty.Visibility=Visibility.Collapsed;Tell("Fotograma del búfer · Pulsa Ver fotograma para actualizarlo.");}
-  }catch(Exception ex){Tell(ex.Message);}
+  }catch(Exception ex){Log.Write("Studio.cs",ex);Tell(ex.Message);}
  }
 }
 partial class Recorder {
