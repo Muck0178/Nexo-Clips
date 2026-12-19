@@ -46,7 +46,7 @@ public class Config {
  public bool NotifySaved {get;set;}=true;
  public bool NotifyState {get;set;}=true;
  public bool NotifyError {get;set;}=true;
- public bool GameKeys {get;set;}=true;
+ public bool GameKeys {get;set;}=false;
  public bool Tray {get;set;}=true;
  public string SaveKey {get;set;}="Ctrl + Shift + F8";
  public string ToggleKey {get;set;}="Ctrl + Shift + F9";

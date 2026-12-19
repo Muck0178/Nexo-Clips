@@ -77,3 +77,5 @@ Los clips van a Vídeos\Nexo Clips salvo que elijas otra carpeta. Biblioteca mue
 La opción --test genera videos sintéticos con audio silencioso en %TEMP%\NexoTests. La opción --integration captura una ventana sintética del propio programa, comprueba atajos en una configuración temporal y reproduce los clips de prueba. La opción --ui-test renderiza las siete vistas en %TEMP%\nexo-page*.png.
 
 La opción --studio-test comprueba grabación, repetición, selección de región, compresión y preparación de adjuntos en memoria sin enviar datos. --ui-test --sample utiliza esas muestras para comprobar la interfaz.
+ 
+La entrada directa es opcional para evitar conflictos con juegos que usan anti-cheat. Si Windows reserva una combinación, elige otra. No se activa sola por un fallo de registro, porque ese fallo también indica que otra aplicación usa el atajo. Las preferencias existentes se respetan.
