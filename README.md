@@ -79,3 +79,7 @@ La opción --test genera videos sintéticos con audio silencioso en %TEMP%\NexoT
 La opción --studio-test comprueba grabación, repetición, selección de región, compresión y preparación de adjuntos en memoria sin enviar datos. --ui-test --sample utiliza esas muestras para comprobar la interfaz.
  
 La entrada directa es opcional para evitar conflictos con juegos que usan anti-cheat. Si Windows reserva una combinación, elige otra. No se activa sola por un fallo de registro, porque ese fallo también indica que otra aplicación usa el atajo. Las preferencias existentes se respetan.
+
+## Desarrollo
+Se recomienda FFmpeg 9.1 full con gfxcapture, ddagrab y ffprobe. Windows 10 versión 2004 o superior para la comprobación de audio por proceso. La disponibilidad efectiva depende de la compilación de Windows y del dispositivo. NVIDIA con NVENC, AMD AMF o Intel QSV requieren controladores compatibles. CPU H.264 funciona sin codificador dedicado.
+Para los siete diagnósticos compila con dotnet build -c Release -p:QA=true. La publicación normal los excluye. Ejecuta dotnet test NexoClips.Tests/NexoClips.Tests.csproj.

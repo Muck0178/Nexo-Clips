@@ -1,0 +1,12 @@
+name: Compilación
+on: [push, pull_request]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build NexoClips.csproj -c Release
+      - run: dotnet test NexoClips.Tests/NexoClips.Tests.csproj -c Release
