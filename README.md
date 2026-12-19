@@ -83,3 +83,12 @@ La entrada directa es opcional para evitar conflictos con juegos que usan anti-c
 ## Desarrollo
 Se recomienda FFmpeg 9.1 full con gfxcapture, ddagrab y ffprobe. Windows 10 versión 2004 o superior para la comprobación de audio por proceso. La disponibilidad efectiva depende de la compilación de Windows y del dispositivo. NVIDIA con NVENC, AMD AMF o Intel QSV requieren controladores compatibles. CPU H.264 funciona sin codificador dedicado.
 Para los siete diagnósticos compila con dotnet build -c Release -p:QA=true. La publicación normal los excluye. Ejecuta dotnet test NexoClips.Tests/NexoClips.Tests.csproj.
+
+## Versión 1.1.0
+
+Descomprime el ZIP completo y abre Programa/NexoClips.exe. Requiere .NET Desktop Runtime 10 x64. El asistente de inicio se puede omitir. En Ajustes puedes revisar el sistema y los avisos, cambiar el indicador o desactivarlo. El segundo atajo Ctrl + Shift + F7 guarda 15 segundos por defecto, limitado al historial disponible. La actualización automática de la vista previa y el inicio con Windows son opcionales.
+
+Con sonidos opcionales y salida predeterminada, la captura del sistema utiliza el audio por proceso con exclusión de Nexo. En salidas específicas se silencian los avisos mientras se captura. Las pistas separadas conservan ambas fuentes, aunque algunos reproductores solo reproducen una a la vez. El corte rápido mantiene todas las pistas sin ajustar volumen y aproxima el inicio al fotograma clave. En Biblioteca, abre el archivo para enviarlo manualmente a Discord. El envío automático se configura por categoría. Puedes impedir que se cambie el avatar. Los límites de tamaño incluyen 19 MB. El registro está en %LOCALAPPDATA%/NexoClips/logs.
+
+## Publicación
+Ejecuta ./publish.ps1 en PowerShell con .NET SDK, FFmpeg full y ffprobe en PATH. El script espera LICENSE en la raíz de la distribución de FFmpeg. Crea Programa, el ZIP y su SHA256. Para firmar se recomienda NEXO_CERT_THUMBPRINT de un certificado instalado en el almacén personal, o NEXO_CERT_PATH y NEXO_CERT_PASSWORD desde secretos de entorno. NEXO_TIMESTAMP_URL es opcional. Sin credenciales, la versión queda sin firmar. No almacenes secretos en el repositorio.
