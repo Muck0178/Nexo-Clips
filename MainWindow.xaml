@@ -96,6 +96,12 @@
     <TextBlock Name="Metrics" DockPanel.Dock="Right" VerticalAlignment="Center" FontFamily="Consolas" FontSize="13" Foreground="#C4C6C8"/>
     <TextBlock Name="Heading" FontSize="21" FontWeight="SemiBold"/>
    </DockPanel>
+   <Border Name="SettingsFooter" DockPanel.Dock="Bottom" Visibility="Collapsed" BorderBrush="#383A3C" BorderThickness="0,1,0,0" Margin="0,8,6,0" Padding="0,8,0,0">
+    <DockPanel>
+     <TextBlock Name="InstalledVersion" DockPanel.Dock="Left" FontFamily="Consolas" Foreground="#C4C6C8" VerticalAlignment="Center" Margin="0,0,18,0"/>
+     <StackPanel Name="UpdateControls" Orientation="Horizontal" HorizontalAlignment="Right"/>
+    </DockPanel>
+   </Border>
    <ScrollViewer Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Name="Body" Margin="0,0,6,0"/>
    </ScrollViewer>

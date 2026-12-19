@@ -715,6 +715,12 @@ public partial class MainWindow : Window
     int settingsTab;
     void Preferences()
     {
+        InstalledVersion.Text = "Nexo Clips  ·  " + Local("Versión ", "Version ") + Updates.Current;
+        UpdateControls.Children.Clear();
+        updateLabel = Mono(updateText(), 12, dim);
+        reviewUpdate = Btn(Local("Ver actualización", "Review update"), () => { deferred = null; DrawUpdate(); });
+        UpdateControls.Children.Add(Line(updateLabel, reviewUpdate));
+        DrawUpdate();
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 0, 0, 14) };
         Body.Children.Add(tabs);
         string[] sections = ["General", Local("Atajos", "Shortcuts"), Local("Notificaciones", "Notifications"), "HUD", Local("Avanzado", "Advanced")];
@@ -734,10 +740,6 @@ public partial class MainWindow : Window
         if (settingsTab == 0)
         {
             Row(c, Local("Idioma", "Language"), Choice(new[] { "English", "Español" }, Spanish ? "Español" : "English", ChangeLanguage));
-            updateLabel = Mono(updateText(), 12, dim);
-            reviewUpdate = Btn(Local("Ver actualización", "Review update"), () => { deferred = null; DrawUpdate(); });
-            Row(c, Local("Actualizaciones", "Updates"), Line(updateLabel, reviewUpdate));
-            DrawUpdate();
             Row(c, Local("Carpeta de guardado", "Save folder"), Btn(Local("Cambiar carpeta", "Change folder"), ChooseFolder), cfg.Folder);
             Row(c, Local("Iniciar con Windows", "Start with Windows"), Flag(cfg.AutoStart, Login));
             Row(c, Local("Abrir en segundo plano", "Start in background"), Flag(cfg.StartHidden, x => { cfg.StartHidden = x; Commit(); }));

@@ -6,6 +6,17 @@ namespace NexoClips.Tests;
 
 public class Core
 {
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("General bug fixes", false)]
+    [InlineData("<!-- nexo-required:v8.0.0 -->", false)]
+    [InlineData("Example <!-- nexo-required:v9.0.0 -->", false)]
+    [InlineData("Notes\r\n<!-- nexo-required:v9.0.0 -->\r\n", true)]
+    public void UpdatePolicy(string body, bool required)
+    {
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(new { draft = false, prerelease = false, tag_name = "v9.0.0", body });
+        Assert.Equal(required, Updates.ParseRelease(json)!.Required);
+    }
     [Fact]
     public void UpdatesCheck()
     {

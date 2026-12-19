@@ -2,7 +2,7 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**[Download Nexo Clips 1.3.2 for Windows x64](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.2/NexoClips-Setup-1.3.2-win-x64.exe)** · [Release notes and checksums](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.2)
+**[Download Nexo Clips 1.3.3 for Windows x64](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.3/NexoClips-Setup-1.3.3-win-x64.exe)** · [Release notes and checksums](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.3)
 
 ![Capture studio showing a synthetic test signal](Estudio.png)
 
@@ -46,13 +46,18 @@ Discord uploads are optional. No webhook is preconfigured. Keep the URL private.
 
 ## Updates
 
-Nexo checks GitHub at startup and every six hours. Starting with 1.3.2, a banner shows the available version. Click **Update and restart** to download it or **Later** to keep working. Reopen a dismissed offer in **Settings → General → Review update**. Checking alone never downloads an installer or closes the app.
+The installed version appears at the bottom of every **Settings** tab, next to the update status. Nexo checks GitHub at startup and every six hours. Both update types wait for you to click **Update and restart** before downloading or installing anything.
+
+- **Optional** updates include **Later**. Use **Review update** at the bottom of Settings to reopen the offer.
+- **Required** updates keep the banner visible until you update. There is no **Later** button. Finish your current work and confirm when ready.
+
+Version 1.3.3 is a required release. Clients running 1.3.2 still show their existing **Later** button for this upgrade. Required banners are supported from 1.3.3 onward.
 
 Disable clips and finish playback, recording, exports and uploads before updating. Keep Nexo in the foreground during the download. If it becomes busy or loses focus, click the button again when ready. The updater verifies the ECDSA signature and SHA-256 checksum before launching Setup with a visible progress window.
 
-Versions 1.3.0 and 1.3.1 still use the previous automatic installer when upgrading to 1.3.2.
+Versions 1.3.0 and 1.3.1 still use the previous automatic installer when upgrading to 1.3.3.
 
-For manual installation, download only the setup executable. The accompanying `.sig` and `.sha256` files are for verification. The update signature is separate from Windows Authenticode. The 1.3.2 installer has no Authenticode certificate. Use Windows Installed apps to uninstall. Your media and preferences remain.
+For manual installation, download only the setup executable. The accompanying `.sig` and `.sha256` files are for verification. The update signature is separate from Windows Authenticode. The 1.3.3 installer has no Authenticode certificate. Use Windows Installed apps to uninstall. Your media and preferences remain.
 
 ## Development
 
@@ -66,6 +71,10 @@ dotnet build -c Release -p:QA=true
 The QA build supports `--test`, `--integration`, `--studio-test`, `--ui-test --sample`, `--source-test`, `--alert-test` and `--recovery-test`. Run them in that order on an interactive Windows desktop. They use synthetic media and temporary settings. Normal releases exclude these diagnostics.
 
 Run `./publish.ps1` with PowerShell 7 and Inno Setup 6 with Spanish language support installed. The script expects LICENSE in the FFmpeg distribution root and writes the installer and checksum to `dist`. The release account uses the existing CNG key `NexoClips.Release.v1` to sign updates. Only the public key is in the repository. Publish the installer, checksum and signature together under a matching version tag. Never commit signing credentials.
+
+### Marking a required release
+
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.3.3 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 ## License
 

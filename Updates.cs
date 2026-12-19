@@ -29,12 +29,24 @@ static class Updates
         key.ImportSubjectPublicKeyInfo(publicKey,out _);
         return key.VerifyData(Encoding.ASCII.GetBytes(version+":"+hash),signature,HashAlgorithmName.SHA256);
     }
-    internal static async Task<Version?> Check(CancellationToken token)
+    internal sealed record Release(Version Version, bool Required = false);
+
+    internal static Release? ParseRelease(JsonElement root)
     {
-        using var json=JsonDocument.Parse(await client.GetStringAsync(Latest,token));
-        var root=json.RootElement;
-        if(root.GetProperty("draft").GetBoolean()||root.GetProperty("prerelease").GetBoolean())return null;
-        return Newer(root.GetProperty("tag_name").GetString());
+        if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean()) return null;
+        var next = Newer(root.GetProperty("tag_name").GetString());
+        if (next == null) return null;
+        // Only an explicit standalone marker for this tag changes the default.
+        string marker = $"<!-- nexo-required:v{next} -->";
+        bool required = root.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String &&
+            body.GetString()!.Split('\n').Any(line => line.Trim() == marker);
+        return new Release(next, required);
+    }
+
+    internal static async Task<Release?> Check(CancellationToken token)
+    {
+        using var json = JsonDocument.Parse(await client.GetStringAsync(Latest, token));
+        return ParseRelease(json.RootElement);
     }
     internal static async Task<(string path, string digest)> Download(Version next, CancellationToken token)
     {
@@ -75,9 +87,11 @@ public partial class MainWindow
 {
     readonly CancellationTokenSource updates=new();
     TextBlock? updateLabel;
-    Func<string> updateText=()=>Local("Versión ", "Version ")+Updates.Current;
+    Func<string> updateText = () => "";
     Button? reviewUpdate;
-    Version? available, deferred;
+    Updates.Release? offer;
+    Version? deferred;
+    bool IsDeferred => offer is { Required: false } && offer.Version == deferred;
     bool checkingUpdates, installing;
 
     void SetUpdateText(Func<string> text)
@@ -86,33 +100,48 @@ public partial class MainWindow
         if (updateLabel != null) updateLabel.Text = text();
     }
 
-    void OfferUpdate(Version? version)
+    void OfferUpdate(Updates.Release? release)
     {
-        available = version;
-        SetUpdateText(version == null
-            ? () => Local("Al día · v", "Up to date · v") + Updates.Current
-            : () => Local("Disponible · v", "Available · v") + version);
+        offer = release;
+        if (release?.Required == true || release?.Version != deferred) deferred = null;
+        SetUpdateText(release == null
+            ? () => Local("Al día", "Up to date")
+            : () => (release.Required ? Local("Obligatoria · v", "Required · v") : Local("Disponible · v", "Available · v")) + release.Version);
         DrawUpdate();
     }
 
     void DrawUpdate()
     {
         if (reviewUpdate != null)
-            reviewUpdate.Visibility = available != null && available == deferred ? Visibility.Visible : Visibility.Collapsed;
+            reviewUpdate.Visibility = IsDeferred ? Visibility.Visible : Visibility.Collapsed;
         UpdateActions.Children.Clear();
-        UpdateBar.Visibility = available != null && available != deferred ? Visibility.Visible : Visibility.Collapsed;
-        if (UpdateBar.Visibility != Visibility.Visible) return;
+        UpdateBar.Visibility = offer != null && !IsDeferred ? Visibility.Visible : Visibility.Collapsed;
+        if (offer == null || IsDeferred) return;
         if (installing)
         {
             UpdateMessage.Text = updateText();
             return;
         }
-        UpdateMessage.Text = Local(
-            $"Nexo Clips {available} disponible. Al actualizar, Nexo descargará la versión, se cerrará y volverá a abrirse.",
-            $"Nexo Clips {available} is available. Updating will download the new version, close Nexo and reopen it.");
-        UpdateActions.Children.Add(Line(
-            Btn(Local("Más tarde", "Later"), () => { deferred = available; DrawUpdate(); }),
-            Btn(Local("Actualizar y reiniciar", "Update and restart"), () => _ = InstallUpdate(), true)));
+        var release = offer;
+        UpdateMessage.Text = (release.Required
+            ? Local($"Actualización obligatoria · Nexo Clips {release.Version}. ", $"Required update · Nexo Clips {release.Version}. ")
+            : Local($"Nexo Clips {release.Version} disponible. ", $"Nexo Clips {release.Version} is available. ")) +
+            Local("Al confirmar, Nexo descargará la actualización y se reiniciará.", "Confirm to download the update and restart Nexo.");
+        var confirm = Btn(Local("Actualizar y reiniciar", "Update and restart"), () =>
+        {
+            if (offer == release) _ = InstallUpdate();
+        }, true);
+        if (release.Required)
+        {
+            UpdateActions.Children.Add(confirm);
+            return;
+        }
+        UpdateActions.Children.Add(Line(Btn(Local("Más tarde", "Later"), () =>
+        {
+            if (offer != release || installing) return;
+            deferred = release.Version;
+            DrawUpdate();
+        }), confirm));
     }
 
     bool ReadyToUpdate() => IsVisible && IsActive && IsEnabled && !armed && movie == null &&
@@ -138,7 +167,7 @@ public partial class MainWindow
                 {
                     try
                     {
-                        if (available == null) SetUpdateText(() => Local("Buscando actualizaciones…", "Checking for updates…"));
+                        if (offer == null) SetUpdateText(() => Local("Buscando actualizaciones…", "Checking for updates…"));
                         var next = await Updates.Check(token);
                         if (!installing && !token.IsCancellationRequested) OfferUpdate(next);
                     }
@@ -146,7 +175,7 @@ public partial class MainWindow
                     {
                         if (token.IsCancellationRequested) return;
                         Log.Write("Update check", ex);
-                        if (available == null) SetUpdateText(() => Local("Se reintentará más tarde", "Will retry later"));
+                        if (offer == null) SetUpdateText(() => Local("Se reintentará más tarde", "Will retry later"));
                     }
                 }
                 await Task.Delay(TimeSpan.FromHours(6), token);
@@ -164,7 +193,8 @@ public partial class MainWindow
 
     async Task InstallUpdate()
     {
-        if (installing || available is not Version version || version == deferred) return;
+        if (installing || offer is not { } release || IsDeferred) return;
+        var version = release.Version;
         var token = updates.Token;
         string WaitMessage() => Local(
             "Para actualizar, desactiva los clips, cierra el reproductor y termina las tareas activas. Luego vuelve a pulsar Actualizar y reiniciar.",
@@ -188,7 +218,7 @@ public partial class MainWindow
             if (!ReadyToUpdate())
             {
                 installing = false;
-                OfferUpdate(version);
+                OfferUpdate(release);
                 UpdateMessage.Text = !IsVisible || !IsActive
                     ? Local("Descarga lista. Pulsa Actualizar y reiniciar cuando estés listo.", "Download ready. Click Update and restart when ready.")
                     : WaitMessage();
@@ -206,7 +236,7 @@ public partial class MainWindow
             if (token.IsCancellationRequested) return;
             Log.Write("Update", ex);
             installing = false;
-            OfferUpdate(version);
+            OfferUpdate(release);
             UpdateMessage.Text = Local("No se pudo actualizar. Puedes volver a intentarlo.", "Update failed. You can try again.");
         }
     }

@@ -80,7 +80,7 @@ public partial class MainWindow {
   Button ActionButton(string text)=>Children<Button>(UpdateActions).Single(b=>b.Content as string==text);
   int downloads=0;
   downloadUpdate=(_,_)=>{downloads++;throw new IOException("QA simulated download failure");};
-  var next=new Version(9,0,0);
+  var next=new Updates.Release(new Version(9,0,0));
   OfferUpdate(next);
   Click(ActionButton("Later"));
   OfferUpdate(next);
@@ -97,9 +97,29 @@ public partial class MainWindow {
   Click(ActionButton("Update and restart"));
   if(downloads!=1||installing||!UpdateBar.IsVisible)throw new Exception("Update retry");
   ChangeLanguage("Español");
-  Click(ActionButton("Más tarde"));
+  var staleLater=ActionButton("Más tarde");
+  Click(staleLater);
+  OfferUpdate(next with { Required=true });
+  Click(staleLater);
+  if(!UpdateBar.IsVisible || reviewUpdate!.IsVisible || Children<Button>(UpdateActions).Count()!=1 ||
+     downloads!=1 || !InstalledVersion.Text.Contains(Updates.Current.ToString()))throw new Exception("Required update was deferred");
+  Click(ActionButton("Actualizar y reiniciar"));
+  if(downloads!=2 || !UpdateBar.IsVisible || Children<Button>(UpdateActions).Count()!=1)
+   throw new Exception("Required update lost on retry");
   ChangeLanguage("English");
+  for(int tab=0;tab<5;tab++)
+  {
+   settingsTab=tab;ShowPage(5);
+   if(!SettingsFooter.IsVisible || !InstalledVersion.Text.EndsWith(Updates.Current.ToString()) ||
+      Children<Button>(UpdateActions).Count()!=1 || !UpdateMessage.Text.Contains("Required update"))
+    throw new Exception("Settings version or required prompt");
+  }
+  settingsTab=0;
+  OfferUpdate(new Updates.Release(new Version(9,0,1)));
+  Click(ActionButton("Later"));
+  if(UpdateBar.IsVisible || downloads!=2)throw new Exception("Optional release after required");
   OfferUpdate(null);
+  Log("Required update, explicit confirmation, failed retry and five settings footers OK");
   Log("Update consent, defer, review, busy, retry and Spanish buttons OK");
   ShowPage(4);
   foreach(string filter in new[]{"NVENC H.264*.mp4","NVENC HEVC*.mp4","CPU*.mkv"}){

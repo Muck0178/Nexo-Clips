@@ -92,6 +92,7 @@ public partial class MainWindow
         resetPreview = null;
         showingStudio = index == 0;
         page = index;
+        SettingsFooter.Visibility = index == 5 ? Visibility.Visible : Visibility.Collapsed;
         var titles = MainWindow.titles;
         Heading.Text = index == 0 ? Local("Estudio de captura", "Capture studio") : titles[index];
         Body.Children.Clear();
