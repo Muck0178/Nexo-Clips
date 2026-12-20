@@ -46,10 +46,7 @@ if($sign){Set-NexoSignature}else{
 }
 
 
-$project=([xml](Get-Content NexoClips.csproj -Raw)).Project.PropertyGroup
-$env:NEXO_APP_VERSION=$project.Version
-$env:NEXO_VERSION=$project.DistributionVersion
-if([version]$env:NEXO_VERSION -lt [version]$env:NEXO_APP_VERSION){throw 'Update the distribution version before packaging.'}
+$env:NEXO_VERSION=([xml](Get-Content NexoClips.csproj -Raw)).Project.PropertyGroup.Version
 $compiler=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
 if(!(Test-Path $compiler)){$compiler=(Get-Command ISCC.exe).Source}
 & $compiler /Q setup.iss

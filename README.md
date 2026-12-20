@@ -8,11 +8,9 @@ Save the last moments of a game, record a full session or take a region screensh
 
 **En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.6-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.3.5.1](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.6)
+[What's new in 1.3.6](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.6)
 
 ![Capture studio showing a synthetic test signal](Estudio.png)
-
-The app displays **1.3.5.1**. The installer and GitHub tag use **1.3.6** so earlier versions can detect this release.
 
 ## Install and choose a language
 
@@ -71,7 +69,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.3.5.1 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
+**1.3.6 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
 
 ## Development
 
@@ -86,7 +84,7 @@ The QA build supports `--test`, `--integration`, `--studio-test`, `--ui-test --s
 
 Run `./publish.ps1` with PowerShell 7 and Inno Setup 6 with Spanish language support installed. The script expects LICENSE in the FFmpeg distribution root and writes the installer and checksum to `dist`. The release account uses the existing CNG key `NexoClips.Release.v1` to sign updates. Only the public key is in the repository. Publish the installer, checksum and signature together under a matching version tag. Never commit signing credentials.
 
-Set the project’s DistributionVersion to the GitHub tag without its leading v. This is the version used in asset names and update signatures. Keep future distribution versions above 1.3.6. Release builds use an ignored local client identifier at `obj/report-client.key` for the report relay. Never put a Discord webhook there.
+Use the project version for the GitHub tag, installer name and update signature. Release builds use an ignored local client identifier at `obj/report-client.key` for the report relay. Never put a Discord webhook there.
 
 ### Marking a required release
 

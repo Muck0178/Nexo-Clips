@@ -1,5 +1,4 @@
-﻿#define AppVersion GetEnv("NEXO_APP_VERSION")
-#define DistributionVersion GetEnv("NEXO_VERSION")
+﻿#define AppVersion GetEnv("NEXO_VERSION")
 [Setup]
 AppId={{E03265CC-2369-4133-8AD7-969275B60FA4}
 AppName=Nexo Clips
@@ -17,7 +16,7 @@ WizardStyle=modern
 SetupIconFile=Nexo.ico
 UninstallDisplayIcon={app}\NexoClips.exe
 OutputDir=dist
-OutputBaseFilename=NexoClips-Setup-{#DistributionVersion}-win-x64
+OutputBaseFilename=NexoClips-Setup-{#AppVersion}-win-x64
 Compression=lzma2/fast
 SolidCompression=yes
 CloseApplications=yes
