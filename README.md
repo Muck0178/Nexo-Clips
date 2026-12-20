@@ -10,7 +10,16 @@ Save the last moments of a game, record a full session or take a region screensh
 
 [What's new in 1.3.6](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.6)
 
+[![Nexo Clips trailer - 1 HP, 1v3. Download the 30-second video.](Trailer.jpg)](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.6/Nexo-Clips-Trailer-1080p.mp4)
+
+[Download the full trailer](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.6/Nexo-Clips-Trailer-1080p.mp4) (MP4, 1080p, 30 seconds, 44 MB)
+
+<details>
+<summary>View the capture studio</summary>
+
 ![Capture studio showing a synthetic test signal](Estudio.png)
+
+</details>
 
 ## Install and choose a language
 
