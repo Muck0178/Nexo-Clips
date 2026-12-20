@@ -2,15 +2,17 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.3.5-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.5/NexoClips-Setup-1.3.5-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.3.6-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.6/NexoClips-Setup-1.3.6-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.5-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.6-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.3.5](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.5)
+[What's new in 1.3.5.1](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.6)
 
 ![Capture studio showing a synthetic test signal](Estudio.png)
+
+The app displays **1.3.5.1**. The installer and GitHub tag use **1.3.6** so earlier versions can detect this release.
 
 ## Install and choose a language
 
@@ -54,6 +56,12 @@ Preferences and logs are in `%LOCALAPPDATA%\NexoClips`.
 
 Discord uploads are optional. No webhook is preconfigured. Keep the URL private. Upload individual files from the player or enable specific categories under **Discord**. Check the screen and audio sources first and share only authorized content. Uploads use the Nexo Clips name and logo. A size limit creates a temporary compressed copy and leaves the original intact.
 
+## Report a bug
+
+Go to **Settings → Report a bug** and describe what happened. You may include your Discord username if you want a reply. Click **Send report** to share the message, optional username and app version with Nexo Clips support through a reporting service and Discord. Do not include private information. No media, logs or file paths are attached. On failure the text stays in memory for this session.
+
+Reporting is separate from your personal Discord media uploads. The support webhook is stored as a server-side secret. Local source builds without the release client configuration have sending disabled.
+
 ## Updates
 
 The installed version and **Check for updates** are at the bottom of Settings. Nexo checks GitHub before enabling the workspace and every six hours afterward. If the service is unreachable at startup, Nexo opens after a short timeout unless it has already detected a required update.
@@ -63,7 +71,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.3.5 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
+**1.3.5.1 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
 
 ## Development
 
@@ -78,9 +86,11 @@ The QA build supports `--test`, `--integration`, `--studio-test`, `--ui-test --s
 
 Run `./publish.ps1` with PowerShell 7 and Inno Setup 6 with Spanish language support installed. The script expects LICENSE in the FFmpeg distribution root and writes the installer and checksum to `dist`. The release account uses the existing CNG key `NexoClips.Release.v1` to sign updates. Only the public key is in the repository. Publish the installer, checksum and signature together under a matching version tag. Never commit signing credentials.
 
+Set the project’s DistributionVersion to the GitHub tag without its leading v. This is the version used in asset names and update signatures. Keep future distribution versions above 1.3.6. Release builds use an ignored local client identifier at `obj/report-client.key` for the report relay. Never put a Discord webhook there.
+
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.3.5 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.3.6 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

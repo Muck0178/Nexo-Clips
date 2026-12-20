@@ -3,7 +3,9 @@ Set-Location $PSScriptRoot
 $ff=(Get-Command ffmpeg.exe).Source
 $probe=(Get-Command ffprobe.exe).Source
 if(-not (ffmpeg -hide_banner -filters 2>&1 | Select-String gfxcapture)){throw "Falta gfxcapture"}
-dotnet publish NexoClips.csproj -p:QA=false -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -o obj/installer
+$reportClient=Test-Path -LiteralPath obj/report-client.key
+if(!$reportClient){Write-Warning 'No relay client configured. Bug reporting will be disabled.'}
+dotnet publish NexoClips.csproj "-p:ReportClient=$reportClient" -p:QA=false -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -o obj/installer
 if($LASTEXITCODE){throw "Error de publicación"}
 Copy-Item -LiteralPath $ff,$probe -Destination obj/installer
 Copy-Item (Join-Path (Split-Path (Split-Path $ff)) LICENSE) obj/installer/FFmpeg-LICENSE.txt
@@ -44,7 +46,10 @@ if($sign){Set-NexoSignature}else{
 }
 
 
-$env:NEXO_VERSION=([xml](Get-Content NexoClips.csproj -Raw)).Project.PropertyGroup.Version
+$project=([xml](Get-Content NexoClips.csproj -Raw)).Project.PropertyGroup
+$env:NEXO_APP_VERSION=$project.Version
+$env:NEXO_VERSION=$project.DistributionVersion
+if([version]$env:NEXO_VERSION -lt [version]$env:NEXO_APP_VERSION){throw 'Update the distribution version before packaging.'}
 $compiler=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
 if(!(Test-Path $compiler)){$compiler=(Get-Command ISCC.exe).Source}
 & $compiler /Q setup.iss

@@ -189,6 +189,11 @@ public partial class MainWindow : Window
                 EndMovie();
                 return;
             }
+            if (sendingReport && MessageBox.Show(this, Local("Hay un reporte en curso. ¿Salir de todas formas?", "A report is being sent. Quit anyway?"), "Nexo Clips", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
             if (pending > 0 && MessageBox.Show(Local("Hay envíos a Discord en curso. ¿Cancelarlos y salir?", "Discord uploads are in progress. Cancel them and quit?"), "Nexo Clips", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
             {
                 e.Cancel = true;
@@ -665,8 +670,9 @@ public partial class MainWindow : Window
    started=Environment.TickCount64;await Task.Delay(2600);
    Notice.Text=Local("Vista previa de prueba   /   Fuente sintética", "Test preview   /   Synthetic source");
   }
-  for(int i=0;i<titles.Length;i++){
-   ShowPage(i);
+  for(int i=0;i<=titles.Length;i++){
+   if(i==titles.Length) settingsTab=5;
+   ShowPage(i==titles.Length ? 5 : i);
    if(sample && i==0 && previewImage!=null && rec!=null) {previewImage.Source=await rec.Snapshot();previewPlaceholder!.Visibility=Visibility.Collapsed;}
    if(i is 0 or 4)await Task.Delay(1100);
    var root=(FrameworkElement)Content;
@@ -740,7 +746,7 @@ public partial class MainWindow : Window
         DrawUpdate();
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 0, 0, 14) };
         Body.Children.Add(tabs);
-        string[] sections = ["General", Local("Atajos", "Shortcuts"), Local("Notificaciones", "Notifications"), "HUD", Local("Avanzado", "Advanced")];
+        string[] sections = ["General", Local("Atajos", "Shortcuts"), Local("Notificaciones", "Notifications"), "HUD", Local("Avanzado", "Advanced"), Local("Reportar bug", "Report a bug")];
         for (int i = 0; i < sections.Length; i++)
         {
             int tab = i;
@@ -748,6 +754,7 @@ public partial class MainWindow : Window
             button.Margin = new(0, 0, 6, 0);
             tabs.Children.Add(button);
         }
+        if (settingsTab == 5) { ReportPanel(); return; }
         if (settingsTab is 2 or 3)
         {
             NotificationSettings(settingsTab == 3);

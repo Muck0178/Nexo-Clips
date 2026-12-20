@@ -196,8 +196,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Cambia el nombre de clips, grabaciones y fotos desde el lápiz de cada archivo.\n• Pulsa la lupa para buscar en toda la biblioteca.",
-                "• Rename clips, recordings and screenshots with the pencil beside each file.\n• Select the magnifying glass to search your entire library.");
+                "• Reporta errores desde Ajustes → Reportar bug.\n• Puedes incluir tu usuario de Discord para recibir una respuesta.",
+                "• Report issues from Settings → Report a bug.\n• Include your Discord username if you want a reply.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }
@@ -244,7 +244,7 @@ public partial class MainWindow
     async Task InstallUpdate()
     {
         if (installing || offer is not { } release || IsDeferred || startupCheck) return;
-        if (armed || movie != null || busy || finishing || selecting || pending != 0 || export != null || editing != 0 ||
+        if (armed || movie != null || busy || finishing || selecting || sendingReport || pending != 0 || export != null || editing != 0 ||
             !IsEnabled || (!release.Required && (player != null || welcome != 0)))
         {
             UpdateNotice(Local("Desactiva los clips y termina las grabaciones, la reproducción y las tareas pendientes. Después vuelve a confirmar.",

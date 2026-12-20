@@ -17,11 +17,16 @@ static class Updates
     {
         client.DefaultRequestHeaders.UserAgent.ParseAdd("NexoClips/1.3");
     }
-    internal static Version Current=>new(typeof(Updates).Assembly.GetName().Version!.ToString(3));
+    static readonly Version assemblyVersion = typeof(Updates).Assembly.GetName().Version!;
+    internal static Version Current => assemblyVersion.Revision == 0
+        ? new Version(assemblyVersion.ToString(3)) : assemblyVersion;
+    static readonly Version distribution = new(typeof(Updates).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+        .Cast<System.Reflection.AssemblyMetadataAttribute>().Single(a => a.Key == "DistributionVersion").Value!);
     internal static Version? Newer(string? tag)
     {
-        if(tag==null||!tag.StartsWith('v')||!Version.TryParse(tag[1..],out var v)||v.Build<0||v.Revision>=0||"v"+v!=tag)return null;
-        return v>Current?v:null;
+        if(tag==null||!tag.StartsWith('v')||!Version.TryParse(tag[1..],out var v)||v.Build<0||v.Revision==0||"v"+v!=tag)return null;
+        return v > Current && v > distribution ? v : null;
     }
     internal static bool Valid(string version,string hash,byte[] signature,byte[] publicKey)
     {

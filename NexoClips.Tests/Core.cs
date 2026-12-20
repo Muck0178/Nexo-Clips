@@ -41,6 +41,22 @@ public class Core
         await Assert.ThrowsAnyAsync<System.OperationCanceledException>(() => Updates.CopyDownload(input, output, 1, new Meter(), new System.Threading.CancellationToken(true)));
     }
     [Fact]
+    public void ReportFieldsAndVersionCompatibility()
+    {
+        Assert.Null(Updates.Newer("v1.3.6"));
+        Assert.NotNull(Updates.Newer("v1.3.6.1"));
+        Assert.NotNull(Updates.Newer("v1.3.7"));
+        Assert.Equal("1.3.5.1", Updates.Current.ToString());
+        using var doc = System.Text.Json.JsonDocument.Parse(BugReports.Payload("  demo ", "  Something broke  "));
+        var root = doc.RootElement;
+        Assert.Equal(3, root.EnumerateObject().Count());
+        Assert.Equal("demo", root.GetProperty("user").GetString());
+        Assert.Equal("Something broke", root.GetProperty("message").GetString());
+        Assert.Equal("1.3.5.1", root.GetProperty("version").GetString());
+        Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", "   "));
+        Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", new string('x', 1801)));
+    }
+    [Fact]
     public void UpdatesCheck()
     {
         Assert.Null(Updates.Newer("v1.0.0"));
