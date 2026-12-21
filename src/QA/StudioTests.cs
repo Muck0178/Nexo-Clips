@@ -42,12 +42,13 @@ static class StudioTests {
    MainWindow.DeleteLocal(disposable);
    if(File.Exists(disposable))throw new IOException("Delete failed");
    Log("Delete OK");
-   var p=new Profile{Seconds=2,Rate=4,Fps=30,Mic=50,Separate=true};
-   using var r=new Recorder(p with { Separate=false },true);
+   var p=new Profile{Seconds=2,Rate=4,Fps=30,Mic=50};
+   using var r=new Recorder(p,true);
    var m=new Recorder(p,true,destination:dir);
    await Task.Delay(4500);
    var movie=await m.Finish().WaitAsync(TimeSpan.FromSeconds(15));
    Log(movie);await CheckPackage(movie);
+   if(!await DeliveryCopy.Dual(movie,default)) throw new Exception("Missing recording track");
    foreach(int gain in new[]{0,50})Log("Cut "+gain+" "+await MainWindow.ExportCut(new FileInfo(movie),500,2000,gain,default));
    if(!File.Exists(movie))throw new IOException("Missing original");
    var frame=await r.Snapshot().WaitAsync(TimeSpan.FromSeconds(6));

@@ -46,7 +46,7 @@ public class Core
         Assert.Null(Updates.Newer("v1.3.6"));
         Assert.Null(Updates.Newer("v1.3.6.1"));
         Assert.NotNull(Updates.Newer("v9.0.0.1"));
-        Assert.Equal("1.3.8", Updates.Current.ToString());
+        Assert.Equal("1.3.9", Updates.Current.ToString());
         using var doc = System.Text.Json.JsonDocument.Parse(BugReports.Payload("  demo ", "  Something broke  "));
         var root = doc.RootElement;
         Assert.Equal(3, root.EnumerateObject().Count());
@@ -146,6 +146,7 @@ public class Core
             {
                 var source = Path.Combine(dir.FullName, oldName);
                 File.WriteAllText(source, "original");
+                LibraryService.SetFavorites([new FileInfo(source)], true);
                 var target = LibraryService.RenameMedia(new FileInfo(source), input);
                 Assert.False(File.Exists(source));
                 Assert.Equal(expected, Path.GetFileName(target));
@@ -153,6 +154,9 @@ public class Core
                 Config.Root = Path.Combine(dir.FullName, "other");
                 LibraryService.Category(new FileInfo("other.mp4"));
                 Config.Root = dir.FullName;
+                Assert.True(LibraryService.Favorite(new FileInfo(target)));
+                LibraryService.SetFavorites([new FileInfo(target)], false);
+                Assert.False(LibraryService.Favorite(new FileInfo(target)));
                 Assert.Equal(category, LibraryService.Category(new FileInfo(target)));
                 Assert.Contains(LibraryService.Files(dir.FullName, category), f => f.FullName == target);
             }

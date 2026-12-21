@@ -196,8 +196,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Clips con pistas de PC y micrófono independientes.\n• Ajusta los dos volúmenes en el editor.\n• Adjunta una imagen al reportar un error.",
-                "• Clips now separate PC and microphone audio.\n• Adjust both levels in the editor.\n• Attach a screenshot to a bug report.");
+                "• Favoritos y selección múltiple en Biblioteca.\n• Indicadores de clips y grabación lado a lado.\n• Pistas de audio independientes también en las grabaciones.",
+                "• Favorites and multi-select in Library.\n• Side-by-side replay and recording indicators.\n• Separate PC and microphone tracks for recordings too.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

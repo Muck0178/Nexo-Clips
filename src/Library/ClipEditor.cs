@@ -135,21 +135,24 @@ public partial class MainWindow
         micGain.ValueChanged += (_, _) => Sound();
         // VLC selects one audio stream per player. Only open an audio-only decoder
         // for two-track clips, and follow the main player's transport.
-        bool identified = false, running = false;
+        bool running = false;
+        void ShowDual()
+        {
+            dual = true;
+            audioName.Text = "PC";
+            System.Windows.Automation.AutomationProperties.SetName(gain, "PC");
+            micRow.Visibility = Visibility.Visible;
+        }
         long lastTime = -1;
         playback!.Tick += (_, _) =>
         {
             if (player != mp) return;
-            if (!identified && mp.Length > 0 && mp.AudioTrackCount > 1)
+            if (microphonePlayer == null && mp.Length > 0 && mp.AudioTrackCount > 1 && (dual || mp.AudioTrackCount >= 3))
             {
                 var tracks = mp.AudioTrackDescription.Where(t => t.Id >= 0).ToArray();
                 if (tracks.Length == 0 || mp.State is not (VLCState.Playing or VLCState.Paused)) return;
-                identified = true;
                 if (tracks.Length != 2) return;
-                dual = true;
-                audioName.Text = "PC";
-                System.Windows.Automation.AutomationProperties.SetName(gain, "PC");
-                micRow.Visibility = Visibility.Visible;
+                ShowDual();
                 mp.SetAudioTrack(tracks[0].Id);
                 using var audio = new Media(engine, file.FullName, FromType.FromPath);
                 audio.AddOption(":no-video");
@@ -255,6 +258,22 @@ public partial class MainWindow
         SizeChangedEventHandler resize = (_, _) => ResizeVideo();
         SizeChanged += resize;
         screen.Unloaded += (_, _) => SizeChanged -= resize;
+        async Task InspectAudio()
+        {
+            if (dual) return;
+            try
+            {
+                var raw = await DeliveryCopy.Tool("ffprobe.exe", updates.Token, "-v", "error", "-select_streams", "a",
+                    "-show_entries", "stream=index", "-of", "csv=p=0", file.FullName);
+                if (player != mp || dual || !panel.IsVisible) return;
+                int count = raw.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+                if (count == 2) ShowDual();
+                else if (count == 1) Tell(Local("Solo hay una pista. Para separar PC y micrófono, activa ambos en Audio antes de capturar.",
+                    "One audio track. Enable both PC and microphone in Audio before capturing to edit them separately."));
+                else if (count == 0) Tell(Local("Este video no contiene audio.", "This video has no audio."));
+            }
+            catch (Exception ex) { Log.Write("Audio tracks", ex); }
+        }
         edit.Click += (_, _) =>
         {
             if (panel.Visibility == Visibility.Visible)
@@ -282,6 +301,7 @@ public partial class MainWindow
             Refresh();
             Sound();
             Tell(Strings.Texto116);
+            _ = InspectAudio();
         };
         var listen = Btn(Strings.Texto117, () =>
         {
@@ -314,7 +334,7 @@ public partial class MainWindow
         var stop = Btn(Strings.Texto122, () => export?.Cancel());
         stop.Visibility = Visibility.Collapsed;
         bool fast = false;
-        var mode = Choice(new[] { "Preciso", "Corte rápido sin recodificar" }, "Preciso", v => { fast = v != "Preciso"; micGain.IsEnabled = gain.IsEnabled = !fast; if (fast) { gain.Value = micGain.Value = 100; Tell(Strings.Texto123); } }, 215);
+        var mode = Choice(new[] { "Preciso", "Corte rápido sin recodificar" }, "Preciso", v => { fast = v != "Preciso"; micGain.IsEnabled = gain.IsEnabled = !fast; if (fast) { gain.Value = micGain.Value = 100; Tell(Local("Elige Preciso para cambiar los volúmenes.", "Choose Precise to adjust audio levels.")); } }, 215);
         var bottom = Pair(Line(audioName, gain, pcValue, micRow, mode), Line(stop, write));
         bottom.Margin = new(0, 8, 0, 0);
         c.Children.Add(bottom);
@@ -364,6 +384,7 @@ public partial class MainWindow
             // A finished file stays a success even if refreshing the library fails.
             if (version == playerVersion && player == mp)
             {
+                favoritesOnly = false;
                 filter = "Todos";
                 sort = "Fecha";
                 searchText = "";

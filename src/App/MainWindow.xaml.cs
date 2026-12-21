@@ -636,10 +636,16 @@ public partial class MainWindow : Window
         else
         {
             DevicePanel(c, p);
-            Row(c, Local("Pistas separadas al grabar", "Separate recording tracks"), Flag(p.Separate, x => { p.Separate = x; Commit(); }), Local("Los clips siempre separan ambas fuentes activas.", "Clips always separate both active sources."));
             Row(c, Strings.Texto30, Choice(Enumerable.Range(-300, 601), p.OffsetMs, x => { p.OffsetMs = x; Commit(); }), Local("Valores positivos retrasan el audio.", "Positive values delay audio."));
             c = Card();
             c.Children.Add(T(Strings.Texto31, 16, "White", true));
+            var tracks = T("", 13, accent);
+            void TrackStatus() => tracks.Text = p.Mic > 0 && p.Desktop > 0
+                ? Local("2 pistas independientes · PC y micrófono", "2 separate tracks · PC and microphone")
+                : p.Mic > 0 ? Local("1 pista · Solo micrófono", "1 track · Microphone only")
+                : p.Desktop > 0 ? Local("1 pista · Micrófono apagado", "1 track · Microphone off") : Local("Sin audio", "Audio off");
+            TrackStatus();
+            c.Children.Add(tracks);
             foreach (bool mic in new[] { false, true })
             {
                 int v = mic ? p.Mic : p.Desktop;
@@ -653,6 +659,7 @@ public partial class MainWindow : Window
                         p.Mic = (int)slider.Value;
                     else
                         p.Desktop = (int)slider.Value;
+                    TrackStatus();
                     Commit();
                 }
                 slider.PreviewMouseLeftButtonUp += (_, _) => Apply();

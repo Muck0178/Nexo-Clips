@@ -50,6 +50,10 @@ public partial class MainWindow {
    cfg.Hud=style;
    foreach(int size in new[]{75,100,150}){
     cfg.HudSize=size;
+    indicator.RenderHud(cfg,display,true,"00:00:01","Game");
+    double single = indicator.Width;
+    indicator.RenderHud(cfg,display,true,"00:00:01","Game","00:01:20","Game");
+    if(indicator.Width < single*2 || indicator.Height>55) throw new Exception($"Combined HUD {style}/{size}: {single} to {indicator.Width} x {indicator.Height}");
     foreach(bool recording in new[]{true,false}){
      indicator.RenderHud(cfg,display,recording,"00:00:01",new string('x',250));
      if(indicator.IsActive||!indicator.IsVisible||indicator.Width<15||indicator.Width>550||indicator.Height>55)

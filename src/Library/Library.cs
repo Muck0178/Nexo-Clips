@@ -173,6 +173,7 @@ public partial class MainWindow
         if (MessageBox.Show(this, Local("¿Enviar ", "Send ") + f.Name + Local(" al canal configurado en Discord?", " to the configured Discord channel?"), Local("Compartir", "Share"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
             Upload(f.FullName);
     }
+    bool favoritesOnly;
     string filter = "Todos";
     void Recent(StackPanel list) => _ = SafeRun("Recent", () => RecentAsync(list));
     async Task RecentAsync(StackPanel list)
@@ -273,10 +274,12 @@ public partial class MainWindow
     async Task LibraryAsync()
     {
         var c = Card();
-        Row(c, Strings.Texto86, Line(Choice(new[] { "Todos", "Clips", "Grabaciones", "Fotos" }, filter, v => { filter = v; libraryPage = 0; ShowPage(4); }, 130), Btn(Strings.Texto87, () => ShowPage(4)), Btn(Strings.Texto68, () => Open(Directory.CreateDirectory(cfg.Folder).FullName), true)), cfg.Folder);
+        var favorites = Btn(Local("Favoritos", "Favorites"), () => { favoritesOnly = !favoritesOnly; libraryPage = 0; ShowPage(4); }, favoritesOnly);
+        Row(c, Strings.Texto86, Line(favorites, Choice(new[] { "Todos", "Clips", "Grabaciones", "Fotos" }, filter, v => { filter = v; libraryPage = 0; ShowPage(4); }, 130), Btn(Strings.Texto87, () => ShowPage(4)), Btn(Strings.Texto68, () => Open(Directory.CreateDirectory(cfg.Folder).FullName), true)), cfg.Folder);
         try
         {
-            var selected = new HashSet<string>();
+            var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool onlyStars = favoritesOnly;
             var search = librarySearch = new TextBox { Text = searchText, Width = 196, Foreground = Brushes.White, Background = ColorOf("#171819"), Padding = new(6), VerticalContentAlignment = VerticalAlignment.Center, BorderThickness = new(0), Height = 32 };
             var find = Btn("", () => { search.Focus(); search.SelectAll(); });
             find.ToolTip = Local("Buscar en la biblioteca", "Search library");
@@ -307,28 +310,36 @@ public partial class MainWindow
             };
             var erase = Btn(Local("Eliminar selección", "Delete selection"), () => { });
             erase.IsEnabled = false;
+            erase.Visibility = Visibility.Collapsed;
+            FileInfo[] visibleFiles = [];
             erase.Click += (_, _) =>
             {
                 if (MessageBox.Show(this, (Spanish ? $"¿Eliminar definitivamente {selected.Count} archivos? Esta acción no se puede deshacer." : $"Permanently delete {selected.Count} files? This cannot be undone."), Local("Biblioteca", "Library"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                     return;
                 try
                 {
-                    foreach (var path in selected)
+                    foreach (var entry in visibleFiles.Where(item => selected.Contains(item.FullName)))
+                    {
+                        var path = entry.FullName;
                         if (path != editingPath)
                         {
+                            var current = new FileInfo(path);
+                            if (!current.Exists || current.Length != entry.Length || current.LastWriteTimeUtc != entry.LastWriteTimeUtc)
+                                throw new IOException(Local("El archivo cambió. Actualiza la biblioteca.", "The file changed. Refresh the library."));
                             DeleteLocal(path);
                             library.Forget(new FileInfo(path));
                         }
+                    }
                 }
                 catch (Exception ex) { Log.Write("Borrado", ex); Tell(ex.Message); }
                 ShowPage(4);
             };
-            Row(c, Local("Nombre o juego", "Name or game"), Line(searchBox, clear, Choice(new[] { "Fecha", "Tamaño", "Juego" }, sort, x => { sort = x; libraryPage = 0; ShowPage(4); }, 110), erase));
+            Row(c, Local("Nombre o juego", "Name or game"), Line(searchBox, clear, Choice(new[] { "Fecha", "Tamaño", "Juego" }, sort, x => { sort = x; libraryPage = 0; ShowPage(4); }, 110)));
             int version = playerVersion;
             var (folder, category, query, ordering) = (cfg.Folder, filter, searchText, sort);
             var matches = await Task.Run(() =>
             {
-                var source = LibraryService.Files(folder, category, int.MaxValue).Where(f => f.Name.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase));
+                var source = LibraryService.Files(folder, category, int.MaxValue).Where(f => f.Name.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) && (!onlyStars || LibraryService.Favorite(f)));
                 return (ordering == "Tamaño" ? source.OrderByDescending(f => f.Length) : ordering == "Juego" ? source.OrderBy(f => f.Name.Replace("Grabación - ", "").Replace("Recording - ", "")) : source).ToArray();
             });
             if (playerVersion != version) return;
@@ -342,6 +353,58 @@ public partial class MainWindow
             int pages = Math.Max(1, (matches.Length + PageSize - 1) / PageSize);
             libraryPage = Math.Clamp(libraryPage, 0, pages - 1);
             var files = matches.Skip(libraryPage * PageSize).Take(PageSize).ToArray();
+            visibleFiles = files;
+            var tiles = new List<(Button check, Button star, Button tile, FileInfo file)>();
+            int anchor = -1;
+            var mark = Btn("", () => { });
+            var all = Btn("", () => { });
+            void UpdateSelection()
+            {
+                bool any = selected.Count > 0;
+                all.Content = any ? Local("Deseleccionar", "Clear selection") : Local("Seleccionar página", "Select page");
+                mark.Visibility = erase.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+                mark.Content = files.Any(f => selected.Contains(f.FullName) && !LibraryService.Favorite(f))
+                    ? Local("Añadir a favoritos", "Add to favorites") : Local("Quitar de favoritos", "Remove favorites");
+                erase.Content = Local("Eliminar", "Delete") + $" ({selected.Count})";
+                erase.IsEnabled = any;
+                foreach (var (check, star, tile, item) in tiles)
+                {
+                    bool chosen = selected.Contains(item.FullName);
+                    check.Content = Glyph(chosen ? "\uE73A" : "\uE739", 16, chosen ? accent : "White");
+                    tile.Background = ColorOf(chosen ? "#503C1B" : "#232527");
+                    bool on = LibraryService.Favorite(item);
+                    star.Content = Glyph(on ? "\uE735" : "\uE734", 16, on ? accent : "White");
+                    star.ToolTip = on ? Local("Quitar de favoritos", "Remove favorite") : Local("Añadir a favoritos", "Add favorite");
+                }
+            }
+            void FavoriteItems(FileInfo[] chosen)
+            {
+                try
+                {
+                    LibraryService.SetFavorites(chosen, chosen.Any(item => !LibraryService.Favorite(item)));
+                    if (onlyStars) ShowPage(4);
+                    else UpdateSelection();
+                }
+                catch (Exception ex) { Tell(ex.Message); }
+            }
+            void SelectTile(int index)
+            {
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && anchor >= 0)
+                {
+                    for (int i = Math.Min(anchor, index); i <= Math.Max(anchor, index); i++) selected.Add(files[i].FullName);
+                }
+                else if (!selected.Add(files[index].FullName)) selected.Remove(files[index].FullName);
+                anchor = index;
+                UpdateSelection();
+            }
+            mark.Click += (_, _) => FavoriteItems(files.Where(f => selected.Contains(f.FullName)).ToArray());
+            all.Click += (_, _) =>
+            {
+                if (selected.Count == 0) selected.UnionWith(files.Select(f => f.FullName));
+                else selected.Clear();
+                anchor = -1;
+                UpdateSelection();
+            };
             if (matches.Length > 0)
             {
                 var previous = Btn(Local("Anterior", "Previous"), () => { libraryPage--; ShowPage(4); });
@@ -351,12 +414,12 @@ public partial class MainWindow
                 var count = Mono($"{libraryPage * PageSize + 1}–{libraryPage * PageSize + files.Length} / {matches.Length}", 13, dim);
                 var controls = Line(previous, Mono($"{libraryPage + 1} / {pages}"), next);
                 controls.Visibility = pages > 1 ? Visibility.Visible : Visibility.Collapsed;
-                c.Children.Add(Pair(count, controls));
+                c.Children.Add(Pair(Line(count, all, mark, erase), controls));
             }
             if (files.Length == 0)
             {
                 var blank = Card();
-                blank.Children.Add(T(Strings.Texto88, 15, "White", true));
+                blank.Children.Add(T(onlyStars ? Local("No hay favoritos para este filtro.", "No favorites match this filter.") : Strings.Texto88, 15, "White", true));
                 return;
             }
             var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = Body.ActualWidth >= 740 ? 3 : 2 };
@@ -385,7 +448,12 @@ public partial class MainWindow
                 var info = Mono($"{f.LastWriteTime:dd/MM HH:mm}   ·   {weight}   ·   {f.Extension[1..].ToUpper()}", 12, dim);
                 info.Margin = new(5, 0, 40, 5);
                 card.Children.Add(info);
-                var button = Btn("", () => PlayClip(f));
+                int index = tiles.Count;
+                var button = Btn("", () =>
+                {
+                    if (selected.Count > 0 || (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0) SelectTile(index);
+                    else PlayClip(f);
+                });
                 button.Content = card;
                 button.ToolTip = f.Name;
                 button.Padding = new(8);
@@ -403,10 +471,20 @@ public partial class MainWindow
                 rename.VerticalAlignment = VerticalAlignment.Bottom;
                 rename.Margin = new(0, 0, 23, 29);
                 tile.Children.Add(rename);
-                var check = new CheckBox { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 20, 66, 0), ToolTip = Local("Seleccionar", "Select") };
-                check.Click += (_, _) => { if (check.IsChecked == true) selected.Add(f.FullName); else selected.Remove(f.FullName); erase.IsEnabled = selected.Count > 0;
-                    erase.Content = Local("Eliminar selección", "Delete selection") + (selected.Count > 0 ? $" ({selected.Count})" : ""); };
-                tile.Children.Add(check);
+                Button TileButton(int offset, Action action)
+                {
+                    var b = Btn("", action);
+                    b.HorizontalAlignment = HorizontalAlignment.Right;
+                    b.VerticalAlignment = VerticalAlignment.Top;
+                    b.Margin = new(0, 14, offset, 0);
+                    b.Padding = new(8);
+                    tile.Children.Add(b);
+                    return b;
+                }
+                var check = TileButton(100, () => SelectTile(index));
+                check.ToolTip = Local("Seleccionar", "Select") + " · " + f.Name;
+                var star = TileButton(62, () => FavoriteItems([f]));
+                tiles.Add((check, star, button, f));
                 if (Category(f) != "Fotos")
                 {
                     var length = Mono("", 12);
@@ -436,10 +514,12 @@ public partial class MainWindow
                 }
                 if (items.Count % 10 == 0)
                 {
+                    UpdateSelection();
                     await Dispatcher.Yield(DispatcherPriority.Background);
                     if (token.IsCancellationRequested) return;
                 }
             }
+            UpdateSelection();
             try
             {
                 await Task.WhenAll(items.Select(item => Preview(item.file, item.thumbnail, token)));

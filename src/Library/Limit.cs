@@ -22,7 +22,7 @@ public partial class MainWindow
         {
             if (excess <= 0)
                 break;
-            if (f.FullName == latest || f.FullName == editingPath)
+            if (f.FullName == latest || f.FullName == editingPath || LibraryService.Favorite(f))
                 continue;
             remove.Add(f);
             excess -= f.Length;

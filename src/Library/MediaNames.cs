@@ -7,7 +7,7 @@ sealed partial class LibraryService
 {
     // The original recorder encodes the type in the name. Keep only exceptions
     // locally, with size and timestamp to avoid misclassifying a replacement.
-    sealed record Kind(string Category, long Size, long Modified);
+    sealed record Kind(string Category, long Size, long Modified, bool Favorite = false);
     static readonly object namesLock = new();
     static string? loadedIndex;
     static Dictionary<string, Kind> kinds = new(StringComparer.OrdinalIgnoreCase);
@@ -45,6 +45,41 @@ sealed partial class LibraryService
             }
         }
         return DefaultCategory(file.Name);
+    }
+
+    internal static bool Favorite(FileInfo file)
+    {
+        lock (namesLock)
+        {
+            try { LoadKinds(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Log.Write("Favorites", e);
+                return false;
+            }
+            return kinds.TryGetValue(file.FullName, out var item) && item.Favorite &&
+                file.Exists && item.Size == file.Length && item.Modified == file.LastWriteTimeUtc.Ticks;
+        }
+    }
+
+    internal static void SetFavorites(IEnumerable<FileInfo> files, bool favorite)
+    {
+        lock (namesLock)
+        {
+            LoadKinds();
+            var next = new Dictionary<string, Kind>(kinds, StringComparer.OrdinalIgnoreCase);
+            foreach (var file in files)
+            {
+                var current = new FileInfo(file.FullName);
+                if (!current.Exists || current.Length != file.Length || current.LastWriteTimeUtc != file.LastWriteTimeUtc)
+                    throw new IOException(Local("Actualiza la biblioteca.", "Refresh the library."));
+                var category = Category(current);
+                if (favorite || (category != "Fotos" && category != DefaultCategory(file.Name)))
+                    next[file.FullName] = new Kind(category, file.Length, file.LastWriteTimeUtc.Ticks, favorite);
+                else next.Remove(file.FullName);
+            }
+            SaveKinds(next);
+        }
     }
 
     static void SaveKinds(Dictionary<string, Kind> next)
@@ -95,21 +130,16 @@ sealed partial class LibraryService
             if ((!path.Equals(source.FullName, StringComparison.OrdinalIgnoreCase) && File.Exists(path)) || Directory.Exists(path))
                 throw new IOException(Local("Ya existe un archivo con ese nombre.", "A file with that name already exists."));
 
-            if (ext.Equals(".png", StringComparison.OrdinalIgnoreCase))
-            {
-                File.Move(source.FullName, path);
-                return path;
-            }
-
             LoadKinds();
             string category = Category(current);
             var previous = kinds;
             var next = new Dictionary<string, Kind>(kinds, StringComparer.OrdinalIgnoreCase);
             bool changed = next.Remove(source.FullName);
             changed |= next.Remove(path);
-            if (DefaultCategory(name) != category)
+            bool favorite = Favorite(current);
+            if (favorite || (category != "Fotos" && DefaultCategory(name) != category))
             {
-                next[path] = new Kind(category, current.Length, current.LastWriteTimeUtc.Ticks);
+                next[path] = new Kind(category, current.Length, current.LastWriteTimeUtc.Ticks, favorite);
                 changed = true;
             }
             if (changed) SaveKinds(next);

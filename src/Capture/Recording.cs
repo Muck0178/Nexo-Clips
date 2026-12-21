@@ -32,10 +32,10 @@ partial class Recorder
             args += $"-f f32le -ar 48000 -ac {channels} -i \"{raw}\" ";
             graph += $"[{i + 1}:a]volume={volumes[i]}/100,apad[a{i}];";
         }
-        if (volumes.Length == 2 && p.Separate)
+        if (volumes.Length == 2)
             args += $"-filter_complex \"{graph.TrimEnd(';')}\" -map \"[a0]\" -map \"[a1]\" -metadata:s:a:0 title=PC -metadata:s:a:0 handler_name=PC -metadata:s:a:1 title=Mic -metadata:s:a:1 handler_name=Mic -disposition:a:0 default -disposition:a:1 0 -c:a aac -b:a 192k -shortest ";
         else if (volumes.Length > 0)
-            args += "-filter_complex \"" + graph + (volumes.Length == 2 ? "[a0][a1]amix=inputs=2:normalize=0" : "[a0]anull") + "\" -c:a aac -b:a 192k -shortest ";
+            args += "-filter_complex \"" + graph + "[a0]anull" + "\" -c:a aac -b:a 192k -shortest ";
         using var mux = Run(args + $"-map 0:v -c:v copy \"{tmp}\"", false);
         var error = await mux.StandardError.ReadToEndAsync();
         await mux.WaitForExitAsync();

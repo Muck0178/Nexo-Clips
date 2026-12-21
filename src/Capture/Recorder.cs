@@ -38,10 +38,6 @@ public record Profile
         get; set;
     }
     public string Container { get; set; } = "mp4";
-    public bool Separate
-    {
-        get; set;
-    }
     public int OffsetMs
     {
         get; set;
