@@ -92,7 +92,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.3.9 is optional.** Select **Update and restart** to install it or **Later** to defer. The in-app download progress and startup check are available from 1.3.4 onward.
+**1.3.9 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
 
 ## Development
 
