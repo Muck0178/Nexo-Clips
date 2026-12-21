@@ -59,7 +59,7 @@ public partial class MainWindow : Window
     }
     IntPtr hwnd;
     Button toggle = null!, save = null!, recordButton = null!, photoButton = null!;
-    TextBlock counter = null!, summary = null!, estimate = null!;
+    TextBlock summary = null!;
     long started;
     const string accent = "#F3B449", dim = "#B5B8BB";
     static readonly Dictionary<string, Brush> palette = new();
@@ -636,7 +636,7 @@ public partial class MainWindow : Window
         else
         {
             DevicePanel(c, p);
-            Row(c, Strings.Texto29, Flag(p.Separate, x => { p.Separate = x; Commit(); }), Local("Juego o sistema y micrófono en pistas independientes.", "Separate game or system and microphone tracks."));
+            Row(c, Local("Pistas separadas al grabar", "Separate recording tracks"), Flag(p.Separate, x => { p.Separate = x; Commit(); }), Local("Los clips siempre separan ambas fuentes activas.", "Clips always separate both active sources."));
             Row(c, Strings.Texto30, Choice(Enumerable.Range(-300, 601), p.OffsetMs, x => { p.OffsetMs = x; Commit(); }), Local("Valores positivos retrasan el audio.", "Positive values delay audio."));
             c = Card();
             c.Children.Add(T(Strings.Texto31, 16, "White", true));

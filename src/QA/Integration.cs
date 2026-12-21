@@ -231,6 +231,16 @@ public partial class MainWindow {
    Log("Editor "+Heading.Text);
    Log($"{filter} VLC {player?.State} {player?.Time} {player?.Hwnd} {Notice.Text}");
    if(player?.State!=LibVLCSharp.Shared.VLCState.Paused)throw new Exception("Editor did not open");
+   if(await DeliveryCopy.Dual(f.FullName,default)){
+    await Task.Delay(650);
+    var mix=Children<Slider>(Body).Where(x=>x.Maximum==200 && x.IsVisible).ToArray();
+    if(mix.Length!=2 || microphonePlayer==null || microphonePlayer.AudioTrack==player.AudioTrack)
+     throw new Exception($"Dual preview: sliders {mix.Length}, tracks {player.AudioTrack}/{microphonePlayer?.AudioTrack}");
+    mix[0].Value=25;
+    mix[1].Value=150;
+    Snapshot("audio-mix");
+    Log("Independent PC and mic controls OK");
+   }
    var level=Children<Slider>(Body).First(x=>x.Maximum==100);
    level.Value=51;
    playbackKey!(System.Windows.Input.Key.M);

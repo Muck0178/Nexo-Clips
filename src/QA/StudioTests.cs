@@ -32,13 +32,18 @@ static class StudioTests {
     img.Save(picture,System.Drawing.Imaging.ImageFormat.Png);
    }
    await CheckPackage(picture);Log("PNG ok");
+   var photo=ReportPhoto.Encode(picture);
+   if(ReportPhoto.Preview(photo).PixelWidth!=300)throw new InvalidDataException("Photo preview");
+   using var payload=System.Text.Json.JsonDocument.Parse(BugReports.Payload("","Test",photo));
+   if(!payload.RootElement.GetProperty("photo").GetBytesFromBase64().SequenceEqual(photo))throw new InvalidDataException("Photo upload");
+   Log("Photo encoding and draft OK");
    string disposable=Path.Combine(dir,"DeleteTest-"+Guid.NewGuid().ToString("N")+".png");
    File.Copy(picture,disposable);
    MainWindow.DeleteLocal(disposable);
    if(File.Exists(disposable))throw new IOException("Delete failed");
    Log("Delete OK");
    var p=new Profile{Seconds=2,Rate=4,Fps=30,Mic=50,Separate=true};
-   using var r=new Recorder(p,true);
+   using var r=new Recorder(p with { Separate=false },true);
    var m=new Recorder(p,true,destination:dir);
    await Task.Delay(4500);
    var movie=await m.Finish().WaitAsync(TimeSpan.FromSeconds(15));
@@ -49,6 +54,11 @@ static class StudioTests {
    Log("Snapshot "+frame.PixelWidth);
    var clip=await r.Save(dir);
    Log(clip);await CheckPackage(clip);
+   if(!await DeliveryCopy.Dual(clip,default))throw new InvalidDataException("Missing second track");
+   var tones=Path.Combine(dir,"tones.mp4");
+   await DeliveryCopy.Tool("ffmpeg.exe",default,"-y","-i",clip,"-f","lavfi","-i","sine=frequency=440:duration=3","-f","lavfi","-i","sine=frequency=880:duration=3","-map","0:v","-map","1:a","-map","2:a","-c:v","copy","-c:a","aac","-shortest",tones);
+   foreach(var (pc,mic) in new[]{(0,100),(100,0),(50,150)})
+    Log($"Mix {pc}/{mic} "+await MainWindow.ExportCut(new FileInfo(tones),100,1500,pc,default,microphone:mic));
    Log("3 multipart packages ok");
    var copyDir=Directory.CreateTempSubdirectory("NexoTestCopy-").FullName;
    try{

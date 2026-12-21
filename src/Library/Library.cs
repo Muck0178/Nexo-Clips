@@ -58,7 +58,7 @@ public partial class MainWindow
         }
         catch (Exception ex) { Log.Write("LibVLC", ex); }
     }
-    MediaPlayer? player;
+    MediaPlayer? player, microphonePlayer;
     VideoView? view;
     DispatcherTimer? playback;
     TextBox? librarySearch;
@@ -119,6 +119,12 @@ public partial class MainWindow
         previews = null;
         playback?.Stop();
         playback = null;
+        if (microphonePlayer is { } secondary)
+        {
+            microphonePlayer = null;
+            var prior = releasingPlayers;
+            releasingPlayers = Task.Run(() => ReleasePlayer(prior, secondary));
+        }
         var old = player;
         player = null;
         var screen = view;
@@ -544,7 +550,7 @@ public partial class MainWindow
             {
                 Interval = TimeSpan.FromMilliseconds(60)
             };
-            CutControls(file, mp, seek, volume, screen, edit);
+            CutControls(file, mp, seek, volume, screen, edit, engine);
             playback.Tick += (_, _) =>
             {
                 if (mp != player)

@@ -10,9 +10,9 @@ public partial class MainWindow
 {
     CancellationTokenSource? export;
     string? editingPath;
-    internal static async Task<string> ExportCut(FileInfo source, long start, long end, int volume, CancellationToken token, bool fast = false, bool cpu = false)
+    internal static async Task<string> ExportCut(FileInfo source, long start, long end, int volume, CancellationToken token, bool fast = false, bool cpu = false, int? microphone = null)
     {
-        if (start < 0 || end - start < 100 || volume < 0 || volume > 200)
+        if (start < 0 || end - start < 100 || volume < 0 || volume > 200 || microphone is < 0 or > 200)
             throw new ArgumentException(Local("Selecciona al menos 0,1 segundos.", "Select at least 0.1 seconds."));
         string prefix = Category(source) == "Grabaciones" ? Local("Grabación - ", "Recording - ") : "";
         string result = Path.Combine(source.DirectoryName!, prefix + (Spanish ? $"Edición {DateTime.Now:yyyy-MM-dd HH-mm-ss} " : $"Edit {DateTime.Now:yyyy-MM-dd HH-mm-ss} ") + Guid.NewGuid().ToString("N")[..6] + ".mp4");
@@ -39,7 +39,12 @@ public partial class MainWindow
             list[list.IndexOf("veryfast")] = "p4";
             list[list.IndexOf("-crf")] = "-cq";
         }
-        if (!fast && volume > 0)
+        if (!fast && microphone is int mic && (volume > 0 || mic > 0))
+        {
+            foreach (var arg in DeliveryCopy.Mix(volume, mic)) options.ArgumentList.Add(arg);
+            foreach (var arg in new[] { "-c:a", "aac", "-b:a", "192k" }) options.ArgumentList.Add(arg);
+        }
+        else if (!fast && volume > 0)
         {
             foreach (var arg in new[] { "-map", "0:a?", "-c:a", "aac", "-b:a", "192k", "-af", "volume=" + volume + "/100" })
                 options.ArgumentList.Add(arg);
@@ -56,7 +61,7 @@ public partial class MainWindow
             await task.WaitForExitAsync();
             token.ThrowIfCancellationRequested();
             if (task.ExitCode != 0 && !fast && !cpu)
-                return await ExportCut(source, start, end, volume, token, false, true);
+                return await ExportCut(source, start, end, volume, token, false, true, microphone);
             if (task.ExitCode != 0)
                 throw new IOException(errors);
             File.Move(temp, result);
@@ -64,7 +69,7 @@ public partial class MainWindow
         }
         finally { try { File.Delete(temp); } catch { } }
     }
-    void CutControls(FileInfo file, MediaPlayer mp, Slider seek, Slider volume, LibVLCSharp.WPF.VideoView screen, Button edit)
+    void CutControls(FileInfo file, MediaPlayer mp, Slider seek, Slider volume, LibVLCSharp.WPF.VideoView screen, Button edit, LibVLC engine)
     {
         var c = Card();
         var panel = (Border)c.Parent;
@@ -72,8 +77,20 @@ public partial class MainWindow
         long start = 0, end = 0;
         bool preview = false;
         var range = Mono("", 14, accent);
-        var gain = Choice(new[] { "Silencio", "25 %", "50 %", "75 %", "100 %", "125 %", "150 %" }, "100 %", _ => { }, 115);
-        int Gain() => new[] { 0, 25, 50, 75, 100, 125, 150 }[gain.SelectedIndex];
+        Slider Level() => new() { Minimum = 0, Maximum = 200, Value = 100, Width = 92,
+            VerticalAlignment = VerticalAlignment.Center, IsSnapToTickEnabled = true, TickFrequency = 1 };
+        var gain = Level();
+        var micGain = Level();
+        var audioName = T(Strings.Texto124, 13, dim);
+        var pcValue = Mono("100%", 12, accent);
+        var micValue = Mono("100%", 12, accent);
+        pcValue.Width = micValue.Width = 38;
+        System.Windows.Automation.AutomationProperties.SetName(gain, Strings.Texto124);
+        System.Windows.Automation.AutomationProperties.SetName(micGain, Local("Micrófono", "Microphone"));
+        var micRow = Line(T("Mic", 13, dim), micGain, micValue);
+        micRow.Visibility = Visibility.Collapsed;
+        bool dual = false;
+        int Gain() => (int)gain.Value;
         string Stamp(long ms) => TimeLabel(ms) + "." + (ms % 1000).ToString("000");
         var strip = new Canvas { Height = 32, Background = ColorOf("#121314"), Cursor = Cursors.Hand, ClipToBounds = true, Margin = new(0, 6, 0, 8) };
         var selection = new Border { Height = 32, Background = ColorOf("#63502D") };
@@ -107,10 +124,69 @@ public partial class MainWindow
         }
         void Sound()
         {
-            if (player == mp)
-                mp.Volume = (int)(volume.Value * (panel.IsVisible ? Gain() : 100) / 100);
+            if (player != mp) return;
+            pcValue.Text = $"{gain.Value:0}%";
+            micValue.Text = $"{micGain.Value:0}%";
+            mp.Volume = (int)(volume.Value * (panel.IsVisible ? gain.Value : 100) / 100);
+            if (microphonePlayer is { } voice)
+                voice.Volume = (int)(volume.Value * (panel.IsVisible ? micGain.Value : 100) / 100);
         }
-        gain.SelectionChanged += (_, _) => Sound();
+        gain.ValueChanged += (_, _) => Sound();
+        micGain.ValueChanged += (_, _) => Sound();
+        // VLC selects one audio stream per player. Only open an audio-only decoder
+        // for two-track clips, and follow the main player's transport.
+        bool identified = false, running = false;
+        long lastTime = -1;
+        playback!.Tick += (_, _) =>
+        {
+            if (player != mp) return;
+            if (!identified && mp.Length > 0 && mp.AudioTrackCount > 1)
+            {
+                var tracks = mp.AudioTrackDescription.Where(t => t.Id >= 0).ToArray();
+                if (tracks.Length == 0 || mp.State is not (VLCState.Playing or VLCState.Paused)) return;
+                identified = true;
+                if (tracks.Length != 2) return;
+                dual = true;
+                audioName.Text = "PC";
+                System.Windows.Automation.AutomationProperties.SetName(gain, "PC");
+                micRow.Visibility = Visibility.Visible;
+                mp.SetAudioTrack(tracks[0].Id);
+                using var audio = new Media(engine, file.FullName, FromType.FromPath);
+                audio.AddOption(":no-video");
+                audio.AddOption(":audio-track=1");
+                var second = microphonePlayer = new MediaPlayer(engine);
+                second.Volume = 0;
+                second.Play(audio);
+                running = true;
+            }
+            if (microphonePlayer is not { } voice) return;
+            if (voice.State is VLCState.Opening or VLCState.Buffering) return;
+            var current = mp.Time;
+            bool playing = mp.IsPlaying;
+            if (voice.State == VLCState.Ended)
+            {
+                if (playing && current < mp.Length - 250)
+                {
+                    voice.Play();
+                    running = true;
+                    lastTime = -1;
+                }
+                return;
+            }
+            if (lastTime < 0)
+            {
+                var tracks = voice.AudioTrackDescription.Where(t => t.Id >= 0).ToArray();
+                if (tracks.Length != 2) return;
+                if (voice.AudioTrack != tracks[1].Id) voice.SetAudioTrack(tracks[1].Id);
+                Sound();
+            }
+            if (running != playing || lastTime < 0 || current < lastTime ||
+                current - lastTime > 500 || Math.Abs(voice.Time - current) > 380)
+                voice.Time = Math.Max(0, current);
+            if (running != playing) voice.SetPause(!playing);
+            running = playing;
+            lastTime = current;
+        };
         volume.ValueChanged += (_, _) => Sound();
         void Scrub(double x)
         {
@@ -154,7 +230,7 @@ public partial class MainWindow
             preview = false;
             start = 0;
             end = mp.Length;
-            gain.SelectedIndex = 4;
+            gain.Value = micGain.Value = 100;
             Refresh();
             mp.Volume = (int)volume.Value;
         }
@@ -173,6 +249,12 @@ public partial class MainWindow
             preview = false;
             Refresh();
         }
+        void ResizeVideo() => screen.Height = panel.Visibility == Visibility.Visible
+            ? Math.Clamp(ActualHeight - 658, 104, 650)
+            : Math.Clamp(ActualHeight - 422, 200, 760);
+        SizeChangedEventHandler resize = (_, _) => ResizeVideo();
+        SizeChanged += resize;
+        screen.Unloaded += (_, _) => SizeChanged -= resize;
         edit.Click += (_, _) =>
         {
             if (panel.Visibility == Visibility.Visible)
@@ -180,9 +262,9 @@ public partial class MainWindow
                 panel.Visibility = Visibility.Collapsed;
                 edit.Content = Local("Editar", "Edit");
                 Heading.Text = Local("Vista previa", "Preview");
-                screen.Height = Math.Clamp(ActualHeight - 422, 200, 760);
+                ResizeVideo();
                 preview = false;
-                mp.Volume = (int)volume.Value;
+                Sound();
                 return;
             }
             if (mp.Length <= 0)
@@ -196,7 +278,7 @@ public partial class MainWindow
             panel.Visibility = Visibility.Visible;
             edit.Content = Local("Cerrar editor", "Close editor");
             Heading.Text = Local("Editar video", "Edit video");
-            screen.Height = Math.Clamp(ActualHeight - 592, 110, 650);
+            ResizeVideo();
             Refresh();
             Sound();
             Tell(Strings.Texto116);
@@ -232,8 +314,8 @@ public partial class MainWindow
         var stop = Btn(Strings.Texto122, () => export?.Cancel());
         stop.Visibility = Visibility.Collapsed;
         bool fast = false;
-        var mode = Choice(new[] { "Preciso", "Corte rápido sin recodificar" }, "Preciso", v => { fast = v != "Preciso"; gain.IsEnabled = !fast; if (fast) { gain.SelectedIndex = 4; Tell(Strings.Texto123); } }, 215);
-        var bottom = Pair(Line(T(Strings.Texto124, 13, dim), gain, mode), Line(stop, write));
+        var mode = Choice(new[] { "Preciso", "Corte rápido sin recodificar" }, "Preciso", v => { fast = v != "Preciso"; micGain.IsEnabled = gain.IsEnabled = !fast; if (fast) { gain.Value = micGain.Value = 100; Tell(Strings.Texto123); } }, 215);
+        var bottom = Pair(Line(audioName, gain, pcValue, micRow, mode), Line(stop, write));
         bottom.Margin = new(0, 8, 0, 0);
         c.Children.Add(bottom);
         write.Click += async (_, _) =>
@@ -250,7 +332,7 @@ public partial class MainWindow
             export = cancel;
             editingPath = file.FullName;
             stop.Visibility = Visibility.Visible;
-            strip.IsEnabled = controls.IsEnabled = gain.IsEnabled = mode.IsEnabled = edit.IsEnabled = write.IsEnabled = false;
+            strip.IsEnabled = controls.IsEnabled = micGain.IsEnabled = gain.IsEnabled = mode.IsEnabled = edit.IsEnabled = write.IsEnabled = false;
             write.Content = Local("Exportando…", "Exporting…");
             Tell(Strings.Texto126);
             string? saved = null;
@@ -258,9 +340,10 @@ public partial class MainWindow
             try
             {
                 int level = Gain();
+                int? mic = dual ? (int)micGain.Value : null;
                 long from = start, to = end;
                 bool copy = fast;
-                saved = await Task.Run(() => ExportCut(file, from, to, level, cancel.Token, copy));
+                saved = await Task.Run(() => ExportCut(file, from, to, level, cancel.Token, copy, microphone: mic));
             }
             catch (OperationCanceledException) { Tell(Strings.Texto128); }
             catch (Exception ex) { Log.Write("ClipEditor.cs", ex); Tell(Strings.Texto129 + ex.Message); }
@@ -272,7 +355,7 @@ public partial class MainWindow
                 {
                     stop.Visibility = Visibility.Collapsed;
                     strip.IsEnabled = controls.IsEnabled = mode.IsEnabled = edit.IsEnabled = write.IsEnabled = true;
-                    gain.IsEnabled = !fast;
+                    micGain.IsEnabled = gain.IsEnabled = !fast;
                     write.Content = Strings.Texto121;
                 }
             }

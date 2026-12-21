@@ -95,6 +95,15 @@ static class DeliveryService
                 path = await DeliveryCopy.Create(path, folder, budget, cancel, fluid);
             }
 
+            else if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) && await DeliveryCopy.Dual(path, cancel))
+            {
+                folder = Directory.CreateTempSubdirectory("NexoShare-").FullName;
+                var output = Path.Combine(folder, "shared.mp4");
+                await DeliveryCopy.Tool("ffmpeg.exe", cancel, ["-nostdin", "-v", "error", "-i", path,
+                    "-map", "0:v:0", .. DeliveryCopy.Mix(100, 100), "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", output]);
+                path = mb > 0 && new FileInfo(output).Length > budget
+                    ? await DeliveryCopy.Create(path, folder, budget, cancel, fluid) : output;
+            }
             string url = Read(secret);
             bool logo = await ApplyLogo(url, cancel);
             for (int attempt = 1; ; attempt++)

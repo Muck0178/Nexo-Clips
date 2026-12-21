@@ -568,10 +568,10 @@ partial class Recorder : IDisposable
                 idx++;
                 mix += $"[{idx}:a]volume={a.volume}/100[a{idx}];";
             }
-            if (idx == 2 && p.Separate)
-                args += $"-filter_complex \"{mix.TrimEnd(';')}\" -map \"[a1]\" -map \"[a2]\" -metadata:s:a:0 title=Juego -metadata:s:a:1 title=Mic -c:a aac -b:a 192k ";
+            if (idx == 2)
+                args += $"-filter_complex \"{mix.TrimEnd(';')}\" -map \"[a1]\" -map \"[a2]\" -metadata:s:a:0 title=PC -metadata:s:a:0 handler_name=PC -metadata:s:a:1 title=Mic -metadata:s:a:1 handler_name=Mic -disposition:a:0 default -disposition:a:1 0 -c:a aac -b:a 192k ";
             else if (idx > 0)
-                args += $"-filter_complex \"{mix}" + (idx == 2 ? "[a1][a2]amix=inputs=2:normalize=0" : "[a1]anull") + "\" -c:a aac -b:a 192k ";
+                args += $"-filter_complex \"{mix}[a1]anull\" -c:a aac -b:a 192k ";
             using (var f = File.Create(video))
             foreach (var part in parts)
                 await f.WriteAsync(part.bytes.AsMemory(0, part.size));

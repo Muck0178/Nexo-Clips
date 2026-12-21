@@ -36,19 +36,22 @@ internal static class BugReports
         System.Text.RegularExpressions.Regex.IsMatch(text, @"discord(?:app)?\.com/api/(?:v[0-9]+/)?webhooks/",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    internal static string Payload(string user, string message)
+    internal static string Payload(string user, string message, byte[]? photo = null)
     {
         if (message.Length > 1800 || string.IsNullOrWhiteSpace(message) || user.Length > 64 || user.Any(char.IsControl) || HasWebhook(message) || HasWebhook(user))
             throw new ArgumentException();
-        return JsonSerializer.Serialize(new { user = user.Trim(), message = message.Trim(), version = Updates.Current.ToString() });
+        if (photo is { Length: > 1572864 or 0 }) throw new ArgumentException();
+        var fields = new Dictionary<string, object> { ["user"] = user.Trim(), ["message"] = message.Trim(), ["version"] = Updates.Current.ToString() };
+        if (photo != null) fields["photo"] = photo;
+        return JsonSerializer.Serialize(fields);
     }
 
-    internal static async Task Send(string user, string message, CancellationToken token)
+    internal static async Task Send(string user, string message, CancellationToken token, byte[]? photo = null)
     {
         if (!Configured) throw new InvalidOperationException();
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
         request.Headers.Add("X-Nexo-Client", clientId);
-        request.Content = new StringContent(Payload(user, message), Encoding.UTF8, "application/json");
+        request.Content = new StringContent(Payload(user, message, photo), Encoding.UTF8, "application/json");
         using var response = await client.SendAsync(request, token);
         if (response.StatusCode != HttpStatusCode.OK) throw new HttpRequestException(null, null, response.StatusCode);
         using var result = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));

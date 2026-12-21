@@ -2,13 +2,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.3.7-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.7/NexoClips-Setup-1.3.7-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.3.8-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.8/NexoClips-Setup-1.3.8-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.7-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.8-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.3.7](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.7)
+[What's new in 1.3.8](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.8)
 
 ## Watch the trailer
 
@@ -47,13 +47,17 @@ Closing the main window keeps capture running in the system tray. Double-click t
 
 ## In-game HUD
 
-Open **Settings → HUD** to preview the replay and recording indicators side by side. The circular arrow means clips are enabled. The dot marks a manual recording. Choose a compact icon, an elapsed timer or the full view with the source. Size, opacity, corner and automatic dimming are adjustable. Studio shows available replay time as numbers. The trim timeline remains in the editor.
+Open **Settings → HUD** to preview the replay and recording indicators side by side. The circular arrow means clips are enabled. The dot marks a manual recording. Choose a compact icon, an elapsed timer or the full view with the source. Size, opacity, corner and automatic dimming are adjustable. Choose the clip length in Studio. The trim timeline remains in the editor.
 
 ## Profiles, audio and performance
 
 New game profiles inherit the current settings. General can detect registered games automatically. An explicitly selected game takes priority. Pinning a window locks capture to that window. Closing it stops the pinned capture.
 
-In **Audio**, select an output and microphone or use Windows defaults. Set a level to zero to mute it. On supported Windows versions, window capture isolates the selected process and its children. Separate tracks keep the microphone independent, although some players play only one track. Changing audio settings can restart the buffer.
+In **Audio**, select an output and microphone or use Windows defaults. Set a level to zero to mute it. On supported Windows versions, window capture isolates the selected process and its children. Changing audio settings can restart the buffer.
+
+With both sources enabled, new clips store PC audio and microphone audio on two separate tracks. Manual recordings have their own **Separate recording tracks** switch. Some external players play just the first track.
+
+In **Library → Edit**, adjust **PC** and **Mic** independently from 0% to 200%. The player volume sets your listening level only. **Precise** export mixes both tracks into one for playback anywhere, leaving the original untouched. **Fast trim** keeps the original tracks and disables level changes. Older clips with one mixed track have a single output control. Discord copies combine both tracks.
 
 The replay buffer uses RAM. Saving remuxes the video without re-encoding. The preview uses a separate 640 × 360 stream capped at 12 fps with no audio or temporary video files. It does not change the resolution, frame rate or bitrate of saved footage. Native resolution avoids CPU scaling. Hardware encoding requires compatible drivers. CPU H.264 is available without a dedicated encoder.
 
@@ -71,7 +75,9 @@ Discord uploads are optional. No webhook is preconfigured. Keep the URL private.
 
 ## Report a bug
 
-Open **Report a bug** in the main navigation. Choose the affected feature and describe what went wrong. You can add steps to reproduce the problem and a Discord username for follow-up. Your draft stays in memory while you switch tabs. Only **Send report** submits it. Leave out passwords, webhooks and private information. Click **Send report** to share the message, optional username and app version with Nexo Clips support through a reporting service and Discord. Do not include private information. No media, logs or file paths are attached. On failure the text stays in memory for this session.
+Open **Report a bug**, choose a category and describe the issue. Steps to reproduce it and a Discord username are optional. Use **Attach photo** for one PNG or JPEG up to 15 MB. Check the thumbnail and remove it if it contains private information. Nexo prepares a smaller JPEG without the original filename or metadata.
+
+**Send report** shares your text, app version and any selected image with Nexo Clips support on Discord. Logs and file paths are not attached. The draft stays in memory when you switch tabs or the request fails. Leave out passwords, webhooks and private details.
 
 Reporting is separate from your personal Discord media uploads. The support webhook is stored as a server-side secret. Local source builds without the release client configuration have sending disabled.
 
@@ -84,7 +90,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.3.7 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
+**1.3.8 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
 
 ## Development
 
@@ -107,7 +113,7 @@ Use the project version for the GitHub tag, installer name and update signature.
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.3.7 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.3.8 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

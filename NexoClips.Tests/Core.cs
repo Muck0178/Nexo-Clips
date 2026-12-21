@@ -46,7 +46,7 @@ public class Core
         Assert.Null(Updates.Newer("v1.3.6"));
         Assert.Null(Updates.Newer("v1.3.6.1"));
         Assert.NotNull(Updates.Newer("v9.0.0.1"));
-        Assert.Equal("1.3.7", Updates.Current.ToString());
+        Assert.Equal("1.3.8", Updates.Current.ToString());
         using var doc = System.Text.Json.JsonDocument.Parse(BugReports.Payload("  demo ", "  Something broke  "));
         var root = doc.RootElement;
         Assert.Equal(3, root.EnumerateObject().Count());
@@ -55,6 +55,16 @@ public class Core
         Assert.Equal(Updates.Current.ToString(), root.GetProperty("version").GetString());
         Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", "   "));
         Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", new string('x', 1801)));
+    }
+    [Fact]
+    public void PhotoAndAudio()
+    {
+        Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", "example", new byte[1572865]));
+        Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", "example", []));
+        var mix = DeliveryCopy.Mix(0, 150);
+        Assert.Contains("[0:a:0]volume=0/100", mix[1]);
+        Assert.Contains("[0:a:1]volume=150/100", mix[1]);
+        Assert.Equal("[out]", mix.Last());
     }
     [Fact]
     public void StructuredReport()

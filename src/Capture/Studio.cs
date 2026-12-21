@@ -54,9 +54,9 @@ public partial class MainWindow
         State.Text = movie != null ? "REC  " + movie.Elapsed.ToString(@"hh\:mm\:ss") : finishing ? Local("FINALIZANDO", "FINALIZING") : rec != null ? "CLIPS  ON" : armed && Environment.TickCount64 < retryAt ? Local("RECONECTANDO", "RECONNECTING") : armed ? Local("EN ESPERA", "STANDBY") : Local("INACTIVO", "IDLE");
         StateGlyph.Text = movie != null ? "\uE7C8" : rec != null ? "\uE777" : armed || finishing ? "\uE823" : "\uE71A";
         State.Foreground = ColorOf(armed || movie != null ? accent : dim);
-        Active.Text = movie != null ? "REC  " + movie.Elapsed.ToString(@"hh\:mm\:ss") + "   " + movieSource : $"CLIPS   {secs / 60:00}:{secs % 60:00} / {p.Seconds / 60:00}:{p.Seconds % 60:00}";
+        Active.Text = movie != null ? "REC  " + movie.Elapsed.ToString(@"hh\:mm\:ss") + "   " + movieSource : p.Name;
         Active.Foreground = State.Foreground;
-        Mode.Text = (rec != null ? Local("Clips activos", "Clips enabled") : armed ? Local("Esperando juego", "Waiting for game") : Local("Clips desactivados", "Clips disabled")) + "   /   " + p.Name;
+        Mode.Text = (rec != null ? Local("Clips activos", "Clips enabled") : armed ? Local("Esperando juego", "Waiting for game") : Local("Clips desactivados", "Clips disabled")) + (movie != null ? "   /   " + p.Name : "");
         Metrics.Text = $"{p.Codec}    {DisplayOption(p.Size)}    {p.Fps} FPS    {p.Rate} Mbps    {p.Container.ToUpperInvariant()}";
         Network.Text = pending > 0 ? (Spanish ? $"DISCORD   {pending} EN COLA" : $"DISCORD   {pending} QUEUED") : delivery != "" ? delivery : cfg.Webhook != "" && (cfg.SendMovies || cfg.SendPhotos || cfg.SendClips) ? "DISCORD   AUTO" : Local("SOLO LOCAL", "LOCAL ONLY");
         Network.Foreground = ColorOf(pending > 0 ? accent : dim);
@@ -75,11 +75,9 @@ public partial class MainWindow
         if (page != 0)
             return;
 
-        counter.Text = $"{secs / 60:00}:{secs % 60:00}";
         if (sourceHint != null)
             sourceHint.Text = pinned != null ? Local("Ventana fija manual", "Manually pinned window") : p.Exe != "" ? Current.Exe == "" ? Local("Ventana fija automática", "Automatically pinned window") : Local("Ventana fija", "Pinned window") : cfg.OnlyGames ? Local("Detección automática", "Automatic detection") : Local("Pantalla completa", "Full screen");
         summary.Text = pinned != null ? pinned.Title : p.Exe != "" ? p.Exe + ".exe" : cfg.OnlyGames ? Local("Solo juegos registrados", "Profiled games only") : "Monitor " + (p.Monitor + 1);
-        estimate.Text = $"{p.Seconds / 60:00}:{p.Seconds % 60:00}";
 
     }
     void ShowPage(int index)
@@ -190,11 +188,6 @@ public partial class MainWindow
         source.Children.Add(Line(Mono(Current.Desktop > 0 ? "Audio " + Current.Desktop + " %" : Local("Sin audio", "Audio off"), 12, dim), Mono(Current.Mic > 0 ? "Mic " + Current.Mic + " %" : Local("Mic apagado", "Mic off"), 12, dim), Btn(Strings.Texto31, () => ShowPage(2))));
         deck.Children.Add(PanelBox(source));
         var buffer = new StackPanel();
-        counter = Mono("", 24);
-        estimate = Mono("", 15, dim);
-        var times = Line(Glyph("\uE777", 16, accent), Section(Strings.Texto63), counter, Mono("/", 14, dim), estimate);
-        times.Margin = new(0, 0, 0, 8);
-        buffer.Children.Add(times);
         var durationProfile = cfg.Profiles.FirstOrDefault(x => x == Target()) ?? Current;
         buffer.Children.Add(Pair(Line(T(Strings.Texto64, 13, dim), Choice(new[] { 10, 15, 30, 45, 60, 90, 120, 180, 300 }, durationProfile.Seconds, x => { durationProfile.Seconds = x; Commit(); }, 76), Mono("s", 13, dim)), Current.Exe == "" && pinned == null ? Line(T(Strings.Texto65, 13, dim), Flag(cfg.OnlyGames, x => { cfg.OnlyGames = x; Commit(true); })) : T(Strings.Texto19, 13, dim)));
         var buf = PanelBox(buffer);

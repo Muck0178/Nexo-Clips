@@ -7,6 +7,7 @@ namespace NexoClips;
 public partial class MainWindow
 {
     string reportUser = "", reportMessage = "", reportSteps = "", reportStatus = "";
+    byte[]? reportPhoto;
     int reportArea;
     bool sendingReport;
     long reportCooldown;
@@ -76,10 +77,37 @@ public partial class MainWindow
         side.Children.Add(T(Local("Contacto", "Contact"), 16, "White", true));
         var user = Field(side, Local("Usuario de Discord (opcional)", "Discord username (optional)"), reportUser, 64, 36,
             Local("Para que podamos responderte", "Only if you want a reply"));
+        var photo = new Image { Width = 82, Height = 46, Stretch = Stretch.Uniform, Margin = new(8, 0, 0, 0) };
+        var attach = Btn("", () => { });
+        attach.IsEnabled = !sendingReport;
+        void ShowPhoto()
+        {
+            attach.Content = reportPhoto == null ? Local("Adjuntar foto", "Attach photo") : Local("Quitar foto", "Remove photo");
+            photo.Source = reportPhoto == null ? null : ReportPhoto.Preview(reportPhoto);
+            photo.Visibility = reportPhoto == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+        ShowPhoto();
+        attach.Click += (_, _) =>
+        {
+            if (sendingReport) return;
+            if (reportPhoto != null) reportPhoto = null;
+            else
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "PNG / JPEG|*.png;*.jpg;*.jpeg" };
+                if (dialog.ShowDialog(this) != true) return;
+                try { reportPhoto = ReportPhoto.Encode(dialog.FileName); }
+                catch { Tell(Local("Usa un PNG o JPG válido de hasta 15 MB.", "Choose a valid PNG or JPEG up to 15 MB.")); return; }
+            }
+            ShowPhoto();
+            EditDraft();
+        };
+        var attachment = Line(attach, photo);
+        attachment.Margin = new(0, 12, 0, 0);
+        side.Children.Add(attachment);
         side.Children.Add(new Border { Height = 1, Background = ColorOf("#414345"), Margin = new(0, 17, 0, 15) });
         side.Children.Add(Pair(T(Local("Datos enviados", "Report details"), 14, "White", true), Mono($"v{Updates.Current}", 13, accent)));
-        var note = T(Local("El equipo de Nexo Clips recibirá estos campos y la versión de la app en Discord. No se adjuntan archivos ni registros.",
-            "The Nexo Clips team will receive these fields and the app version in Discord. No files or logs are attached."), 13, dim);
+        var note = T(Local("El equipo de Nexo Clips recibirá estos campos y la versión de la app en Discord. Solo se adjunta la imagen que elijas.",
+            "The Nexo Clips team will receive these fields and the app version in Discord. Only the image you select is attached."), 13, dim);
         note.Margin = new(0, 9, 0, 10);
         side.Children.Add(note);
         side.Children.Add(T(Local("No incluyas contraseñas ni datos privados.", "Leave out passwords and private information."), 13, dim));
@@ -115,11 +143,12 @@ public partial class MainWindow
             reportStatus = "";
             send.Content = Local("Enviando…", "Sending…");
             user.IsReadOnly = message.IsReadOnly = steps.IsReadOnly = true;
-            area.IsEnabled = false;
+            attach.IsEnabled = area.IsEnabled = false;
             Refresh();
             try
             {
-                await BugReports.Send(reportUser.Trim(), BodyText(), updates.Token);
+                await BugReports.Send(reportUser.Trim(), BodyText(), updates.Token, reportPhoto);
+                reportPhoto = null;
                 reportUser = reportMessage = reportSteps = "";
                 reportArea = 0;
                 reportCooldown = Environment.TickCount64 + 30000;
