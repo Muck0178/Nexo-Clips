@@ -17,7 +17,7 @@ https://github.com/user-attachments/assets/596bf0a1-6d47-44cb-86d8-d9c16c26b198
 <details>
 <summary>View the capture studio</summary>
 
-![Capture studio showing a synthetic test signal](Estudio.png)
+![Capture studio showing a synthetic test signal](assets/Estudio.png)
 
 </details>
 
@@ -87,6 +87,10 @@ After confirmation, Nexo displays download progress, checks the signature and ch
 **1.3.7 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
 
 ## Development
+
+The Windows app lives in [src](src). Start with [App](src/App) for the main window, [Capture](src/Capture) for replay and recording, or [Library](src/Library) for playback and editing. [Notifications](src/Notifications) contains the HUD. [Assets](assets) holds the icon and images.
+
+Run the [unit tests](NexoClips.Tests) and build the [desktop QA checks](src/QA) from the repository root.
 
 Use Windows x64, the .NET 10 SDK, and FFmpeg full with gfxcapture, ddagrab and ffprobe on PATH. Per-process audio requires Windows 10 version 2004 or newer and compatible device support.
 
