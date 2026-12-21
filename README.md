@@ -1,10 +1,3 @@
-
-
-
-https://github.com/user-attachments/assets/51f95c01-0b05-4a6d-b675-a31feb23c739
-
-
-
 # Nexo Clips
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
@@ -17,9 +10,9 @@ Save the last moments of a game, record a full session or take a region screensh
 
 [What's new in 1.3.6](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.6)
 
-[![Nexo Clips trailer - 1 HP, 1v3. Download the 30-second video.](Trailer.jpg)](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.6/Nexo-Clips-Trailer-1080p.mp4)
+## Watch the trailer
 
-[Download the full trailer](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.6/Nexo-Clips-Trailer-1080p.mp4) (MP4, 1080p, 30 seconds, 44 MB)
+https://github.com/user-attachments/assets/596bf0a1-6d47-44cb-86d8-d9c16c26b198
 
 <details>
 <summary>View the capture studio</summary>
