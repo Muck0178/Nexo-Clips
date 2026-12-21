@@ -3,53 +3,94 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Screen = System.Windows.Forms.Screen;
+
 namespace NexoClips;
+
+// Shared by the in-game overlay and the two samples in Settings.
+sealed class CaptureBadge : Border
+{
+    readonly ScaleTransform scale = new(1, 1);
+    readonly TextBlock symbol = new() { FontFamily = new("Segoe MDL2 Assets"), FontSize = 15, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+    readonly TextBlock mode = new() { FontSize = 11, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBlock clock = new() { FontFamily = new("Consolas"), FontSize = 14, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 1, 10, 0) };
+    readonly TextBlock source = new() { MaxWidth = 168, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 11, 0) };
+    readonly Border extra = new() { BorderThickness = new(1, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+
+    public CaptureBadge()
+    {
+        LayoutTransform = scale;
+        BorderThickness = new(1);
+        CornerRadius = new(5);
+        var colors = new BrushConverter();
+        Brush BrushOf(string value) => (Brush)colors.ConvertFromString(value)!;
+        Background = BrushOf("#131518");
+        BorderBrush = BrushOf("#56595B");
+        mode.Foreground = symbol.Foreground = BrushOf("#FFBD51");
+        source.Foreground = BrushOf("#DCE0E4");
+        extra.Child = source;
+        extra.BorderBrush = BrushOf("#53565A");
+        var tag = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(7, 0, 7, 0) };
+        mode.Margin = new(5, 0, 1, 0);
+        tag.Children.Add(symbol);
+        tag.Children.Add(mode);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Height = 30 };
+        row.Children.Add(new Border { Background = BrushOf("#372B1D"), CornerRadius = new(4), Child = tag });
+        row.Children.Add(clock);
+        row.Children.Add(extra);
+        Child = row;
+    }
+
+    public void Display(Config cfg, bool recording, string elapsed, string detail, bool dimIcon = false)
+    {
+        bool minimal = cfg.Hud == "Discreto";
+        symbol.Text = recording ? "\uE7C8" : "\uE777";
+        symbol.Opacity = dimIcon ? .38 : 1;
+        mode.Text = recording ? "REC" : "CLIP";
+        mode.Visibility = clock.Visibility = minimal ? Visibility.Collapsed : Visibility.Visible;
+        if (!minimal) clock.Text = elapsed;
+        extra.Visibility = cfg.Hud == "Completo" && detail.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (extra.Visibility == Visibility.Visible) source.Text = detail;
+        double zoom = Math.Clamp(cfg.HudSize, 75, 150) / 100d;
+        if (scale.ScaleX != zoom) scale.ScaleX = scale.ScaleY = zoom;
+    }
+}
 
 sealed partial class ClipToast
 {
-    readonly TextBlock readout = new() { FontFamily = new("Consolas"), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
-    readonly Border dot = new() { Background = Paint("#F3B449"), CornerRadius = new(5), Width = 9, Height = 9 };
-    string lastMode = "";
+    CaptureBadge? badge;
+    (bool recording, string style, string source, string corner) lastMode;
     long changed;
-    public void RenderHud(Config cfg, Screen screen, string mode, string text)
+    public void RenderHud(Config cfg, Screen screen, bool recording, string elapsed, string source)
     {
         long now = Environment.TickCount64;
-        if (mode != lastMode)
+        var state = (recording, cfg.Hud, source, cfg.HudCorner);
+        if (!IsVisible || state != lastMode)
         {
             changed = now;
-            lastMode = mode;
+            lastMode = state;
         }
-        bool small = cfg.Hud == "Discreto";
-        if (shell.Child == null)
+        if (badge == null)
         {
-            var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-            line.Children.Add(dot);
-            line.Children.Add(readout);
-            shell.Child = line;
+            shell.Background = Brushes.Transparent;
+            shell.BorderThickness = new(0);
+            shell.Child = badge = new CaptureBadge();
         }
-        readout.Text = small ? "" : "  " + text;
-        double zoom = cfg.HudSize / 100d;
-        readout.FontSize = 13 * zoom;
-        readout.Measure(new Size(550, 60));
-        dot.Width = dot.Height = 9 * zoom;
-        dot.Opacity = cfg.Blink && (now / 500) % 2 == 0 ? .28 : 1;
-        Width = small ? 15 * zoom : Math.Min(590, readout.DesiredSize.Width + 34 * zoom);
-        Height = (small ? 15 : 30) * zoom;
-        shell.Background = small ? Brushes.Transparent : Paint("#191A1C");
-        shell.BorderThickness = new(0);
+        badge.Display(cfg, recording, elapsed, source, cfg.Blink && (now / 500) % 2 == 0);
+        badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Width = Math.Ceiling(badge.DesiredSize.Width);
+        Height = Math.Ceiling(badge.DesiredSize.Height);
         Opacity = Math.Clamp(cfg.HudOpacity / 100d, .3, 1) * (cfg.DimHud && now - changed > 10000 ? .45 : 1);
-        if (handle == 0)
-            new WindowInteropHelper(this).EnsureHandle();
+        if (handle == 0) new WindowInteropHelper(this).EnsureHandle();
         var area = screen.WorkingArea;
         double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        int w = (int)(Width * scale), h = (int)(Height * scale), gap = (int)(18 * scale);
+        int w = (int)Math.Ceiling(Width * scale), h = (int)Math.Ceiling(Height * scale), gap = (int)(18 * scale);
         int x = cfg.HudCorner.EndsWith("derecha") ? area.Right - w - gap : area.Left + gap;
         int y = cfg.HudCorner.StartsWith("Abajo") ? area.Bottom - h - gap : area.Top + gap;
-        if (!IsVisible)
-            Show();
+        if (!IsVisible) Show();
         SetWindowPos(handle, -1, x, y, w, h, 0x10);
     }
 }
+
 public partial class MainWindow
 {
     ClipToast? hud;
@@ -57,16 +98,14 @@ public partial class MainWindow
     {
         if (!BackgroundClose || cfg.Hud == "Desactivado" || movie == null && (rec == null || cfg.MovieOnly))
         {
-            if (hud?.IsVisible == true)
-                hud.Hide();
+            if (hud?.IsVisible == true) hud.Hide();
             return;
         }
         var screen = movieWindow != 0 && movie != null ? Screen.FromHandle(movieWindow) : tracked != 0 ? Screen.FromHandle(tracked) : captureScreen ?? Screen.FromHandle(hwnd);
-        var mode = movie == null ? "CLIP" : "REC";
         var elapsed = movie?.Elapsed ?? TimeSpan.FromMilliseconds(Math.Max(0, Environment.TickCount64 - started));
-        string text = mode + " " + elapsed.ToString(@"hh\:mm\:ss");
-        if (cfg.Hud == "Completo")
-            text += $"  {(movie != null ? movieSource : running?.Name)}  {Math.Min(running?.Seconds ?? 0, (int)(rec?.Duration ?? 0))}/{running?.Seconds ?? 0} s";
-        (hud ??= new()).RenderHud(cfg, screen, mode + cfg.Hud + running?.Name + cfg.HudCorner, text);
+        string detail = movie != null ? movieSource : running?.Name ?? "";
+        if (movie == null && cfg.Hud == "Completo" && running != null)
+            detail += $"  ·  {running.Seconds} s";
+        (hud ??= new()).RenderHud(cfg, screen, movie != null, elapsed.ToString(@"hh\:mm\:ss"), detail);
     }
 }

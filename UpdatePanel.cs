@@ -196,8 +196,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Reporta errores desde Ajustes → Reportar bug.\n• Puedes incluir tu usuario de Discord para recibir una respuesta.",
-                "• Report issues from Settings → Report a bug.\n• Include your Discord username if you want a reply.");
+                "• Nuevo HUD con vista previa en Ajustes.\n• El estudio muestra la duración sin la barra de progreso.\n• Reportar error tiene su propia pestaña y guarda el borrador durante la sesión.",
+                "• New in-game HUD with a preview in Settings.\n• Studio shows the replay duration without a progress bar.\n• Report a bug now has its own tab and keeps drafts during your session.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     readonly Config cfg = Config.Read();
     readonly Forms.NotifyIcon tray = new() { Text = "Nexo Clips", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) };
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    static string[] titles => [Local("Estudio", "Studio"), "Video", "Audio", Local("Perfiles", "Profiles"), Local("Biblioteca", "Library"), Local("Ajustes", "Settings"), "Discord"];
+    static string[] titles => [Local("Estudio", "Studio"), "Video", "Audio", Local("Perfiles", "Profiles"), Local("Biblioteca", "Library"), Local("Ajustes", "Settings"), "Discord", Local("Reportar error", "Report a bug")];
     int page;
     bool armed
     {
@@ -60,7 +60,6 @@ public partial class MainWindow : Window
     IntPtr hwnd;
     Button toggle = null!, save = null!, recordButton = null!, photoButton = null!;
     TextBlock counter = null!, summary = null!, estimate = null!;
-    Border fill = null!;
     long started;
     const string accent = "#F3B449", dim = "#B5B8BB";
     static readonly Dictionary<string, Brush> palette = new();
@@ -503,6 +502,11 @@ public partial class MainWindow : Window
         MonitorMovie();
         Detect();
         RefreshHud();
+        if (refreshReport != null)
+        {
+            refreshReport();
+            if (Environment.TickCount64 >= reportCooldown) refreshReport = null;
+        }
         SyncPreview();
         if (tracked != 0 && !StillOpen())
         {
@@ -671,7 +675,7 @@ public partial class MainWindow : Window
    Notice.Text=Local("Vista previa de prueba   /   Fuente sintética", "Test preview   /   Synthetic source");
   }
   for(int i=0;i<=titles.Length;i++){
-   if(i==titles.Length) settingsTab=5;
+   if(i==titles.Length){settingsTab=3;cfg.Hud="Completo";}
    ShowPage(i==titles.Length ? 5 : i);
    if(sample && i==0 && previewImage!=null && rec!=null) {previewImage.Source=await rec.Snapshot();previewPlaceholder!.Visibility=Visibility.Collapsed;}
    if(i is 0 or 4)await Task.Delay(1100);
@@ -746,7 +750,7 @@ public partial class MainWindow : Window
         DrawUpdate();
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 0, 0, 14) };
         Body.Children.Add(tabs);
-        string[] sections = ["General", Local("Atajos", "Shortcuts"), Local("Notificaciones", "Notifications"), "HUD", Local("Avanzado", "Advanced"), Local("Reportar bug", "Report a bug")];
+        string[] sections = ["General", Local("Atajos", "Shortcuts"), Local("Notificaciones", "Notifications"), "HUD", Local("Avanzado", "Advanced")];
         for (int i = 0; i < sections.Length; i++)
         {
             int tab = i;
@@ -754,7 +758,6 @@ public partial class MainWindow : Window
             button.Margin = new(0, 0, 6, 0);
             tabs.Children.Add(button);
         }
-        if (settingsTab == 5) { ReportPanel(); return; }
         if (settingsTab is 2 or 3)
         {
             NotificationSettings(settingsTab == 3);

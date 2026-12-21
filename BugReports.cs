@@ -24,9 +24,21 @@ internal static class BugReports
     }
     internal static bool Configured => clientId != null;
 
+    internal static string Compose(string area, string description, string steps, string stepsLabel)
+    {
+        string body = description.Trim();
+        if (!string.IsNullOrWhiteSpace(steps)) body += $"\n\n{stepsLabel}\n{steps.Trim()}";
+        if (body.Length == 0) return "";
+        return $"[{area}]\n{body}";
+    }
+
+    internal static bool HasWebhook(string text) =>
+        System.Text.RegularExpressions.Regex.IsMatch(text, @"discord(?:app)?\.com/api/(?:v[0-9]+/)?webhooks/",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     internal static string Payload(string user, string message)
     {
-        if (message.Length > 1800 || string.IsNullOrWhiteSpace(message) || user.Length > 64 || user.Any(char.IsControl))
+        if (message.Length > 1800 || string.IsNullOrWhiteSpace(message) || user.Length > 64 || user.Any(char.IsControl) || HasWebhook(message) || HasWebhook(user))
             throw new ArgumentException();
         return JsonSerializer.Serialize(new { user = user.Trim(), message = message.Trim(), version = Updates.Current.ToString() });
     }
@@ -38,7 +50,7 @@ internal static class BugReports
         request.Headers.Add("X-Nexo-Client", clientId);
         request.Content = new StringContent(Payload(user, message), Encoding.UTF8, "application/json");
         using var response = await client.SendAsync(request, token);
-        if (response.StatusCode != HttpStatusCode.OK) throw new HttpRequestException();
+        if (response.StatusCode != HttpStatusCode.OK) throw new HttpRequestException(null, null, response.StatusCode);
         using var result = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
         if (result.RootElement.GetProperty("status").GetString() != "sent") throw new InvalidDataException();
     }

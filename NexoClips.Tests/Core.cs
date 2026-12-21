@@ -44,17 +44,31 @@ public class Core
     public void ReportFieldsAndVersionCompatibility()
     {
         Assert.Null(Updates.Newer("v1.3.6"));
-        Assert.NotNull(Updates.Newer("v1.3.6.1"));
-        Assert.NotNull(Updates.Newer("v1.3.7"));
-        Assert.Equal("1.3.6", Updates.Current.ToString());
+        Assert.Null(Updates.Newer("v1.3.6.1"));
+        Assert.NotNull(Updates.Newer("v9.0.0.1"));
+        Assert.Equal("1.3.7", Updates.Current.ToString());
         using var doc = System.Text.Json.JsonDocument.Parse(BugReports.Payload("  demo ", "  Something broke  "));
         var root = doc.RootElement;
         Assert.Equal(3, root.EnumerateObject().Count());
         Assert.Equal("demo", root.GetProperty("user").GetString());
         Assert.Equal("Something broke", root.GetProperty("message").GetString());
-        Assert.Equal("1.3.6", root.GetProperty("version").GetString());
+        Assert.Equal(Updates.Current.ToString(), root.GetProperty("version").GetString());
         Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", "   "));
         Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", new string('x', 1801)));
+    }
+    [Fact]
+    public void StructuredReport()
+    {
+        Assert.Empty(BugReports.Compose("Audio", "  ", "", "Steps"));
+        Assert.Equal("[Audio]\nNo sound\n\nSteps\nOpen a clip",
+            BugReports.Compose("Audio", " No sound ", " Open a clip ", "Steps"));
+        Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", "https://ptb.discord.com/api/webhooks/example"));
+        Assert.Throws<System.ArgumentException>(() => BugReports.Payload("discordapp.com/api/v10/webhooks/example", "test"));
+        Assert.False(BugReports.HasWebhook("My Discord webhook failed"));
+        var full = BugReports.Compose("HUD", new string('a', 1794), "", "Steps");
+        Assert.Equal(1800, full.Length);
+        Assert.NotEmpty(BugReports.Payload("", full));
+        Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", full + "b"));
     }
     [Fact]
     public void UpdatesCheck()

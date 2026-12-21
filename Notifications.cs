@@ -217,9 +217,20 @@ public partial class MainWindow
             Row(h, Local("Indicador en pantalla", "On-screen indicator"), Choice(new[] { "Desactivado", "Discreto", "Normal", "Completo" }, cfg.Hud, v => { cfg.Hud = v; Commit(true); }));
             if (cfg.Hud != "Desactivado")
             {
+                var replaySample = new CaptureBadge();
+                var videoSample = new CaptureBadge();
+                void Preview()
+                {
+                    replaySample.Display(cfg, false, "00:00:28", $"General  ·  {Current.Seconds} s");
+                    videoSample.Display(cfg, true, "00:03:52", "General");
+                    replaySample.Opacity = videoSample.Opacity = Math.Clamp(cfg.HudOpacity / 100d, .3, 1);
+                }
+                Preview();
+                Row(h, Local("Vista previa", "Preview"), Line(replaySample, videoSample),
+                    Local("Clips a la izquierda, grabación a la derecha.", "Replay on the left, recording on the right."));
                 Row(h, Local("Esquina", "Corner"), Choice(new[] { "Arriba a la izquierda", "Arriba a la derecha", "Abajo a la izquierda", "Abajo a la derecha" }, cfg.HudCorner, v => { cfg.HudCorner = v; Commit(); }, 212));
-                Row(h, Local("Tamaño (%)", "Size (%)"), Choice(new[] { 75, 100, 125, 150 }, cfg.HudSize, v => { cfg.HudSize = v; Commit(); }));
-                Row(h, Local("Opacidad (%)", "Opacity (%)"), Choice(Enumerable.Range(30, 71), cfg.HudOpacity, v => { cfg.HudOpacity = v; Commit(); }));
+                Row(h, Local("Tamaño (%)", "Size (%)"), Choice(new[] { 75, 100, 125, 150 }, cfg.HudSize, v => { cfg.HudSize = v; Preview(); Commit(); }));
+                Row(h, Local("Opacidad (%)", "Opacity (%)"), Choice(Enumerable.Range(30, 71), cfg.HudOpacity, v => { cfg.HudOpacity = v; Preview(); Commit(); }));
                 Row(h, Local("Solo al grabar", "Only while recording"), Flag(cfg.MovieOnly, v => { cfg.MovieOnly = v; Commit(); }));
                 Row(h, Local("Atenuar tras 10 s", "Dim after 10 s"), Flag(cfg.DimHud, v => { cfg.DimHud = v; Commit(); }));
                 Row(h, Local("Parpadeo", "Blink"), Flag(cfg.Blink, v => { cfg.Blink = v; Commit(); }));

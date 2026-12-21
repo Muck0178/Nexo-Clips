@@ -150,6 +150,23 @@ public partial class MainWindow {
   }
   Log("Startup gate, blocked hotkeys, progress, cancellation, success dialog OK");
   settingsTab=0;
+  ShowPage(7);
+  if(SettingsFooter.IsVisible || Nav.Children.Count != 8 || Heading.Text!="Report a bug")throw new Exception("Report navigation");
+  var fields=Children<TextBox>(Body).ToArray();
+  fields[0].Text="Missing audio";fields[1].Text="Play a clip";fields[2].Text="demo";
+  ShowPage(5);ShowPage(7);
+  if(!Children<TextBox>(Body).Select(t=>t.Text).SequenceEqual(new[]{"Missing audio","Play a clip","demo"}))throw new Exception("Draft lost");
+  var submit=Children<Button>(Body).Single(b=>b.Content as string=="Send report");
+  if(submit.IsEnabled!=BugReports.Configured)throw new Exception("Report validation");
+  Children<TextBox>(Body).First().Text="discord.com/api/webhooks/example";
+  if(submit.IsEnabled)throw new Exception("Webhook pasted");
+  ChangeLanguage("Español");
+  ShowPage(7);
+  if(Heading.Text!="Reportar error" || !Children<Button>(Body).Any(b=>b.Content as string=="Enviar reporte"))throw new Exception("Spanish report page");
+  ChangeLanguage("English");
+  reportUser=reportMessage=reportSteps="";
+  ShowPage(5);
+  Log("Report navigation, draft persistence and webhook warning OK");
   OfferUpdate(new Updates.Release(new Version(9,0,1)));
   Click(ActionButton("Later"));
   if(UpdateBar.IsVisible || downloads!=3)throw new Exception("Optional release after required");

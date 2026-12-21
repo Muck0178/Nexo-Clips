@@ -67,7 +67,12 @@
      <Path Fill="#F2F2F2" Data="M0 22 L0 0 6 0 17 13 17 0 22 0 22 22 16 22 5 9 5 22 Z"/>
      <TextBlock Text="Nexo Clips" FontWeight="SemiBold" FontSize="17" Margin="10,0,0,0"/>
     </StackPanel>
-    <TextBlock Name="State" DockPanel.Dock="Right" VerticalAlignment="Center" FontFamily="Consolas" FontSize="13"/>
+    <Border DockPanel.Dock="Right" VerticalAlignment="Center" BorderThickness="1" BorderBrush="#44474B" CornerRadius="4" Padding="9,5" Background="#151719">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock Name="StateGlyph" VerticalAlignment="Center" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0" Foreground="{Binding Foreground, ElementName=State}"/>
+      <TextBlock Name="State" VerticalAlignment="Center" FontFamily="Consolas" FontSize="13"/>
+     </StackPanel>
+    </Border>
     <StackPanel Name="Nav" Orientation="Horizontal" VerticalAlignment="Stretch"/>
    </DockPanel>
   </Border>

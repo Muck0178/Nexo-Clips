@@ -47,8 +47,15 @@ public partial class MainWindow {
   checks.Add($"Queue={!toast.IsVisible}");
   var indicator=new ClipToast();
   foreach(var style in new[]{"Discreto","Normal","Completo"}){
-   cfg.Hud=style;indicator.RenderHud(cfg,display,"REC","REC 00:00:01");
-   if(indicator.IsActive||!indicator.IsVisible)throw new Exception(style);
+   cfg.Hud=style;
+   foreach(int size in new[]{75,100,150}){
+    cfg.HudSize=size;
+    foreach(bool recording in new[]{true,false}){
+     indicator.RenderHud(cfg,display,recording,"00:00:01",new string('x',250));
+     if(indicator.IsActive||!indicator.IsVisible||indicator.Width<15||indicator.Width>550||indicator.Height>55)
+      throw new Exception($"HUD {style}: {indicator.Width} x {indicator.Height}");
+    }
+   }
   }
   indicator.Close();checks.Add("HUD OK");
   File.WriteAllLines(Path.Combine(folder,"alerts.txt"),checks);

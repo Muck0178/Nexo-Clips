@@ -52,6 +52,7 @@ public partial class MainWindow
         var p = PreviewProfile() ?? Current;
         int secs = Math.Min(p.Seconds, (int)(rec?.Duration ?? 0));
         State.Text = movie != null ? "REC  " + movie.Elapsed.ToString(@"hh\:mm\:ss") : finishing ? Local("FINALIZANDO", "FINALIZING") : rec != null ? "CLIPS  ON" : armed && Environment.TickCount64 < retryAt ? Local("RECONECTANDO", "RECONNECTING") : armed ? Local("EN ESPERA", "STANDBY") : Local("INACTIVO", "IDLE");
+        StateGlyph.Text = movie != null ? "\uE7C8" : rec != null ? "\uE777" : armed || finishing ? "\uE823" : "\uE71A";
         State.Foreground = ColorOf(armed || movie != null ? accent : dim);
         Active.Text = movie != null ? "REC  " + movie.Elapsed.ToString(@"hh\:mm\:ss") + "   " + movieSource : $"CLIPS   {secs / 60:00}:{secs % 60:00} / {p.Seconds / 60:00}:{p.Seconds % 60:00}";
         Active.Foreground = State.Foreground;
@@ -79,7 +80,6 @@ public partial class MainWindow
             sourceHint.Text = pinned != null ? Local("Ventana fija manual", "Manually pinned window") : p.Exe != "" ? Current.Exe == "" ? Local("Ventana fija automática", "Automatically pinned window") : Local("Ventana fija", "Pinned window") : cfg.OnlyGames ? Local("Detección automática", "Automatic detection") : Local("Pantalla completa", "Full screen");
         summary.Text = pinned != null ? pinned.Title : p.Exe != "" ? p.Exe + ".exe" : cfg.OnlyGames ? Local("Solo juegos registrados", "Profiled games only") : "Monitor " + (p.Monitor + 1);
         estimate.Text = $"{p.Seconds / 60:00}:{p.Seconds % 60:00}";
-        ((ScaleTransform)fill.RenderTransform).ScaleX = (double)secs / p.Seconds;
 
     }
     void ShowPage(int index)
@@ -91,20 +91,30 @@ public partial class MainWindow
         previewPlaceholder = null;
         resetPreview = null;
         showingStudio = index == 0;
+        refreshReport = null;
         page = index;
         SettingsFooter.Visibility = index == 5 ? Visibility.Visible : Visibility.Collapsed;
+        Metrics.Visibility = index == 7 ? Visibility.Collapsed : Visibility.Visible;
         var titles = MainWindow.titles;
         Heading.Text = index == 0 ? Local("Estudio de captura", "Capture studio") : titles[index];
         Body.Children.Clear();
         Nav.Children.Clear();
         Scroll.ScrollToTop();
-        foreach (int k in new[] { 0, 4, 1, 2, 3, 5, 6 })
+        foreach (int k in new[] { 0, 4, 1, 2, 3, 5, 6, 7 })
         {
             var b = Btn(titles[k], () => ShowPage(k));
             b.Foreground = ColorOf(k == index ? "White" : dim);
-            b.Padding = new(14, 6, 14, 6);
+            if (k == 7)
+            {
+                var label = T(titles[k], 13, k == index ? "White" : dim, true);
+                var icon = Glyph("\uE7BA", 13, k == index ? accent : dim);
+                icon.Margin = new(0, 0, 6, 0);
+                b.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, label } };
+                System.Windows.Automation.AutomationProperties.SetName(b, titles[k]);
+            }
+            b.Padding = new(10, 6, 10, 6);
             b.VerticalAlignment = VerticalAlignment.Center;
-            b.Background = Brushes.Transparent;
+            b.Background = k == index ? ColorOf("#2C2D30") : Brushes.Transparent;
             Nav.Children.Add(new Border { BorderThickness = new(0, 0, 0, 2), BorderBrush = k == index ? ColorOf(accent) : Brushes.Transparent, Child = b });
         }
         if (index == 0)
@@ -117,8 +127,10 @@ public partial class MainWindow
             Library();
         else if (index == 5)
             Preferences();
-        else
+        else if (index == 6)
             DiscordPanel();
+        else
+            ReportPanel();
         Update();
         SyncPreview();
     }
@@ -180,15 +192,9 @@ public partial class MainWindow
         var buffer = new StackPanel();
         counter = Mono("", 24);
         estimate = Mono("", 15, dim);
-        buffer.Children.Add(Line(Section(Strings.Texto63), counter, Mono("/", 14, dim), estimate));
-        var track = new Grid { Height = 18, Margin = new(0, 11, 0, 10), Background = ColorOf("#393B3D") };
-        fill = new Border { Background = ColorOf(accent), RenderTransform = new ScaleTransform(0, 1) };
-        track.Children.Add(fill);
-        var ticks = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
-        for (int i = 0; i < 40; i++)
-            ticks.Children.Add(new Border { BorderBrush = ColorOf("#202123"), BorderThickness = new(0, 0, 1, 0) });
-        track.Children.Add(ticks);
-        buffer.Children.Add(track);
+        var times = Line(Glyph("\uE777", 16, accent), Section(Strings.Texto63), counter, Mono("/", 14, dim), estimate);
+        times.Margin = new(0, 0, 0, 8);
+        buffer.Children.Add(times);
         var durationProfile = cfg.Profiles.FirstOrDefault(x => x == Target()) ?? Current;
         buffer.Children.Add(Pair(Line(T(Strings.Texto64, 13, dim), Choice(new[] { 10, 15, 30, 45, 60, 90, 120, 180, 300 }, durationProfile.Seconds, x => { durationProfile.Seconds = x; Commit(); }, 76), Mono("s", 13, dim)), Current.Exe == "" && pinned == null ? Line(T(Strings.Texto65, 13, dim), Flag(cfg.OnlyGames, x => { cfg.OnlyGames = x; Commit(true); })) : T(Strings.Texto19, 13, dim)));
         var buf = PanelBox(buffer);

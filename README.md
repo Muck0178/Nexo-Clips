@@ -2,13 +2,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.3.6-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.6/NexoClips-Setup-1.3.6-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.3.7-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.7/NexoClips-Setup-1.3.7-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.6-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.7-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.3.6](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.6)
+[What's new in 1.3.7](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.7)
 
 ## Watch the trailer
 
@@ -45,6 +45,10 @@ Change shortcuts under **Settings → Shortcuts**. Choose a single key or a comb
 
 Closing the main window keeps capture running in the system tray. Double-click the tray icon to restore Nexo or choose **Quit** to exit.
 
+## In-game HUD
+
+Open **Settings → HUD** to preview the replay and recording indicators side by side. The circular arrow means clips are enabled. The dot marks a manual recording. Choose a compact icon, an elapsed timer or the full view with the source. Size, opacity, corner and automatic dimming are adjustable. Studio shows available replay time as numbers. The trim timeline remains in the editor.
+
 ## Profiles, audio and performance
 
 New game profiles inherit the current settings. General can detect registered games automatically. An explicitly selected game takes priority. Pinning a window locks capture to that window. Closing it stops the pinned capture.
@@ -57,7 +61,9 @@ The replay buffer uses RAM. Saving remuxes the video without re-encoding. The pr
 
 Media defaults to `Videos\Nexo Clips`. Change the folder under **Settings → General**. The library shows MP4, MKV and PNG files in pages of 48. Click the **magnifying glass** in Library to search across all pages. Results update as you type. Press **Esc** in the search field to clear it.
 
-Click the **pencil** beside a file name to rename the original on disk. Press **Enter** to save or **Esc** to cancel. The extension stays fixed and existing files are never overwritten. Nexo remembers which renamed videos are recordings on this PC.\n\nDuring playback, **Space** toggles pause, **← / →** jump five seconds, **M** toggles mute and **Esc** returns to the previous view. The player remembers your volume separately from capture levels.
+Click the **pencil** beside a file name to rename the original on disk. Press **Enter** to save or **Esc** to cancel. The extension stays fixed and existing files are never overwritten. Nexo remembers which renamed videos are recordings on this PC.
+
+During playback, **Space** toggles pause, **← / →** jump five seconds, **M** toggles mute and **Esc** returns to the previous view. The player remembers your volume separately from capture levels.
 
 Preferences and logs are in `%LOCALAPPDATA%\NexoClips`.
 
@@ -65,7 +71,7 @@ Discord uploads are optional. No webhook is preconfigured. Keep the URL private.
 
 ## Report a bug
 
-Go to **Settings → Report a bug** and describe what happened. You may include your Discord username if you want a reply. Click **Send report** to share the message, optional username and app version with Nexo Clips support through a reporting service and Discord. Do not include private information. No media, logs or file paths are attached. On failure the text stays in memory for this session.
+Open **Report a bug** in the main navigation. Choose the affected feature and describe what went wrong. You can add steps to reproduce the problem and a Discord username for follow-up. Your draft stays in memory while you switch tabs. Only **Send report** submits it. Leave out passwords, webhooks and private information. Click **Send report** to share the message, optional username and app version with Nexo Clips support through a reporting service and Discord. Do not include private information. No media, logs or file paths are attached. On failure the text stays in memory for this session.
 
 Reporting is separate from your personal Discord media uploads. The support webhook is stored as a server-side secret. Local source builds without the release client configuration have sending disabled.
 
@@ -78,7 +84,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.3.6 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
+**1.3.7 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
 
 ## Development
 
@@ -97,7 +103,7 @@ Use the project version for the GitHub tag, installer name and update signature.
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.3.6 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.3.7 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

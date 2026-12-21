@@ -6,73 +6,129 @@ namespace NexoClips;
 
 public partial class MainWindow
 {
-    string reportUser = "", reportMessage = "", reportStatus = "";
+    string reportUser = "", reportMessage = "", reportSteps = "", reportStatus = "";
+    int reportArea;
     bool sendingReport;
     long reportCooldown;
+    Action? refreshReport;
 
     void ReportPanel()
     {
-        var card = Card();
-        card.Children.Add(T(Local("Reportar bug", "Report a bug"), 16, "White", true));
-        var info = T(Local("El equipo de Nexo Clips recibirá este mensaje en Discord junto con la versión de la app. No incluyas contraseñas, webhooks ni datos privados.",
-            "The Nexo Clips team will receive your message and app version in Discord. Keep passwords, webhooks and private information out of your report."), 13, dim);
-        info.Margin = new(0, 4, 0, 10);
-        card.Children.Add(info);
-        TextBox Field(string title, string draft, int limit, bool multiline)
+        string[] areas = [Local("General", "General"), Local("Clips y atajos", "Clips and shortcuts"),
+            Local("Grabación", "Recording"), "HUD", "Audio", Local("Biblioteca", "Library"),
+            Local("Editor de video", "Video editor"), "Discord", Local("Actualizaciones", "Updates")];
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new() { Width = new GridLength(310) });
+        Body.Children.Add(grid);
+        StackPanel Column(int index)
         {
-            var label = T(title, 13, "White", true);
-            label.Margin = new(0, 4, 0, 5);
-            card.Children.Add(label);
+            var content = new StackPanel();
+            var panel = PanelBox(content);
+            panel.VerticalAlignment = VerticalAlignment.Top;
+            panel.Margin = new(index == 1 ? 14 : 0, 0, 0, 0);
+            Grid.SetColumn(panel, index);
+            grid.Children.Add(panel);
+            return content;
+        }
+        var form = Column(0);
+        var side = Column(1);
+        var area = Choice(areas, areas[reportArea], _ => { }, 218, false);
+        area.IsEnabled = !sendingReport;
+        form.Children.Add(Pair(T(Local("¿Dónde ocurrió?", "Where did it happen?"), 14, "White", true), area));
+
+        TextBox Field(StackPanel parent, string label, string draft, int limit, int height, string hint)
+        {
+            var title = T(label, 13, "White", true);
+            title.Margin = new(0, 14, 0, 5);
+            parent.Children.Add(title);
             var field = new TextBox
             {
-                Text = draft, MaxLength = limit, AcceptsReturn = multiline,
-                TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                Text = draft, MaxLength = limit, AcceptsReturn = height > 40, Height = height,
+                TextWrapping = height > 40 ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                VerticalScrollBarVisibility = height > 40 ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden,
                 Background = ColorOf("#151617"), Foreground = Brushes.White, CaretBrush = Brushes.White,
-                Padding = new(8), BorderBrush = ColorOf("#545556"), IsReadOnly = sendingReport,
-                Height = multiline ? 124 : 36, VerticalScrollBarVisibility = multiline ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden,
-                Margin = new(0, 0, 0, 8)
+                Padding = new(9, 7, 9, 7), BorderBrush = ColorOf("#545556"), IsReadOnly = sendingReport
             };
+            var prompt = T(hint, 13, "#A5A8AC");
+            prompt.VerticalAlignment = VerticalAlignment.Top;
+            prompt.Margin = new(12, 8, 12, 0);
+            prompt.IsHitTestVisible = false;
+            void UpdateHint() => prompt.Visibility = field.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateHint();
+            field.TextChanged += (_, _) => UpdateHint();
             field.IsKeyboardFocusedChanged += (_, _) => field.BorderBrush = ColorOf(field.IsKeyboardFocused ? accent : "#545556");
-            System.Windows.Automation.AutomationProperties.SetName(field, title);
-            card.Children.Add(field);
+            System.Windows.Automation.AutomationProperties.SetName(field, label);
+            parent.Children.Add(new Grid { Children = { field, prompt } });
             return field;
         }
-        var user = Field(Local("Usuario de Discord (opcional)", "Discord username (optional)"), reportUser, 64, false);
-        var message = Field(Local("¿Qué pasó y cómo podemos reproducirlo?", "What happened and how can we reproduce it?"), reportMessage, 1800, true);
+        var message = Field(form, Local("¿Qué pasó?", "What went wrong?"), reportMessage, 1800, 102,
+            Local("Describe qué esperabas y qué ocurrió en su lugar.", "Describe what you expected and what actually happened."));
+        var steps = Field(form, Local("Pasos para reproducirlo (opcional)", "Steps to reproduce (optional)"), reportSteps, 1800, 78,
+            Local("Ej. Abrí un clip, ajusté el inicio y pulsé Exportar copia.", "Example: I opened a clip, moved the start handle and clicked Export copy."));
         var count = Mono("", 12, dim);
-        var status = T(reportStatus, 13, accent);
         var send = Btn(sendingReport ? Local("Enviando…", "Sending…") : Local("Enviar reporte", "Send report"), () => { }, true);
+        var status = T("", 13, accent);
+        var actions = Pair(status, Line(count, send));
+        actions.Margin = new(0, 15, 0, 0);
+        form.Children.Add(actions);
+
+        side.Children.Add(T(Local("Contacto", "Contact"), 16, "White", true));
+        var user = Field(side, Local("Usuario de Discord (opcional)", "Discord username (optional)"), reportUser, 64, 36,
+            Local("Para que podamos responderte", "Only if you want a reply"));
+        side.Children.Add(new Border { Height = 1, Background = ColorOf("#414345"), Margin = new(0, 17, 0, 15) });
+        side.Children.Add(Pair(T(Local("Datos enviados", "Report details"), 14, "White", true), Mono($"v{Updates.Current}", 13, accent)));
+        var note = T(Local("El equipo de Nexo Clips recibirá estos campos y la versión de la app en Discord. No se adjuntan archivos ni registros.",
+            "The Nexo Clips team will receive these fields and the app version in Discord. No files or logs are attached."), 13, dim);
+        note.Margin = new(0, 9, 0, 10);
+        side.Children.Add(note);
+        side.Children.Add(T(Local("No incluyas contraseñas ni datos privados.", "Leave out passwords and private information."), 13, dim));
+        string BodyText() => BugReports.Compose(areas[reportArea], reportMessage, reportSteps, Local("Pasos", "Steps"));
         void Refresh()
         {
-            count.Text = $"{message.Text.Length} / 1800";
-            send.IsEnabled = !sendingReport && !string.IsNullOrWhiteSpace(message.Text) && BugReports.Configured;
+            string body = BodyText();
+            int wait = (int)Math.Max(0, (reportCooldown - Environment.TickCount64 + 999) / 1000);
+            count.Text = $"{body.Length} / 1800";
+            count.Foreground = ColorOf(body.Length > 1800 ? accent : dim);
+            bool privateUrl = BugReports.HasWebhook(body) || BugReports.HasWebhook(reportUser);
+            status.Text = !BugReports.Configured ? Local("Envío no configurado en esta compilación.", "Reporting is not configured in this build.")
+                : privateUrl ? Local("Quita el webhook antes de enviar.", "Remove the webhook before sending.")
+                : body.Length > 1800 ? Local("Acorta el reporte.", "Shorten the report.")
+                : reportStatus;
+            if (!sendingReport) send.Content = wait > 0 ? Local($"Espera {wait} s", $"Wait {wait} s") : Local("Enviar reporte", "Send report");
+            send.IsEnabled = !sendingReport && wait == 0 && body.Length is > 0 and <= 1800 &&
+                !string.IsNullOrWhiteSpace(reportMessage) && !privateUrl && BugReports.Configured;
         }
-        user.TextChanged += (_, _) => reportUser = user.Text;
-        message.TextChanged += (_, _) =>
+        void EditDraft()
         {
-            reportMessage = message.Text;
-            if (BugReports.Configured) status.Text = reportStatus = "";
+            reportStatus = "";
             Refresh();
-        };
+        }
+        user.TextChanged += (_, _) => { reportUser = user.Text; EditDraft(); };
+        message.TextChanged += (_, _) => { reportMessage = message.Text; EditDraft(); };
+        steps.TextChanged += (_, _) => { reportSteps = steps.Text; EditDraft(); };
+        area.SelectionChanged += (_, _) => { if (area.SelectedIndex >= 0) { reportArea = area.SelectedIndex; EditDraft(); } };
         send.Click += async (_, _) =>
         {
-            if (sendingReport || UpdateBlocked || !send.IsEnabled) return;
-            if (Environment.TickCount64 < reportCooldown)
-            {
-                status.Text = Local("Espera unos segundos antes de enviar otro reporte.", "Wait a few seconds before sending another report.");
-                return;
-            }
+            if (sendingReport || UpdateBlocked || !send.IsEnabled || Environment.TickCount64 < reportCooldown) return;
             sendingReport = true;
             reportStatus = "";
-            send.Content = status.Text = Local("Enviando…", "Sending…");
-            user.IsReadOnly = message.IsReadOnly = true;
+            send.Content = Local("Enviando…", "Sending…");
+            user.IsReadOnly = message.IsReadOnly = steps.IsReadOnly = true;
+            area.IsEnabled = false;
             Refresh();
             try
             {
-                await BugReports.Send(reportUser.Trim(), reportMessage.Trim(), updates.Token);
-                reportUser = reportMessage = "";
+                await BugReports.Send(reportUser.Trim(), BodyText(), updates.Token);
+                reportUser = reportMessage = reportSteps = "";
+                reportArea = 0;
                 reportCooldown = Environment.TickCount64 + 30000;
                 reportStatus = Local("Reporte enviado. Gracias.", "Report sent. Thank you.");
+            }
+            catch (System.Net.Http.HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            {
+                reportCooldown = Environment.TickCount64 + 30000;
+                reportStatus = Local("Demasiados envíos. Tu borrador sigue aquí.", "Too many reports. Your draft is safe.");
             }
             catch (Exception)
             {
@@ -85,13 +141,11 @@ public partial class MainWindow
                 if (!updates.IsCancellationRequested)
                 {
                     Tell(reportStatus);
-                    if (page == 5 && settingsTab == 5) ShowPage(5);
+                    if (page == 7) ShowPage(7);
                 }
             }
         };
-        if (!BugReports.Configured)
-            status.Text = Local("Envío no configurado en esta compilación.", "Reporting is not configured in this build.");
+        if (reportCooldown > Environment.TickCount64) refreshReport = Refresh;
         Refresh();
-        card.Children.Add(Pair(status, Line(count, send)));
     }
 }
