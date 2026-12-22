@@ -80,8 +80,10 @@ public partial class MainWindow
         summary.Text = pinned != null ? pinned.Title : p.Exe != "" ? p.Exe + ".exe" : cfg.OnlyGames ? Local("Solo juegos registrados", "Profiled games only") : "Monitor " + (p.Monitor + 1);
 
     }
-    void ShowPage(int index)
+    void ShowPage(int index, bool fromGuide = false)
     {
+        // Leaving onboarding manually must also leave its refresh path.
+        if (!fromGuide) welcome = 0;
         CancelKey();
         ClosePlayer();
         StopPreview();
@@ -185,7 +187,18 @@ public partial class MainWindow
         source.Children.Add(monitor);
         resetPreview = () => { image.Source = null; empty.Visibility = Visibility.Visible; };
         previewImage = image;
-        source.Children.Add(Line(Mono(Current.Desktop > 0 ? "Audio " + Current.Desktop + " %" : Local("Sin audio", "Audio off"), 12, dim), Mono(Current.Mic > 0 ? "Mic " + Current.Mic + " %" : Local("Mic apagado", "Mic off"), 12, dim), Btn(Strings.Texto31, () => ShowPage(2))));
+        string PreviewLabel() => cfg.ShowPreview ? Local("Ocultar vista previa", "Hide preview") : Local("Mostrar vista previa", "Show preview");
+        Button? togglePreview = null;
+        togglePreview = Btn(PreviewLabel(), () =>
+        {
+            cfg.ShowPreview = !cfg.ShowPreview;
+            togglePreview!.Content = PreviewLabel();
+            previewRetry = 0;
+            SyncPreview();
+            try { cfg.Write(); } catch (Exception ex) { Tell(ex.Message); }
+        });
+        togglePreview.ToolTip = Local("Solo afecta a la vista previa, no a la captura.", "Only affects the preview. Capture continues.");
+        source.Children.Add(Pair(Line(Mono(Current.Desktop > 0 ? "Audio " + Current.Desktop + " %" : Local("Sin audio", "Audio off"), 12, dim), Mono(Current.Mic > 0 ? "Mic " + Current.Mic + " %" : Local("Mic apagado", "Mic off"), 12, dim), Btn(Strings.Texto31, () => ShowPage(2))), togglePreview));
         deck.Children.Add(PanelBox(source));
         var buffer = new StackPanel();
         var durationProfile = cfg.Profiles.FirstOrDefault(x => x == Target()) ?? Current;

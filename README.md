@@ -2,13 +2,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.3.9-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.3.9/NexoClips-Setup-1.3.9-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.4.0-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.4.0/NexoClips-Setup-1.4.0-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.3.9-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.4.0-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.3.9](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.3.9)
+[What's new in 1.4.0](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.4.0)
 
 ## Watch the trailer
 
@@ -30,8 +30,8 @@ English is the default. Switch to Spanish in **Settings → General → Language
 ## Capture your first clip
 
 1. Open **Studio**. General shows the selected monitor. Choose **Pin window** for a specific window or create a game profile under **Profiles → Choose .exe**. Select the game executable itself instead of the launcher.
-2. Check the live preview. It runs only while Studio is in the foreground, even before you enable clips. A pinned window can be covered by other apps. A minimized game may stop producing frames. If you capture the monitor containing Nexo, you may see the window repeated in the preview.
-3. Choose the replay length and click **Enable clips**. Switch back to the game. Preview processing stops while replay capture and recording continue. Press **Ctrl + Shift + F8** to save the available footage.
+2. Check the live preview. The live preview stays on when you switch focus to a game. Use **Hide preview** or **Show preview** below the image. This setting is remembered and does not change capture. Minimizing Nexo, hiding it in the tray or leaving Studio suspends the preview. A pinned window can be covered by other apps. A minimized game may stop producing frames. If you capture the monitor containing Nexo, you may see the window repeated in the preview.
+3. Choose the replay length and click **Enable clips**. Switch back to the game. Press **Ctrl + Shift + F8** to save the available footage.
 4. Open **Library** to play a clip or choose **Edit**. Drag the trim handles, preview the selection and export a copy. Fast trim uses keyframes and preserves audio tracks. **Delete permanently** bypasses the Recycle Bin.
 
 | Action | Default shortcut |
@@ -92,7 +92,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.3.9 is required.** Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
+**1.4.0 is required.** This patch fixes timeline dragging, repeated five-second skips and seeking after playback ends. Studio can now stay live on a second display while you play. Leaving the setup guide no longer sends you back to it when you change settings. Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
 
 ## Development
 

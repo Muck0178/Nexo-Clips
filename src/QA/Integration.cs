@@ -15,36 +15,43 @@ public partial class MainWindow {
   win.Show();clock.Start();
   await Task.Delay(350);
   try{
-   using var r=new Recorder(new(){Exe="NexoClips",Name="WindowCheck",Seconds=3,Fps=30,Rate=4},window:new WindowInteropHelper(win).Handle,pid:Environment.ProcessId);
+   using var r=new Recorder(new(){Exe="NexoClips",Name="WindowCheck",Desktop=0,Seconds=3,Fps=30,Rate=4},window:new WindowInteropHelper(win).Handle,pid:Environment.ProcessId);
    await Task.Delay(1600);
    cfg.Folder=dir;ShowActivated=true;ShowInTaskbar=false;Left=60;Top=80;
+   // Finish loading the QA window before enabling the live preview.
    Show();
+   await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
    pinned=new(new WindowInteropHelper(win).Handle,Environment.ProcessId,"NexoClips",win.Title);
    BackgroundClose=true;
    try{
     ShowPage(0);Activate();
     await Task.Delay(600);
-    if(GetForegroundWindow()!=hwnd){
-     if(previewProcess!=null || previewImage?.Source!=null)throw new Exception("Background preview");
-     Log("Background preview stopped OK. Foreground preview SKIPPED because Windows kept another app in front.");
-    }else{
+    cfg.ShowPreview=true;SyncPreview();
     for(int i=0;i<50 && previewImage?.Source==null;i++) await Task.Delay(100);
     if(previewImage?.Source is not System.Windows.Media.Imaging.WriteableBitmap frame) throw new Exception($"Missing preview. Focus={IsActive} foreground={GetForegroundWindow()==hwnd} unavailable={GetForegroundWindow()==0} visible={IsVisible} source={previewSource} video={r.Duration} err={r.Error}");
     var pixel=new byte[4];
     frame.CopyPixels(new Int32Rect(320,180,1,1),pixel,4,0);
     if(pixel[0]<120 || pixel[2]<80 || pixel[1]>150) throw new Exception("Wrong preview");
     win.Activate();await Task.Delay(300);
-    if(previewProcess!=null || previewImage.Source!=null)throw new Exception("Preview still running in background");
+    if(previewProcess==null || previewImage.Source==null)throw new Exception("Background preview stopped");
+    Click(Children<Button>(Body).Single(b=>b.Content as string==Local("Ocultar vista previa","Hide preview")));
+    if(previewProcess!=null || previewImage.Source!=null || Config.Read().ShowPreview)throw new Exception("Preview toggle");
+    Click(Children<Button>(Body).Single(b=>b.Content as string==Local("Mostrar vista previa","Show preview")));
+    if(!Config.Read().ShowPreview)throw new Exception("Preview preference");
     Activate();
     for(int i=0;i<50 && previewImage.Source==null;i++) await Task.Delay(100);
     if(previewImage.Source==null)throw new Exception("Preview did not resume");
+    WindowState=WindowState.Minimized;
+    await Task.Delay(150);
+    if(previewProcess!=null || previewImage.Source!=null)throw new Exception("Hidden preview still running");
+    Restore();
+    await Task.Delay(200);
     ShowPage(5);
     if(previewProcess!=null)throw new Exception("Preview still running outside Studio");
-    Log("Pinned preview, focus stop, resume and page stop OK");
-    }
+    Log("Pinned preview, background, toggle, resume and page stop OK");
    }finally{BackgroundClose=false;pinned=null;ShowPage(4);}
    ChangeLanguage("Español");
-   if(Heading.Text!="Biblioteca" || Config.Read().Language!="es")throw new Exception("Spanish");
+   if(Heading.Text!="Biblioteca" || Config.Read().Language!="es")throw new Exception($"Spanish page={page}, header={Heading.Text}, welcome={welcome}, saved={Config.Read().Language}");
    ChangeLanguage("English");
    if(Heading.Text!="Library" || Config.Read().Language!="en")throw new Exception("English");
    Log("Language switch OK");
@@ -263,6 +270,24 @@ public partial class MainWindow {
    playbackKey!(System.Windows.Input.Key.M);
    if(level.Value!=51 || cfg.PlaybackVolume!=51)throw new Exception("Restore playback level");
    var seek=Children<Slider>(Body).First(x=>x.Maximum==1000);
+   if(player.Length>12000 && f.Name=="NVENC H.264 synthetic.mp4"){
+    playbackKey!(System.Windows.Input.Key.Right);
+    playbackKey!(System.Windows.Input.Key.Right);
+    await Task.Delay(800);
+    if(Math.Abs(player.Time-10000)>750)throw new Exception("Two skips: "+player.Time);
+    playbackKey!(System.Windows.Input.Key.Left);
+    await Task.Delay(800);
+    if(Math.Abs(player.Time-5000)>750)throw new Exception("Rewind: "+player.Time);
+    player.Time=player.Length-550;
+    player.SetPause(false);
+    for(int i=0;i<60 && player.State!=LibVLCSharp.Shared.VLCState.Ended;i++)await Task.Delay(50);
+    if(player.State!=LibVLCSharp.Shared.VLCState.Ended)throw new Exception("Missing EOF");
+    playbackKey!(System.Windows.Input.Key.Left);
+    await Task.Delay(1200);
+    if(player.State!=LibVLCSharp.Shared.VLCState.Paused || Math.Abs(player.Length-5000-player.Time)>750)
+     throw new Exception($"Seek after EOF: {player.State} {player.Time}/{player.Length}");
+    Log("Repeated skips, rewind and paused seek after EOF OK");
+   }
    seek.Value=200;
    Click(Children<Button>(Body).Single(x=>x.Content as string==Strings.Texto118));
    seek.Value=800;

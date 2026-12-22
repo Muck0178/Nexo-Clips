@@ -133,7 +133,6 @@ public partial class MainWindow : Window
         lastAction = Local("Sin atajos recibidos en esta sesión", "No shortcuts received this session");
         InitializeComponent();
         Activated += (_, _) => SyncPreview();
-        Deactivated += (_, _) => StopPreview();
         IsVisibleChanged += (_, _) => SyncPreview();
         StateChanged += (_, _) => SyncPreview();
         Loaded += (_, _) =>

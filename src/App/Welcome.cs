@@ -24,7 +24,7 @@ public partial class MainWindow
             return;
         }
         settingsTab = welcome==3 ? 1 : 0;
-        ShowPage(new[] { 0, 5, 3, 5, 1 }[welcome]);
+        ShowPage(new[] { 0, 5, 3, 5, 1 }[welcome], fromGuide: true);
         var c = Card();
         var parent = (Border)c.Parent;
         Body.Children.Remove(parent);

@@ -7,6 +7,33 @@ namespace NexoClips.Tests;
 
 public class Core
 {
+    [Fact]
+    public void SeekUsesNewestTargetAndRejectsStaleTimes()
+    {
+        var timeline = new PlaybackTimeline();
+        Assert.Equal(0, timeline.Request(-5000, 60000));
+        Assert.Equal(59999, timeline.Request(60000, 60000));
+        timeline.MarkIssued(100);
+        timeline.Request(15000, 60000);
+        Assert.False(timeline.Settled(15000, 4000));
+        timeline.MarkIssued(4100);
+        Assert.False(timeline.Settled(59990, 4750));
+        Assert.True(timeline.Settled(15100, 4850));
+        Assert.Null(timeline.Pending);
+        timeline.Request(12000, 60000);
+        timeline.MarkIssued(5000);
+        Assert.True(timeline.Settled(20000, 6900));
+        Assert.Equal(0, PlaybackTimeline.Position(-10, 200, 20));
+        Assert.Equal(500, PlaybackTimeline.Position(100, 200, 20));
+        Assert.Equal(1000, PlaybackTimeline.Position(250, 200, 20));
+    }
+    [Fact]
+    public void PreviewDefaultsOnAndRemembersOptOut()
+    {
+        Assert.True(System.Text.Json.JsonSerializer.Deserialize<Config>("{}")!.ShowPreview);
+        var saved = System.Text.Json.JsonSerializer.Serialize(new Config { ShowPreview = false });
+        Assert.False(System.Text.Json.JsonSerializer.Deserialize<Config>(saved)!.ShowPreview);
+    }
     [Theory]
     [InlineData(null, false)]
     [InlineData("General bug fixes", false)]
@@ -46,7 +73,7 @@ public class Core
         Assert.Null(Updates.Newer("v1.3.6"));
         Assert.Null(Updates.Newer("v1.3.6.1"));
         Assert.NotNull(Updates.Newer("v9.0.0.1"));
-        Assert.Equal("1.3.9", Updates.Current.ToString());
+        Assert.Equal("1.4.0", Updates.Current.ToString());
         using var doc = System.Text.Json.JsonDocument.Parse(BugReports.Payload("  demo ", "  Something broke  "));
         var root = doc.RootElement;
         Assert.Equal(3, root.EnumerateObject().Count());

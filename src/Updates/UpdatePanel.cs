@@ -196,8 +196,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Favoritos y selección múltiple en Biblioteca.\n• Indicadores de clips y grabación lado a lado.\n• Pistas de audio independientes también en las grabaciones.",
-                "• Favorites and multi-select in Library.\n• Side-by-side replay and recording indicators.\n• Separate PC and microphone tracks for recordings too.");
+                "• Avance y retroceso más fiables en el reproductor y el editor.\n• La vista previa sigue activa al cambiar de ventana.\n• Puedes ocultarla desde el Estudio sin detener la captura.",
+                "• More reliable seeking in the player and editor.\n• Studio stays live when you switch to your game.\n• Hide the preview without stopping capture.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

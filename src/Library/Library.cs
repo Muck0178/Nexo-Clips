@@ -566,7 +566,7 @@ public partial class MainWindow
             var screen = view = new VideoView { MediaPlayer = mp, Height = Math.Clamp(ActualHeight - 422, 200, 760) };
             Body.Children.Add(screen);
             var panel = Card();
-            var seek = new Slider { Minimum = 0, Maximum = 1000, IsMoveToPointEnabled = true, Margin = new(0, 0, 0, 9) };
+            var seek = new Slider { Minimum = 0, Maximum = 1000, Margin = new(0, 0, 0, 9) };
             var volume = new Slider { Minimum = 0, Maximum = 100, Value = Math.Clamp(cfg.PlaybackVolume, 0, 100), Width = 90, VerticalAlignment = VerticalAlignment.Center };
             var clock = Mono("00:00 / 00:00", 13, dim);
             var play = Btn(Strings.Texto90, () =>
@@ -586,39 +586,8 @@ public partial class MainWindow
                 "Space · Play / pause     ← / → · 5 s     M · Mute     Esc · Back");
             play.ToolTip = shortcutsHint;
             double audibleVolume = volume.Value > 0 ? volume.Value : 70;
-            playbackKey = key =>
-            {
-                if (player != mp) return;
-                if (key == Key.Space) play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                else if (key == Key.M) volume.Value = volume.Value > 0 ? 0 : audibleVolume;
-                else if (mp.Length > 0)
-                {
-                    long target = Math.Clamp(mp.Time + (key == Key.Left ? -5000 : 5000), 0, mp.Length - 1);
-                    mp.Time = target;
-                    seek.Value = 1000d * target / mp.Length;
-                }
-            };
             panel.Children.Add(seek);
             panel.Children.Add(Pair(Line(play, clock, T(Strings.Texto91, 13, dim), volume), locate));
-            bool moving = false;
-            long holdUntil = 0;
-            seek.PreviewMouseLeftButtonDown += (_, _) => moving = true;
-            void Seek()
-            {
-                if (mp != player) return;
-                moving = false;
-                holdUntil = Environment.TickCount64 + 400;
-                if (mp.State == VLCState.Ended)
-                {
-                    mp.Stop();
-                    mp.Play();
-                    mp.SetPause(true);
-                }
-                mp.Time = (long)(seek.Value * mp.Length / 1000);
-            }
-            seek.PreviewMouseLeftButtonUp += (_, _) => Seek();
-            seek.LostMouseCapture += (_, _) => { if (moving) Seek(); };
-            seek.KeyUp += (_, _) => Seek();
             volume.ValueChanged += (_, _) =>
             {
                 if (mp != player) return;
@@ -630,7 +599,8 @@ public partial class MainWindow
             {
                 Interval = TimeSpan.FromMilliseconds(60)
             };
-            CutControls(file, mp, seek, volume, screen, edit, engine);
+            BindTimeline(mp, seek, play, volume, clock, () => audibleVolume, out var jump, out var seeking);
+            CutControls(file, mp, seek, volume, screen, edit, engine, jump, seeking);
             playback.Tick += (_, _) =>
             {
                 if (mp != player)
@@ -641,10 +611,7 @@ public partial class MainWindow
                     if (Heading.Text != Local("Editar video", "Edit video"))
                         edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
-                if (!moving && mp.IsPlaying && Environment.TickCount64 >= holdUntil)
-                    seek.Value = Math.Max(0, mp.Position * 1000);
                 play.Content = mp.IsPlaying ? Local("Pausar", "Pause") : Local("Reproducir", "Play");
-                clock.Text = TimeLabel((long)(seek.Value * mp.Length / 1000)) + " / " + TimeLabel(mp.Length);
             };
             screen.Loaded += (_, _) =>
             {

@@ -54,6 +54,7 @@ public class Config
     public List<Profile> Profiles { get; set; } = [new()];
     public string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Nexo Clips");
     public bool Auto { get; set; } = true;
+    public bool ShowPreview { get; set; } = true;
     public bool OnlyGames
     {
         get; set;

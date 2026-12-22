@@ -69,7 +69,7 @@ public partial class MainWindow
         }
         finally { try { File.Delete(temp); } catch { } }
     }
-    void CutControls(FileInfo file, MediaPlayer mp, Slider seek, Slider volume, LibVLCSharp.WPF.VideoView screen, Button edit, LibVLC engine)
+    void CutControls(FileInfo file, MediaPlayer mp, Slider seek, Slider volume, LibVLCSharp.WPF.VideoView screen, Button edit, LibVLC engine, Action<long, bool> jump, Func<bool> seeking)
     {
         var c = Card();
         var panel = (Border)c.Parent;
@@ -164,12 +164,20 @@ public partial class MainWindow
             }
             if (microphonePlayer is not { } voice) return;
             if (voice.State is VLCState.Opening or VLCState.Buffering) return;
+            if (seeking())
+            {
+                if (running) voice.SetPause(true);
+                running = false;
+                lastTime = -1;
+                return;
+            }
             var current = mp.Time;
             bool playing = mp.IsPlaying;
             if (voice.State == VLCState.Ended)
             {
                 if (playing && current < mp.Length - 250)
                 {
+                    voice.Stop();
                     voice.Play();
                     running = true;
                     lastTime = -1;
@@ -222,10 +230,13 @@ public partial class MainWindow
                 return;
             drag = 0;
             strip.ReleaseMouseCapture();
-            mp.Time = Math.Min(mp.Length - 1, (long)(seek.Value * mp.Length / 1000));
+            jump((long)Math.Round(seek.Value * mp.Length / 1000), false);
         };
         strip.LostMouseCapture += (_, _) => drag = 0;
-        seek.PreviewMouseLeftButtonDown += (_, _) => { if (panel.IsVisible) { preview = false; mp.SetPause(true); } };
+        seek.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, _) =>
+        {
+            if (mp == player && panel.IsVisible) { preview = false; mp.SetPause(true); }
+        }), true);
         c.Children.Add(Pair(T(Strings.Texto113, 13, dim), range));
         c.Children.Add(strip);
         void Reset()
@@ -305,13 +316,8 @@ public partial class MainWindow
         };
         var listen = Btn(Strings.Texto117, () =>
         {
-            if (mp.State == VLCState.Ended)
-            {
-                mp.Stop();
-                mp.Play();
-            }
-            mp.Time = start;
-            seek.Value = start * 1000d / mp.Length;
+            if (mp != player || end <= start) return;
+            jump(start, true);
             settling = Environment.TickCount64 + 120;
             preview = true;
             Sound();
@@ -319,7 +325,7 @@ public partial class MainWindow
         });
         playback!.Tick += (_, _) =>
         {
-            if (!preview || player != mp || Environment.TickCount64 < settling)
+            if (!preview || player != mp || seeking() || Environment.TickCount64 < settling)
                 return;
             if (mp.Time >= end || mp.State == VLCState.Ended)
             {

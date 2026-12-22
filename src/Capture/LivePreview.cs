@@ -30,8 +30,8 @@ public partial class MainWindow
 
     void SyncPreview()
     {
-        if (UpdateBlocked || !BackgroundClose || !showingStudio || previewImage == null || !IsVisible ||
-            !IsActive || WindowState == WindowState.Minimized || hwnd == 0 || GetForegroundWindow() != hwnd)
+        if (UpdateBlocked || !BackgroundClose || !cfg.ShowPreview || !showingStudio || previewImage == null || !IsVisible ||
+            WindowState == WindowState.Minimized || hwnd == 0)
         {
             if (previewProcess != null) StopPreview();
             return;
@@ -54,8 +54,9 @@ public partial class MainWindow
         }
         else source = $"monitor_idx={p.Monitor}";
         source += $":capture_cursor={(p.Cursor ? 1 : 0)}";
-        if (previewSource == source || Environment.TickCount64 < previewRetry) return;
-        StopPreview();
+        if (previewSource == source) return;
+        if (previewProcess != null) StopPreview();
+        if (Environment.TickCount64 < previewRetry) return;
         _ = PreviewFrames(source, previewImage);
     }
 
