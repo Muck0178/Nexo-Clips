@@ -109,6 +109,8 @@ public partial class MainWindow
 
     void ClosePlayer()
     {
+        StopHover();
+        loadVisibleTiles = null;
         searchTimer.Stop();
         librarySearch = null;
         playbackKey = null;
@@ -152,12 +154,17 @@ public partial class MainWindow
     static readonly SemaphoreSlim probeSlots = new(2);
     async Task DurationLabel(FileInfo f, TextBlock label, CancellationToken token)
     {
+        if (library.Duration(f) is string hit) { label.Text = hit; return; }
         await probeSlots.WaitAsync(token);
         try
         {
             var value = await DeliveryCopy.Tool("ffprobe.exe", token, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f.FullName);
             if (double.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out double seconds))
+            {
+                token.ThrowIfCancellationRequested();
                 label.Text = TimeLabel((long)(seconds * 1000));
+                library.RememberDuration(f, label.Text);
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception e) { Log.Write(Local("Duración", "Duration"), e); }
@@ -180,7 +187,10 @@ public partial class MainWindow
     {
         try
         {
-            var items = Files(count: 12);
+            int version = playerVersion;
+            string folder = cfg.Folder;
+            var items = await Task.Run(() => LibraryService.Files(folder, count: 12));
+            if (version != playerVersion) return;
             if (items.Length == 0)
             {
                 var message = new StackPanel { Margin = new(0, 28, 0, 0) };
@@ -339,8 +349,15 @@ public partial class MainWindow
             var (folder, category, query, ordering) = (cfg.Folder, filter, searchText, sort);
             var matches = await Task.Run(() =>
             {
-                var source = LibraryService.Files(folder, category, int.MaxValue).Where(f => f.Name.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) && (!onlyStars || LibraryService.Favorite(f)));
-                return (ordering == "Tamaño" ? source.OrderByDescending(f => f.Length) : ordering == "Juego" ? source.OrderBy(f => f.Name.Replace("Grabación - ", "").Replace("Recording - ", "")) : source).ToArray();
+                var term = query.Trim();
+                var source = LibraryService.MediaFiles(folder, category)
+                    .Where(f => f.Name.Contains(term, StringComparison.OrdinalIgnoreCase) && (!onlyStars || LibraryService.Favorite(f)));
+                return (ordering switch
+                {
+                    "Tamaño" => source.OrderByDescending(f => f.Length).ThenByDescending(f => f.LastWriteTimeUtc),
+                    "Juego" => source.OrderBy(f => f.Name.Replace("Grabación - ", "").Replace("Recording - ", "")).ThenByDescending(f => f.LastWriteTimeUtc),
+                    _ => source.OrderByDescending(f => f.LastWriteTimeUtc)
+                }).ToArray();
             });
             if (playerVersion != version) return;
             var reveal = revealMedia;
@@ -425,7 +442,7 @@ public partial class MainWindow
             var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = Body.ActualWidth >= 740 ? 3 : 2 };
             grid.SizeChanged += (_, _) => grid.Columns = grid.ActualWidth >= 740 ? 3 : 2;
             Body.Children.Add(grid);
-            var items = new List<(FileInfo file, Image thumbnail)>();
+            var items = new List<(int index, FileInfo file, Image thumbnail, TextBlock? length)>();
             previews = new();
             var token = previews.Token;
             foreach (var f in files)
@@ -434,7 +451,7 @@ public partial class MainWindow
                 var frame = new Grid { Background = Brushes.Black, ClipToBounds = true };
                 frame.SizeChanged += (_, _) => frame.Height = frame.ActualWidth * 9 / 16;
                 var image = new Image { Stretch = Stretch.UniformToFill };
-                items.Add((f, image));
+                TextBlock? length = null;
                 frame.Children.Add(image);
                 if (Category(f) != "Fotos")
                     frame.Children.Add(new Border { Background = ColorOf("#202122"), CornerRadius = new(3), Width = 44, Height = 44, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { FontFamily = new("Segoe MDL2 Assets"), Text = "\uE768", FontSize = 19, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
@@ -487,13 +504,13 @@ public partial class MainWindow
                 tiles.Add((check, star, button, f));
                 if (Category(f) != "Fotos")
                 {
-                    var length = Mono("", 12);
+                    if (cfg.HoverPreview) EnableHover(button, frame, f);
+                    length = Mono("", 12);
                     length.Background = Brushes.Black;
                     length.HorizontalAlignment = HorizontalAlignment.Right;
                     length.VerticalAlignment = VerticalAlignment.Bottom;
                     length.Margin = new(6);
                     frame.Children.Add(length);
-                    _ = SafeRun(Local("Duración", "Duration"), () => DurationLabel(f, length, token));
                     var cut = Btn(Strings.Texto41, () => PlayClip(f, true));
                     cut.HorizontalAlignment = HorizontalAlignment.Left;
                     cut.VerticalAlignment = VerticalAlignment.Top;
@@ -507,24 +524,39 @@ public partial class MainWindow
                 remove.Margin = new(0, 14, 24, 0);
                 tile.Children.Add(remove);
                 grid.Children.Add(tile);
+                items.Add((index, f, image, length));
                 if (f.FullName.Equals(reveal, StringComparison.OrdinalIgnoreCase))
                 {
                     caption.Foreground = ColorOf(accent);
                     tile.Loaded += (_, _) => { if (version == playerVersion) tile.BringIntoView(); };
                 }
-                if (items.Count % 10 == 0)
+                if ((index + 1) % 10 == 0)
                 {
-                    UpdateSelection();
                     await Dispatcher.Yield(DispatcherPriority.Background);
                     if (token.IsCancellationRequested) return;
                 }
             }
             UpdateSelection();
-            try
+            // Load the viewport and one row ahead, rather than spawning tools for 48 files.
+            loadVisibleTiles = () =>
             {
-                await Task.WhenAll(items.Select(item => Preview(item.file, item.thumbnail, token)));
-            }
-            catch (OperationCanceledException) { }
+                if (token.IsCancellationRequested || !grid.IsLoaded || !grid.IsVisible || grid.ActualHeight <= 0) return;
+                double row = grid.ActualHeight / Math.Ceiling((double)files.Length / grid.Columns);
+                double top = grid.TranslatePoint(new Point(), Scroll).Y;
+                for (int i = 0; i < items.Count;)
+                {
+                    var (index, file, image, duration) = items[i];
+                    double y = top + (index / grid.Columns) * row;
+                    if (y < -2 * row || y > Scroll.ViewportHeight + row) { i++; continue; }
+                    items.RemoveAt(i);
+                    _ = SafeRun("Thumbnail", () => Preview(file, image, token));
+                    if (duration != null) _ = SafeRun("Duration", () => DurationLabel(file, duration, token));
+                }
+                if (items.Count == 0) loadVisibleTiles = null;
+            };
+            grid.SizeChanged += (_, _) => loadVisibleTiles?.Invoke();
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
+            if (!token.IsCancellationRequested) loadVisibleTiles?.Invoke();
         }
         catch (Exception ex) { Log.Write("Library.cs", ex); Tell(ex.Message); }
     }

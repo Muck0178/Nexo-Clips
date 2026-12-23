@@ -54,6 +54,12 @@ public class Config
     public List<Profile> Profiles { get; set; } = [new()];
     public string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Nexo Clips");
     public bool Auto { get; set; } = true;
+    public string Theme { get; set; } = "Graphite";
+    public string Accent { get; set; } = "Amber";
+    public bool Compact { get; set; }
+    public bool HoverPreview { get; set; } = true;
+    public bool OverlayEnabled { get; set; } = true;
+    public string OverlayKey { get; set; } = "Ctrl + Shift + O";
     public bool ShowPreview { get; set; } = true;
     public bool OnlyGames
     {
@@ -349,7 +355,12 @@ partial class Recorder : IDisposable
     readonly Profile p;
     readonly Process proc;
     readonly List<(Sound sound, int volume)> audio = [];
-    readonly Queue<(byte[] bytes, int size, int frames)> ring = new();
+    readonly Queue<(MemoryStream data, int frames)> ring = new();
+    // A save holds references to completed segments until its async writes finish.
+    int readers;
+#if QA
+    internal int ReusedSegments { get; private set; }
+#endif
     MemoryStream current = new();
     int frames, total, complete;
     long last;
@@ -362,7 +373,7 @@ partial class Recorder : IDisposable
         get
         {
             lock (ring)
-                return ring.Sum(x => (long)x.size) + current.Length;
+                return ring.Sum(x => x.data.Length) + current.Length;
         }
     }
     public double Duration
@@ -374,7 +385,15 @@ partial class Recorder : IDisposable
         }
     }
     public volatile string? Error;
-    public string? AudioError => audio.Select(a => a.sound.Failed).FirstOrDefault(x => x != null);
+    public string? AudioError
+    {
+        get
+        {
+            foreach (var a in audio)
+                if (a.sound.Failed is { } error) return error;
+            return null;
+        }
+    }
     volatile bool stopping;
     static Process Run(string args, bool pipe, bool manual = false)
     {
@@ -505,19 +524,31 @@ partial class Recorder : IDisposable
         {
             if ((b[i + 3] & 32) != 0 && b[i + 4] > 0 && (b[i + 5] & 64) != 0 && frames > 0)
             {
-                ring.Enqueue((current.GetBuffer(), (int)current.Length, frames));
+                ring.Enqueue((current, frames));
                 total += frames;
-                current = new MemoryStream(Math.Min(16000000, p.Rate * 140000));
                 frames = 0;
+                MemoryStream? recycle = null;
                 while (ring.Count > 0 && total - ring.Peek().frames >= p.Seconds * p.Fps)
-                    total -= ring.Dequeue().frames;
+                {
+                    var expired = ring.Dequeue();
+                    total -= expired.frames;
+                    if (readers == 0) recycle = expired.data;
+                }
+#if QA
+                if (recycle != null) ReusedSegments++;
+#endif
+                current = recycle ?? new MemoryStream(Math.Min(16000000, p.Rate * 140000));
+                current.SetLength(0);
             }
             complete = (int)current.Length;
             frames++;
             last = Clock.Now;
         }
-        tables.WriteTo(current);
-        tables.SetLength(0);
+        if (tables.Length != 0)
+        {
+            tables.WriteTo(current);
+            tables.SetLength(0);
+        }
         current.Write(b, i, 188);
     }
     public double SavedSeconds
@@ -531,6 +562,7 @@ partial class Recorder : IDisposable
         string name = string.Concat(p.Name.Split(Path.GetInvalidFileNameChars()));
         string output = Path.Combine(folder, $"{name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {id}.{p.Container}");
         string partial = output + ".tmp." + p.Container;
+        bool reading = false;
         try
         {
             Directory.CreateDirectory(folder);
@@ -540,7 +572,9 @@ partial class Recorder : IDisposable
             {
                 if (total == 0)
                     throw new Exception(Local("Espera al menos un segundo de captura.", "Wait for at least one second of capture."));
-                parts = ring.ToArray();
+                parts = ring.Select(x => (x.data.GetBuffer(), (int)x.data.Length, x.frames)).ToArray();
+                readers++;
+                reading = true;
                 end = last;
                 if (complete > 0)
                     parts = [.. parts, (current.ToArray(), complete, frames - 1)];
@@ -572,6 +606,7 @@ partial class Recorder : IDisposable
             using (var f = File.Create(video))
             foreach (var part in parts)
                 await f.WriteAsync(part.bytes.AsMemory(0, part.size));
+            lock (ring) { readers--; reading = false; }
             using var ff = Run(args + $"-map 0:v -c:v copy \"{partial}\"", false);
             string err = await ff.StandardError.ReadToEndAsync();
             await ff.WaitForExitAsync();
@@ -581,7 +616,11 @@ partial class Recorder : IDisposable
             SavedSeconds = duration;
             return output;
         }
-        finally { try { File.Delete(partial); Directory.Delete(work, true); } catch { } }
+        finally
+        {
+            if (reading) lock (ring) readers--;
+            try { File.Delete(partial); Directory.Delete(work, true); } catch { }
+        }
     }
     public void Dispose()
     {

@@ -126,7 +126,7 @@ sealed partial class ClipToast : Window
             Alert.Preview => (Local("Notificación de prueba", "Test notification"), "\uE73E", "#F3B449"),
             _ => (Local("Clip guardado", "Clip saved"), "\uE73E", "#F3B449")
         };
-        var color = Paint(tint);
+        var color = Paint(kind == Alert.Off ? tint : Appearance.Accent(config));
         var grid = new Grid { Margin = new(15, 0, 15, 0) };
         grid.ColumnDefinitions.Add(new()
         {

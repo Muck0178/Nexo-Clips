@@ -126,6 +126,8 @@ public partial class MainWindow {
   Click(staleLater);
   if(!UpdateGate.IsVisible || Workspace.IsEnabled || UpdateBar.IsVisible || downloads!=1 ||
      Children<Button>(GateActions).Any(x=>x.Content as string=="Más tarde"))throw new Exception("Required update was deferred");
+  Trigger(5);
+  if(gameOverlay!=null)throw new Exception("Overlay during required update");
   Trigger(2);
   if(armed || shortcuts.Count>0)throw new Exception("Hotkey bypass");
   Snapshot("required");
@@ -150,7 +152,7 @@ public partial class MainWindow {
   Snapshot("success");
   Click(ActionButton("Continue"));
   if(UpdateBlocked||!Workspace.IsEnabled)throw new Exception("Release notes");
-  for(int tab=0;tab<5;tab++)
+  for(int tab=0;tab<7;tab++)
   {
    settingsTab=tab;ShowPage(5);
    if(!SettingsFooter.IsVisible || !InstalledVersion.Text.EndsWith(Updates.Current.ToString()))throw new Exception("Settings version");
@@ -178,7 +180,7 @@ public partial class MainWindow {
   Click(ActionButton("Later"));
   if(UpdateBar.IsVisible || downloads!=3)throw new Exception("Optional release after required");
   OfferUpdate(null);
-  Log("Required update, explicit confirmation, failed retry and five settings footers OK");
+  Log("Required update, explicit confirmation, failed retry and seven settings footers OK");
   Log("Update consent, defer, review, busy, retry and Spanish buttons OK");
   ShowPage(4);
   await Task.Delay(400);
@@ -242,6 +244,7 @@ public partial class MainWindow {
   if(File.Exists(example)||!File.Exists(Path.Combine(dir,"New screenshot.png"))||searchText!=""||
      !Children<Button>(Body).Any(x=>x.ToolTip as string=="New screenshot.png"))throw new Exception("Rename refresh");
   Snapshot("library-renamed");
+  await CheckMajorUpdate(dir,Log);
   Log("Pencil, duplicate protection and renamed result OK");
   foreach(string filter in new[]{"NVENC H.264*.mp4","NVENC HEVC*.mp4","CPU*.mkv"}){
    var f=new DirectoryInfo(dir).GetFiles(filter).FirstOrDefault();

@@ -16,6 +16,8 @@ sealed class CaptureBadge : Border
     readonly TextBlock source = new() { MaxWidth = 168, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 11, 0) };
     readonly Border extra = new() { BorderThickness = new(1, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
 
+    readonly Border tagBox = new() { CornerRadius = new(4) };
+    string? tint;
     public CaptureBadge()
     {
         LayoutTransform = scale;
@@ -25,7 +27,6 @@ sealed class CaptureBadge : Border
         Brush BrushOf(string value) => (Brush)colors.ConvertFromString(value)!;
         Background = BrushOf("#131518");
         BorderBrush = BrushOf("#56595B");
-        mode.Foreground = symbol.Foreground = BrushOf("#FFBD51");
         source.Foreground = BrushOf("#DCE0E4");
         extra.Child = source;
         extra.BorderBrush = BrushOf("#53565A");
@@ -34,7 +35,8 @@ sealed class CaptureBadge : Border
         tag.Children.Add(symbol);
         tag.Children.Add(mode);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Height = 30 };
-        row.Children.Add(new Border { Background = BrushOf("#372B1D"), CornerRadius = new(4), Child = tag });
+        tagBox.Child = tag;
+        row.Children.Add(tagBox);
         row.Children.Add(clock);
         row.Children.Add(extra);
         Child = row;
@@ -42,6 +44,13 @@ sealed class CaptureBadge : Border
 
     public void Display(Config cfg, bool recording, string elapsed, string detail, bool dimIcon = false)
     {
+        var ink = Appearance.Accent(cfg);
+        if (tint != ink)
+        {
+            tint = ink;
+            mode.Foreground = symbol.Foreground = (Brush)new BrushConverter().ConvertFromString(ink)!;
+            tagBox.Background = new SolidColorBrush(Appearance.Tint(ink));
+        }
         bool minimal = cfg.Hud == "Discreto";
         symbol.Text = recording ? "\uE7C8" : "\uE777";
         symbol.Opacity = dimIcon ? .38 : 1;

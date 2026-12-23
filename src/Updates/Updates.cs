@@ -15,7 +15,7 @@ static class Updates
     static readonly HttpClient client=new(){Timeout=TimeSpan.FromMinutes(30)};
     static Updates()
     {
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("NexoClips/1.4");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("NexoClips/1.5");
     }
     static readonly Version assemblyVersion = typeof(Updates).Assembly.GetName().Version!;
     internal static Version Current => assemblyVersion.Revision == 0

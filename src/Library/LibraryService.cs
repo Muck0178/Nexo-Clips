@@ -5,6 +5,15 @@ namespace NexoClips;
 
 sealed partial class LibraryService
 {
+    // UI-thread cache. A replacement at the same path gets a new identity.
+    readonly Dictionary<string, string> lengths = new();
+    static string Identity(FileInfo f) => f.FullName + "|" + f.LastWriteTimeUtc.Ticks + "|" + f.Length;
+    internal string? Duration(FileInfo f) => lengths.GetValueOrDefault(Identity(f));
+    internal void RememberDuration(FileInfo f, string label)
+    {
+        if (lengths.Count >= 1024) lengths.Remove(lengths.Keys.First());
+        lengths[Identity(f)] = label;
+    }
     internal int Count => images.Count;
     readonly Dictionary<string, BitmapImage> images = new();
     readonly LinkedList<string> order = new();
@@ -23,7 +32,7 @@ sealed partial class LibraryService
     }
     internal async Task<BitmapImage?> Preview(FileInfo f, CancellationToken token)
     {
-        string key = f.FullName + "|" + f.LastWriteTimeUtc.Ticks + "|" + f.Length;
+        string key = Identity(f);
         if (images.TryGetValue(key, out var cached))
         {
             Cache(key, cached);
@@ -32,6 +41,8 @@ sealed partial class LibraryService
         await slots.WaitAsync(token);
         try
         {
+            token.ThrowIfCancellationRequested();
+            if (images.TryGetValue(key, out var ready)) return ready;
             var path = Disk(key);
             if (File.Exists(path))
             {
@@ -81,12 +92,18 @@ sealed partial class LibraryService
         catch (Exception) { return null; }
         finally { slots.Release(); }
     }
-    internal static FileInfo[] Files(string folder, string category = "Todos", int count = 100)
+    internal static IEnumerable<FileInfo> MediaFiles(string folder, string category)
     {
-        if (!Directory.Exists(folder))
-            return [];
-        return new DirectoryInfo(folder).EnumerateFiles().Where(f => (f.Extension.ToLowerInvariant() is ".mp4" or ".mkv" or ".png") && !f.Name.Contains(".tmp.") && (category == "Todos" || Category(f) == category)).OrderByDescending(f => f.LastWriteTime).Take(count).ToArray();
+        if (!Directory.Exists(folder)) yield break;
+        foreach (var f in new DirectoryInfo(folder).EnumerateFiles())
+        {
+            if (f.Extension.ToLowerInvariant() is not (".mp4" or ".mkv" or ".png") ||
+                f.Name.Contains(".tmp.", StringComparison.OrdinalIgnoreCase)) continue;
+            if (category == "Todos" || Category(f) == category) yield return f;
+        }
     }
+    internal static FileInfo[] Files(string folder, string category = "Todos", int count = 100) =>
+        MediaFiles(folder, category).OrderByDescending(f => f.LastWriteTimeUtc).Take(count).ToArray();
     internal static BitmapImage LoadPhoto(FileInfo f, int width = 0)
     {
         using var data = f.OpenRead();
@@ -101,6 +118,8 @@ sealed partial class LibraryService
     }
     internal void Forget(FileInfo file)
     {
+        foreach (var key in lengths.Keys.Where(x => x.StartsWith(file.FullName + "|", StringComparison.OrdinalIgnoreCase)).ToArray())
+            lengths.Remove(key);
         if (!File.Exists(file.FullName)) RemoveKind(file.FullName);
         foreach (var key in images.Keys.Where(x => x.StartsWith(file.FullName + "|", StringComparison.OrdinalIgnoreCase)).ToArray())
         {

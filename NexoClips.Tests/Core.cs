@@ -8,6 +8,40 @@ namespace NexoClips.Tests;
 public class Core
 {
     [Fact]
+    public void AppearanceAndOverlayMigrateOldPreferences()
+    {
+        var cfg = System.Text.Json.JsonSerializer.Deserialize<Config>("{}")!;
+        Assert.True(cfg.HoverPreview && cfg.OverlayEnabled);
+        Assert.Equal("Ctrl + Shift + O", cfg.OverlayKey);
+        Assert.Equal("Graphite", Appearance.Theme(cfg));
+        cfg.Accent = "missing";
+        cfg.Theme = "missing";
+        Assert.Equal("#F3B449", Appearance.Accent(cfg));
+        Assert.Equal("Graphite", Appearance.Theme(cfg));
+        cfg.HoverPreview = cfg.OverlayEnabled = false;
+        var roundTrip = System.Text.Json.JsonSerializer.Deserialize<Config>(System.Text.Json.JsonSerializer.Serialize(cfg))!;
+        Assert.False(roundTrip.HoverPreview || roundTrip.OverlayEnabled);
+    }
+
+    [Fact]
+    public void CachedDurationsFollowFileChanges()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            var cache = new LibraryService();
+            cache.RememberDuration(new FileInfo(path), "00:00:16");
+            Assert.Equal("00:00:16", cache.Duration(new FileInfo(path)));
+            File.AppendAllText(path, "changed");
+            Assert.Null(cache.Duration(new FileInfo(path)));
+            cache.RememberDuration(new FileInfo(path), "00:00:18");
+            cache.Forget(new FileInfo(path));
+            Assert.Null(cache.Duration(new FileInfo(path)));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void SeekUsesNewestTargetAndRejectsStaleTimes()
     {
         var timeline = new PlaybackTimeline();
@@ -73,7 +107,7 @@ public class Core
         Assert.Null(Updates.Newer("v1.3.6"));
         Assert.Null(Updates.Newer("v1.3.6.1"));
         Assert.NotNull(Updates.Newer("v9.0.0.1"));
-        Assert.Equal("1.4.0", Updates.Current.ToString());
+        Assert.Equal("1.5.0", Updates.Current.ToString());
         using var doc = System.Text.Json.JsonDocument.Parse(BugReports.Payload("  demo ", "  Something broke  "));
         var root = doc.RootElement;
         Assert.Equal(3, root.EnumerateObject().Count());

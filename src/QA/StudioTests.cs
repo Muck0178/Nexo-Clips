@@ -51,6 +51,8 @@ static class StudioTests {
    if(!await DeliveryCopy.Dual(movie,default)) throw new Exception("Missing recording track");
    foreach(int gain in new[]{0,50})Log("Cut "+gain+" "+await MainWindow.ExportCut(new FileInfo(movie),500,2000,gain,default));
    if(!File.Exists(movie))throw new IOException("Missing original");
+   if(r.ReusedSegments==0)throw new Exception("Replay segment reuse");
+   Log("Recycled segments "+r.ReusedSegments);
    var frame=await r.Snapshot().WaitAsync(TimeSpan.FromSeconds(6));
    Log("Snapshot "+frame.PixelWidth);
    var clip=await r.Save(dir);

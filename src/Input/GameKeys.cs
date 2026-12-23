@@ -15,6 +15,7 @@ public partial class MainWindow
     }
     void ToTray()
     {
+        StopHover();
         CancelKey();
         player?.SetPause(true);
         tray.Visible = true;
@@ -28,13 +29,15 @@ public partial class MainWindow
     }
     void Trigger(int id, string via = "Windows")
     {
-        if (UpdateBlocked || editing != 0 || selecting || id < 1 || id > 4)
+        if (UpdateBlocked || editing != 0 || selecting || id < 1 || id > 5)
             return;
         var now = Environment.TickCount64;
         if (now - lastPress[id] < 240)
             return;
         lastPress[id] = now;
         Status(Shortcut(BindingFor(id)) + " · " + via + (id == 1 ? (rec == null ? Local(" · Sin captura", " · No capture") : Local(" · Guardar clip", " · Save clip")) : ""));
+        if (id == 5) { ToggleOverlay(); return; }
+        if (id == 4) CloseOverlay(true);
         if (id == 1)
             Save();
         else if (id == 2)
@@ -49,7 +52,7 @@ public partial class MainWindow
     {
         if (editing != 0 || selecting || IsActive || !cfg.GameKeys)
             return;
-        for (int id = 1; id <= 4; id++)
+        for (int id = 1; id <= 5; id++)
         {
             if (!shortcuts.TryGetValue(id, out var chord)) continue;
             bool pressed = Down(chord.key);

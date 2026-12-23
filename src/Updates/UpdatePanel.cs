@@ -143,12 +143,14 @@ public partial class MainWindow
         UpdateGate.Visibility = blocked ? Visibility.Visible : Visibility.Collapsed;
         if (blocked && !wasBlocked)
         {
+            CloseOverlay(false);
+            StopHover();
             StopPreview();
             CancelKey();
             if (hwnd != 0) Unbind();
             player?.SetPause(true);
         }
-        if (!blocked && wasBlocked && hwnd != 0) { Keys(); SyncPreview(); }
+        if (!blocked && wasBlocked && hwnd != 0) { Keys(); SyncPreview(); loadVisibleTiles?.Invoke(); }
         UpdateActions.Children.Clear();
         UpdateBar.Visibility = Visibility.Collapsed;
         GateActions.Children.Clear();
@@ -196,8 +198,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Avance y retroceso más fiables en el reproductor y el editor.\n• La vista previa sigue activa al cambiar de ventana.\n• Puedes ocultarla desde el Estudio sin detener la captura.",
-                "• More reliable seeking in the player and editor.\n• Studio stays live when you switch to your game.\n• Hide the preview without stopping capture.");
+                "• Menú en el juego con " + Shortcut(cfg.OverlayKey) + ".\n• Pasa el cursor sobre un vídeo en la biblioteca para verlo.\n• Nuevos temas y colores en Ajustes → Apariencia.\n• Reutilización de memoria durante la captura.",
+                "• Open the in-game overlay with " + Shortcut(cfg.OverlayKey) + ".\n• Hover over videos in the library to preview them.\n• Customize themes and colors in Settings → Appearance.\n• Replay now reuses capture memory.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

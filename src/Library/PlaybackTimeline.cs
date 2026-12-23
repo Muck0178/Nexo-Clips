@@ -42,7 +42,8 @@ public partial class MainWindow
         bool moving = false, restart = false, pauseAfterRestart = false;
         var timeline = new PlaybackTimeline();
         long duration = 0;
-        long requestTime = 0;
+        long requestTime = 0, retryPausedAt = 0;
+        long renderedSecond = -1, renderedLength = -1;
         System.Windows.Automation.AutomationProperties.SetName(seek, Local("Posición del vídeo", "Video position"));
         long Length()
         {
@@ -55,9 +56,16 @@ public partial class MainWindow
         {
             if (timeline.Pending is not long target || timeline.Issued ||
                 mp.State is not (VLCState.Playing or VLCState.Paused) || !mp.IsSeekable) return;
-            mp.Time = target;
-            if (restart && pauseAfterRestart) mp.SetPause(true);
+            // On a fresh VLC input a pause can discard the preceding seek.
+            // Pause first and issue the seek only once VLC acknowledges it.
+            if (restart && pauseAfterRestart && mp.State != VLCState.Paused)
+            {
+                mp.SetPause(true);
+                return;
+            }
+            retryPausedAt = restart && pauseAfterRestart ? Environment.TickCount64 + 420 : 0;
             restart = false;
+            mp.Time = target;
             timeline.MarkIssued(Environment.TickCount64);
         }
         void Jump(long ms, bool playSelection = false)
@@ -154,11 +162,23 @@ public partial class MainWindow
                 else if (state is VLCState.Playing or VLCState.Paused)
                 {
                     long time = mp.Time;
+                    if (state == VLCState.Paused && retryPausedAt != 0 && Environment.TickCount64 >= retryPausedAt &&
+                        timeline.Pending is long pending && Math.Abs(time - pending) > 450)
+                    {
+                        retryPausedAt = 0;
+                        mp.Time = pending;
+                    }
                     if (timeline.Settled(time, Environment.TickCount64) && mp.IsPlaying && time >= 0)
                         seek.Value = 1000d * time / duration;
                 }
             }
-            clock.Text = TimeLabel((long)(seek.Value * duration / 1000)) + " / " + TimeLabel(duration);
+            long position = (long)(seek.Value * duration / 1000);
+            if (renderedSecond != position / 1000 || renderedLength != duration)
+            {
+                renderedSecond = position / 1000;
+                renderedLength = duration;
+                clock.Text = TimeLabel(position) + " / " + TimeLabel(duration);
+            }
         };
     }
 }

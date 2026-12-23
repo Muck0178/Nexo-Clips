@@ -2,13 +2,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.4.0-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.4.0/NexoClips-Setup-1.4.0-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.5.0-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.0/NexoClips-Setup-1.5.0-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.4.0-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.0-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.4.0](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.4.0)
+[What's new in 1.5.0](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.0)
 
 ## Watch the trailer
 
@@ -40,10 +40,23 @@ English is the default. Switch to Spanish in **Settings → General → Language
 | Save clip | Ctrl + Shift + F8 |
 | Start or stop recording | Ctrl + Shift + R |
 | Select a screenshot region | Ctrl + Shift + S |
+| Open or close the in-game overlay | Ctrl + Shift + O |
 
 Change shortcuts under **Settings → Shortcuts**. Choose a single key or a combination. Game compatibility in **Advanced** enables Windows raw input. If Windows or another app reserves a shortcut, choose a different one.
 
 Closing the main window keeps capture running in the system tray. Double-click the tray icon to restore Nexo or choose **Quit** to exit.
+
+## In-game overlay
+
+Press **Ctrl + Shift + O** to open the overlay on the active display, even when Nexo is in the system tray. Enable replay, save a clip, start or stop recording, or take a region screenshot. The panel shows your capture source, recording time and three most recent files. Hover over a video to preview it or click to open it in Nexo. Press **Esc** to return to the game.
+
+Use **Settings → Overlay** to try the menu, change the shortcut or disable it. Use windowed or borderless mode. Exclusive fullscreen games may hide the panel. Nexo uses a separate Windows window and requests exclusion from screen capture where supported. Check your capture setup before sharing sensitive material.
+
+## Appearance and previews
+
+In **Settings → Appearance**, choose Graphite, OLED or Slate, pick one of six accent colors, or turn on compact spacing. The accent also applies to the HUD, editor and notifications. **Reset appearance** restores the original colors and spacing.
+
+Hover over a clip or recording in **Library** to play up to six seconds silently. Moving off the tile restores the thumbnail. Only one hover preview runs at a time. Switch off **Hover previews** in Appearance to keep static thumbnails. The live Studio preview has its own toggle.
 
 ## In-game HUD
 
@@ -92,7 +105,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.4.0 is required.** This patch fixes timeline dragging, repeated five-second skips and seeking after playback ends. Studio can now stay live on a second display while you play. Leaving the setup guide no longer sends you back to it when you change settings. Select **Update and restart** to continue. The in-app download progress and startup check are available from 1.3.4 onward.
+**1.5.0 is required.** Choose **Update and restart** to continue. This release adds the in-game overlay, hover previews and appearance controls. Replay reuses memory for expired video segments, the library loads thumbnails near the viewport and caches video durations, and the player handles seeking back from the end of a video more reliably.
 
 ## Development
 
@@ -107,7 +120,7 @@ dotnet test NexoClips.Tests/NexoClips.Tests.csproj -c Release
 dotnet build -c Release -p:QA=true
 ```
 
-The QA build supports `--test`, `--integration`, `--studio-test`, `--ui-test --sample`, `--source-test`, `--alert-test` and `--recovery-test`. Run them in that order on an interactive Windows desktop. They use synthetic media and temporary settings. Normal releases exclude these diagnostics.
+The QA build supports `--test`, `--integration`, `--studio-test`, `--ui-test --sample`, `--source-test`, `--alert-test` and `--recovery-test`. Run them in that order on an interactive Windows desktop. They use synthetic media and temporary settings. For the optional duration benchmark, place 12 synthetic 16-second videos in `%TEMP%\NexoBenchmark` and run `--library-benchmark`. The three passes are recorded in `result.txt` there. Normal releases exclude these diagnostics.
 
 Run `./publish.ps1` with PowerShell 7 and Inno Setup 6 with Spanish language support installed. The script expects LICENSE in the FFmpeg distribution root and writes the installer and checksum to `dist`. The release account uses the existing CNG key `NexoClips.Release.v1` to sign updates. Only the public key is in the repository. Publish the installer, checksum and signature together under a matching version tag. Never commit signing credentials.
 
@@ -115,7 +128,7 @@ Use the project version for the GitHub tag, installer name and update signature.
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.3.8 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.0 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

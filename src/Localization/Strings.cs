@@ -114,7 +114,7 @@ static class Strings
     internal static string Texto113 => Local("Arrastra los extremos para recortar", "Drag the handles to trim");
     internal static string Texto114 => Local("El final debe estar al menos 0,1 s después del inicio.", "The end must be at least 0.1 s after the start.");
     internal static string Texto115 => Local("Espera a que se cargue el video.", "Wait for the video to load.");
-    internal static string Texto116 => Local("Se exportará el tramo ámbar. El archivo original se conserva.", "The amber section will be exported. The original stays intact.");
+    internal static string Texto116 => Local("Se exportará el tramo seleccionado. El archivo original se conserva.", "The selected section will be exported. The original stays intact.");
     internal static string Texto117 => Local("Probar corte", "Preview trim");
     internal static string Texto118 => Local("Marcar inicio", "Set start");
     internal static string Texto119 => Local("Marcar final", "Set end");

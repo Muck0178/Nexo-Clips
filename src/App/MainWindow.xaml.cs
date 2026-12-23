@@ -65,6 +65,7 @@ public partial class MainWindow : Window
     static readonly Dictionary<string, Brush> palette = new();
     static Brush ColorOf(string color)
     {
+        color = themeColors.GetValueOrDefault(color, color);
         if (palette.TryGetValue(color, out var brush)) return brush;
         brush = (Brush)new BrushConverter().ConvertFromString(color)!;
         brush.Freeze();
@@ -104,7 +105,7 @@ public partial class MainWindow : Window
     StackPanel Card()
     {
         var s = new StackPanel();
-        Body.Children.Add(new Border { CornerRadius = new(3), BorderThickness = new(1), BorderBrush = ColorOf("#383A3D"), Background = ColorOf("#202123"), Padding = new(17, 10, 17, 10), Margin = new(0, 0, 0, 14), Child = s });
+        Body.Children.Add(new Border { CornerRadius = new(3), BorderThickness = new(1), BorderBrush = ColorOf("#383A3D"), Background = ColorOf("#202123"), Padding = new(17, cfg.Compact ? 4 : 10, 17, cfg.Compact ? 4 : 10), Margin = new(0, 0, 0, cfg.Compact ? 7 : 14), Child = s });
         return s;
     }
     static void Row(StackPanel s, string label, FrameworkElement control, string hint = "")
@@ -132,9 +133,16 @@ public partial class MainWindow : Window
         UiLanguage.Spanish = cfg.Language == "es";
         lastAction = Local("Sin atajos recibidos en esta sesión", "No shortcuts received this session");
         InitializeComponent();
+        ApplyAppearance();
+        Scroll.ScrollChanged += (_, _) => loadVisibleTiles?.Invoke();
         Activated += (_, _) => SyncPreview();
-        IsVisibleChanged += (_, _) => SyncPreview();
-        StateChanged += (_, _) => SyncPreview();
+        IsVisibleChanged += (_, _) =>
+        {
+            SyncPreview();
+            if (IsVisible) { loadVisibleTiles?.Invoke(); Update(); }
+            else StopHover();
+        };
+        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) StopHover(); SyncPreview(); };
         Loaded += (_, _) =>
         {
             if (BackgroundClose) StartUpdates();
@@ -143,7 +151,7 @@ public partial class MainWindow : Window
         BuildTransport();
         PreviewKeyDown += RecordKey;
         PreviewKeyDown += LibraryKeys;
-        Deactivated += (_, _) => CancelKey();
+        Deactivated += (_, _) => { CancelKey(); StopHover(); };
         SourceInitialized += (_, _) =>
         {
             hwnd = new WindowInteropHelper(this).Handle;
@@ -200,7 +208,7 @@ public partial class MainWindow : Window
             }
             CancelUploads();
         };
-        Closed += (_, _) => { StopPreview(); updates.Cancel(); timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); DisposeEngine(); Stop(); tray.Dispose(); Unbind(); };
+        Closed += (_, _) => { CloseOverlay(false); StopPreview(); updates.Cancel(); timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); DisposeEngine(); Stop(); tray.Dispose(); Unbind(); };
         searchTimer.Tick += (_, _) => ApplySearch();
         timer.Tick += (_, _) => Tick();
         timer.Start();
@@ -268,14 +276,14 @@ public partial class MainWindow : Window
         Array.Clear(rawHeld);
         keyTimer.Stop();
         shortcuts.Clear();
-        for (int i = 1; i <= 4; i++)
+        for (int i = 1; i <= 5; i++)
             UnregisterHotKey(hwnd, i);
     }
     void Keys()
     {
         Unbind();
         if (UpdateBlocked) return;
-        var failed = Enumerable.Range(1, 4).Where(i => !Register(i, BindingFor(i))).Select(BindingFor).ToArray();
+        var failed = Enumerable.Range(1, cfg.OverlayEnabled ? 5 : 4).Where(i => !Register(i, BindingFor(i))).Select(BindingFor).ToArray();
         if (cfg.GameKeys)
         {
             RawMode(true);
@@ -286,7 +294,7 @@ public partial class MainWindow : Window
         else
             Notice.Text = Local("Atajos globales disponibles.", "Global shortcuts available.");
     }
-    string BindingFor(int id) => id switch { 1 => cfg.SaveKey, 2 => cfg.ToggleKey, 3 => cfg.RecordKey, _ => cfg.PhotoKey };
+    string BindingFor(int id) => id switch { 1 => cfg.SaveKey, 2 => cfg.ToggleKey, 3 => cfg.RecordKey, 4 => cfg.PhotoKey, _ => cfg.OverlayKey };
     Button BindButton(int id)
     {
         var b = Btn(Shortcut(BindingFor(id)), () => { });
@@ -337,7 +345,7 @@ public partial class MainWindow : Window
     void ApplyChord(int vk, ModifierKeys mods)
     {
         string chord = HotkeyService.ApplyChord(vk, mods);
-        if (Enumerable.Range(1, 4).Any(i => i != editing && BindingFor(i) == chord))
+        if (Enumerable.Range(1, 5).Any(i => i != editing && BindingFor(i) == chord))
         {
             Tell(Strings.Texto3);
             return;
@@ -356,6 +364,8 @@ public partial class MainWindow : Window
             cfg.RecordKey = chord;
         else if (editing == 4)
             cfg.PhotoKey = chord;
+        else if (editing == 5)
+            cfg.OverlayKey = chord;
         BuildTransport();
         CancelKey();
         Commit();
@@ -499,6 +509,7 @@ public partial class MainWindow : Window
             return;
         }
         MonitorMovie();
+        refreshOverlay?.Invoke();
         Detect();
         RefreshHud();
         if (refreshReport != null)
@@ -551,7 +562,10 @@ public partial class MainWindow : Window
                     Popup(Alert.Active, (Spanish ? $"{source}  ·  {running.Seconds} s  ·  Guardar con {Shortcut(cfg.SaveKey)}" : $"{source}  ·  {running.Seconds} s  ·  Save with {Shortcut(cfg.SaveKey)}"));
             }
         }
-        if (IsVisible && WindowState != WindowState.Minimized && (armed || movie != null))
+        // Replay has no running counter. Redraw only on transitions or a new recording second.
+        if (IsVisible && WindowState != WindowState.Minimized &&
+            (movie != null && (long)movie.Elapsed.TotalSeconds != shownSecond ||
+             armed && save.IsEnabled != (rec?.Duration >= 1 && !busy)))
             Update();
     }
     void Save() => _ = SafeRun("Save", () => SaveAsync());
@@ -756,7 +770,7 @@ public partial class MainWindow : Window
         DrawUpdate();
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 0, 0, 14) };
         Body.Children.Add(tabs);
-        string[] sections = ["General", Local("Atajos", "Shortcuts"), Local("Notificaciones", "Notifications"), "HUD", Local("Avanzado", "Advanced")];
+        string[] sections = ["General", Local("Atajos", "Shortcuts"), Local("Notificaciones", "Notifications"), "HUD", Local("Avanzado", "Advanced"), Local("Apariencia", "Appearance"), "Overlay"];
         for (int i = 0; i < sections.Length; i++)
         {
             int tab = i;
@@ -764,6 +778,8 @@ public partial class MainWindow : Window
             button.Margin = new(0, 0, 6, 0);
             tabs.Children.Add(button);
         }
+        if (settingsTab == 5) { AppearanceSettings(); return; }
+        if (settingsTab == 6) { OverlaySettings(); return; }
         if (settingsTab is 2 or 3)
         {
             NotificationSettings(settingsTab == 3);
@@ -791,6 +807,7 @@ public partial class MainWindow : Window
             Row(c, Strings.Texto47, BindButton(2));
             Row(c, Strings.Texto48, BindButton(3));
             Row(c, Strings.Texto49, BindButton(4));
+            Row(c, Local("Menú en el juego", "In-game overlay"), BindButton(5));
             return;
         }
         Row(c, Strings.Texto50, Choice(new[] { 0, 1, 2, 5, 10, 20, 50, 100, 200, 500 }, cfg.LimitGB, x => { cfg.LimitGB = x; Commit(); }), Local("0 desactiva el límite.", "Set to zero for unlimited storage."));

@@ -47,8 +47,10 @@ public partial class MainWindow
         recordButton = ActionKey(3, "\uE7C8", Local("Grabar", "Record"), Record, out movieLabel);
         photoButton = ActionKey(4, "\uE722", Local("Foto de región", "Screenshot"), Photo, out _);
     }
+    long shownSecond = -1;
     void Update()
     {
+        shownSecond = movie == null ? -1 : (long)movie.Elapsed.TotalSeconds;
         var p = PreviewProfile() ?? Current;
         int secs = Math.Min(p.Seconds, (int)(rec?.Duration ?? 0));
         State.Text = movie != null ? "REC  " + movie.Elapsed.ToString(@"hh\:mm\:ss") : finishing ? Local("FINALIZANDO", "FINALIZING") : rec != null ? "CLIPS  ON" : armed && Environment.TickCount64 < retryAt ? Local("RECONECTANDO", "RECONNECTING") : armed ? Local("EN ESPERA", "STANDBY") : Local("INACTIVO", "IDLE");
@@ -201,7 +203,8 @@ public partial class MainWindow
         source.Children.Add(Pair(Line(Mono(Current.Desktop > 0 ? "Audio " + Current.Desktop + " %" : Local("Sin audio", "Audio off"), 12, dim), Mono(Current.Mic > 0 ? "Mic " + Current.Mic + " %" : Local("Mic apagado", "Mic off"), 12, dim), Btn(Strings.Texto31, () => ShowPage(2))), togglePreview));
         deck.Children.Add(PanelBox(source));
         var buffer = new StackPanel();
-        var durationProfile = cfg.Profiles.FirstOrDefault(x => x == Target()) ?? Current;
+        var target = Target();
+        var durationProfile = cfg.Profiles.FirstOrDefault(x => x == target) ?? Current;
         buffer.Children.Add(Pair(Line(T(Strings.Texto64, 13, dim), Choice(new[] { 10, 15, 30, 45, 60, 90, 120, 180, 300 }, durationProfile.Seconds, x => { durationProfile.Seconds = x; Commit(); }, 76), Mono("s", 13, dim)), Current.Exe == "" && pinned == null ? Line(T(Strings.Texto65, 13, dim), Flag(cfg.OnlyGames, x => { cfg.OnlyGames = x; Commit(true); })) : T(Strings.Texto19, 13, dim)));
         var buf = PanelBox(buffer);
         buf.Margin = new(0, 12, 0, 0);
@@ -227,12 +230,12 @@ partial class Recorder
 {
     public async Task<BitmapImage> Snapshot()
     {
-        (byte[] bytes, int size, int frames) part;
+        byte[] part;
         lock (ring)
         {
             if (ring.Count == 0)
                 throw new Exception(Local("Espera al primer segundo completo.", "Wait for the first full second."));
-            part = ring.Last();
+            part = ring.Last().data.ToArray();
         }
 
         using var ff = Process.Start(new ProcessStartInfo(Tools.Path("ffmpeg.exe"), "-v error -f mpegts -i pipe:0 -frames:v 1 -vf scale=960:-2 -c:v mjpeg -f image2pipe pipe:1") { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
@@ -240,7 +243,7 @@ partial class Recorder
         var read = ff.StandardOutput.BaseStream.CopyToAsync(result);
         try
         {
-            await ff.StandardInput.BaseStream.WriteAsync(part.bytes.AsMemory(0, part.size));
+            await ff.StandardInput.BaseStream.WriteAsync(part);
         }
         catch (IOException) { }
         ff.StandardInput.Close();

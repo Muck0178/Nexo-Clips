@@ -47,7 +47,15 @@ sealed class HotkeyService
         public ushort page, usage; public uint flags; public IntPtr target;
     }
     [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(ref KeyboardDevice device, uint count, uint size);
-    [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr handle, uint command, IntPtr buffer, ref uint size, uint header);
+    [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr handle, uint command, out RawKeyboard buffer, ref uint size, uint header);
+    // Windows x64 RAWINPUTHEADER (24 bytes), followed by RAWKEYBOARD.
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    struct RawKeyboard
+    {
+        [FieldOffset(0)] internal uint Type;
+        [FieldOffset(26)] internal ushort Flags;
+        [FieldOffset(30)] internal ushort Key;
+    }
     internal bool rawEnabled;
     internal void RawMode(bool enable)
     {
@@ -65,24 +73,17 @@ sealed class HotkeyService
             return;
         const int header = 24;
         uint size = 40;
-        var buffer = Marshal.AllocHGlobal(40);
-        try
+        if (GetRawInputData(handle, 0x10000003, out var input, ref size, header) != 40 || input.Type != 1)
+            return;
+        bool down = (input.Flags & 1) == 0;
+        foreach (var (id, chord) in shortcuts)
         {
-            if (GetRawInputData(handle, 0x10000003, buffer, ref size, header) != 40 || Marshal.ReadInt32(buffer) != 1)
-                return;
-            int key = Marshal.ReadInt16(buffer, header + 6);
-            bool down = (Marshal.ReadInt16(buffer, header + 2) & 1) == 0;
-            foreach (var (id, chord) in shortcuts)
-            {
-                if (key != chord.key)
-                    continue;
-                bool edge = down && !rawHeld[id];
-                rawHeld[id] = down;
-                if (edge && Modifiers() == chord.mods)
-                    action(id);
-            }
+            if (input.Key != chord.key) continue;
+            bool edge = down && !rawHeld[id];
+            rawHeld[id] = down;
+            if (edge && Modifiers() == chord.mods)
+                action(id);
         }
-        finally { Marshal.FreeHGlobal(buffer); }
     }
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     internal static bool Down(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
