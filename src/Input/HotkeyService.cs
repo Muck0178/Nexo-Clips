@@ -6,6 +6,7 @@ namespace NexoClips;
 
 sealed class HotkeyService
 {
+    internal const int ShortcutCount = 6;
     internal IntPtr hwnd;
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint key);
     [DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr h, int id);
@@ -66,7 +67,7 @@ sealed class HotkeyService
             rawEnabled = enable;
     }
     static int Modifiers() => (Down(18) ? 1 : 0) | (Down(17) ? 2 : 0) | (Down(16) ? 4 : 0) | (Down(91) || Down(92) ? 8 : 0);
-    internal readonly bool[] rawHeld = new bool[6];
+    internal readonly bool[] rawHeld = new bool[ShortcutCount + 1];
     internal void KeyboardInput(IntPtr handle, Action<int> action)
     {
         if (!rawEnabled)
@@ -88,5 +89,5 @@ sealed class HotkeyService
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     internal static bool Down(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
     internal readonly Dictionary<int, (int key, int mods)> shortcuts = new();
-    internal readonly bool[] held = new bool[6];
+    internal readonly bool[] held = new bool[ShortcutCount + 1];
 }

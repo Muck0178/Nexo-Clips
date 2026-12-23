@@ -45,7 +45,7 @@ public partial class MainWindow
         var enable = Find<ComboBox>(Body).Single();
         enable.SelectedIndex = 1;
         ToggleOverlay();
-        if (gameOverlay != null || shortcuts.ContainsKey(5)) throw new Exception("Disabled overlay");
+        if (gameOverlay != null || shortcuts.ContainsKey(5) || !shortcuts.ContainsKey(6)) throw new Exception("Disabled overlay");
         Find<ComboBox>(Body).Single().SelectedIndex = 0;
         var bind = BindButton(5);
         Click(bind);
@@ -82,6 +82,18 @@ public partial class MainWindow
             if (busy || gameOverlay != null || !Directory.EnumerateFiles(dir, "OverlayTest *.mp4").Any())
                 throw new Exception("Overlay did not save: " + Notice.Text);
             report("Saved a synthetic clip through the overlay OK");
+            movie = new Recorder(new Profile { Name = "MarkerTest", Desktop = 0, Mic = 0, Rate = 4 }, true, destination: dir);
+            await Task.Delay(1200);
+            Trigger(6);
+            ToggleOverlay();
+            await Task.Delay(550);
+            Click(Find<Button>(gameOverlay!).Single(b => (b.Content as string)?.StartsWith("Add marker") == true));
+            await Task.Delay(800);
+            await EndMovieAsync();
+            var recorded = new DirectoryInfo(dir).GetFiles("*MarkerTest*.mp4").Single();
+            var moments = Markers(recorded);
+            if (moments.Length != 2 || moments[1] <= moments[0]) throw new Exception("Missing recording markers");
+            report("Hotkey and overlay recording markers OK");
         }
         finally { armed = false; Stop(); timer.Start(); }
         Restore();

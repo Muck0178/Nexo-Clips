@@ -86,7 +86,7 @@ sealed partial class LibraryService
             bmp.Freeze();
             Cache(key, bmp);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllBytesAsync(path, data.ToArray(), token);
+            await File.WriteAllBytesAsync(path, data.GetBuffer().AsMemory(0, (int)data.Length), token);
             return bmp;
         }
         catch (Exception) { return null; }

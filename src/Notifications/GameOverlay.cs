@@ -133,6 +133,7 @@ public partial class MainWindow
         var write = Command(1, "\uE74E", Local("Guardar clip", "Save clip"), Save);
         var record = Command(3, "\uE7C8", "", Record);
         Command(4, "\uE722", Local("Foto de región", "Screenshot"), Photo);
+        var marker = Btn(Local("Añadir marcador", "Add marker") + "   ·   " + Shortcut(cfg.MarkerKey), () => Perform(AddMarker));
         void TitleFor(Button button, string label)
         {
             ((TextBlock)((StackPanel)button.Content).Children[1]).Text = label;
@@ -149,11 +150,12 @@ public partial class MainWindow
             write.IsEnabled = rec?.Duration >= 1 && !busy;
             clips.IsEnabled = !busy;
             record.IsEnabled = !finishing;
+            marker.Visibility = movie == null ? Visibility.Collapsed : Visibility.Visible;
             write.Background = ColorOf(write.IsEnabled ? "#634718" : "#303235");
         };
         refreshOverlay();
         var libraryButton = Btn(Local("Biblioteca  →", "Library  →"), () => Perform(() => { Restore(); ShowPage(4); }, false));
-        var recent = Pair(Section(Local("RECIENTES", "RECENT CAPTURES")), libraryButton);
+        var recent = Pair(Section(Local("RECIENTES", "RECENT CAPTURES")), Line(marker, libraryButton));
         recent.Margin = new(0, 17, 0, 9);
         root.Children.Add(recent);
         var gallery = new UniformGrid { Columns = 3, Rows = 1, Margin = new(-4, 0, -4, 0) };

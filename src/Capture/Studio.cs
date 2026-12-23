@@ -20,6 +20,7 @@ public partial class MainWindow
         return glyph;
     }
     static Border PanelBox(UIElement child) => new() { Child = child, Background = ColorOf("#202123"), BorderBrush = ColorOf("#393B3D"), BorderThickness = new(1), CornerRadius = new(3), Padding = new(16, 13, 16, 13) };
+    Button markerButton = null!;
     TextBlock replayLabel = null!, movieLabel = null!;
     void BuildTransport()
     {
@@ -45,6 +46,13 @@ public partial class MainWindow
         toggle = ActionKey(2, "\uE777", Local("Activar clips", "Enable clips"), Toggle, out replayLabel);
         save = ActionKey(1, "\uE74E", Local("Guardar clip", "Save clip"), Save, out _);
         recordButton = ActionKey(3, "\uE7C8", Local("Grabar", "Record"), Record, out movieLabel);
+        markerButton = Btn("", AddMarker);
+        markerButton.Content = Glyph("\uE7C1", 17, accent);
+        markerButton.ToolTip = Local("Añadir marcador", "Add marker") + "  ·  " + Shortcut(cfg.MarkerKey);
+        System.Windows.Automation.AutomationProperties.SetName(markerButton, (string)markerButton.ToolTip);
+        markerButton.Margin = new(8, 0, 0, 0);
+        markerButton.Visibility = movie == null ? Visibility.Collapsed : Visibility.Visible;
+        Transport.Children.Add(markerButton);
         photoButton = ActionKey(4, "\uE722", Local("Foto de región", "Screenshot"), Photo, out _);
     }
     long shownSecond = -1;
@@ -68,6 +76,7 @@ public partial class MainWindow
         replayLabel.Text = armed ? Local("Desactivar clips", "Disable clips") : Local("Activar clips", "Enable clips");
         movieLabel.Text = movie != null ? Local("Detener", "Stop") : finishing ? Local("Procesando", "Processing") : Local("Grabar", "Record");
         recordButton.IsEnabled = !finishing;
+        markerButton.Visibility = movie == null ? Visibility.Collapsed : Visibility.Visible;
         recordButton.Background = ColorOf(movie != null ? "#634718" : "#303235");
         movieLabel.Foreground = ColorOf(movie != null ? accent : "#FFFFFF");
         save.IsEnabled = secs > 0 && !busy;

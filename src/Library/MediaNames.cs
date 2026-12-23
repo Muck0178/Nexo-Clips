@@ -7,7 +7,7 @@ sealed partial class LibraryService
 {
     // The original recorder encodes the type in the name. Keep only exceptions
     // locally, with size and timestamp to avoid misclassifying a replacement.
-    sealed record Kind(string Category, long Size, long Modified, bool Favorite = false);
+    sealed record Kind(string Category, long Size, long Modified, bool Favorite = false, long[]? Markers = null);
     static readonly object namesLock = new();
     static string? loadedIndex;
     static Dictionary<string, Kind> kinds = new(StringComparer.OrdinalIgnoreCase);
@@ -62,6 +62,36 @@ sealed partial class LibraryService
         }
     }
 
+    internal static long[] Markers(FileInfo file)
+    {
+        lock (namesLock)
+        {
+            try
+            {
+                LoadKinds();
+                if (kinds.TryGetValue(file.FullName, out var entry) && file.Exists &&
+                    entry.Size == file.Length && entry.Modified == file.LastWriteTimeUtc.Ticks)
+                    return entry.Markers ?? [];
+            }
+            catch (Exception ex) { Log.Write("Markers", ex); }
+            return [];
+        }
+    }
+
+    internal static void StoreMarkers(FileInfo file, IEnumerable<long> values)
+    {
+        var marks = values.Where(ms => ms >= 0 && ms < TimeSpan.MaxValue.TotalMilliseconds)
+            .Distinct().Order().ToArray();
+        if (marks.Length == 0) return;
+        lock (namesLock)
+        {
+            LoadKinds();
+            var next = new Dictionary<string, Kind>(kinds, StringComparer.OrdinalIgnoreCase);
+            next[file.FullName] = new Kind(Category(file), file.Length, file.LastWriteTimeUtc.Ticks, Favorite(file), marks);
+            SaveKinds(next);
+        }
+    }
+
     internal static void SetFavorites(IEnumerable<FileInfo> files, bool favorite)
     {
         lock (namesLock)
@@ -74,8 +104,9 @@ sealed partial class LibraryService
                 if (!current.Exists || current.Length != file.Length || current.LastWriteTimeUtc != file.LastWriteTimeUtc)
                     throw new IOException(Local("Actualiza la biblioteca.", "Refresh the library."));
                 var category = Category(current);
-                if (favorite || (category != "Fotos" && category != DefaultCategory(file.Name)))
-                    next[file.FullName] = new Kind(category, file.Length, file.LastWriteTimeUtc.Ticks, favorite);
+                var marks = Markers(current);
+                if (marks.Length > 0 || favorite || (category != "Fotos" && category != DefaultCategory(file.Name)))
+                    next[file.FullName] = new Kind(category, file.Length, file.LastWriteTimeUtc.Ticks, favorite, marks);
                 else next.Remove(file.FullName);
             }
             SaveKinds(next);
@@ -137,9 +168,10 @@ sealed partial class LibraryService
             bool changed = next.Remove(source.FullName);
             changed |= next.Remove(path);
             bool favorite = Favorite(current);
-            if (favorite || (category != "Fotos" && DefaultCategory(name) != category))
+            var marks = Markers(current);
+            if (marks.Length > 0 || favorite || (category != "Fotos" && DefaultCategory(name) != category))
             {
-                next[path] = new Kind(category, current.Length, current.LastWriteTimeUtc.Ticks, favorite);
+                next[path] = new Kind(category, current.Length, current.LastWriteTimeUtc.Ticks, favorite, marks);
                 changed = true;
             }
             if (changed) SaveKinds(next);

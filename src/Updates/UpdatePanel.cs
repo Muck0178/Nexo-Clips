@@ -150,7 +150,7 @@ public partial class MainWindow
             if (hwnd != 0) Unbind();
             player?.SetPause(true);
         }
-        if (!blocked && wasBlocked && hwnd != 0) { Keys(); SyncPreview(); loadVisibleTiles?.Invoke(); }
+        if (!blocked && wasBlocked && hwnd != 0) { Keys(); SyncPreview(); if (refreshOnRestore) RefreshMedia(); loadVisibleTiles?.Invoke(); }
         UpdateActions.Children.Clear();
         UpdateBar.Visibility = Visibility.Collapsed;
         GateActions.Children.Clear();
@@ -198,8 +198,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Menú en el juego con " + Shortcut(cfg.OverlayKey) + ".\n• Pasa el cursor sobre un vídeo en la biblioteca para verlo.\n• Nuevos temas y colores en Ajustes → Apariencia.\n• Reutilización de memoria durante la captura.",
-                "• Open the in-game overlay with " + Shortcut(cfg.OverlayKey) + ".\n• Hover over videos in the library to preview them.\n• Customize themes and colors in Settings → Appearance.\n• Replay now reuses capture memory.");
+                "• Las capturas se copian al portapapeles y se guardan como PNG.\n• Arrastra archivos desde la biblioteca a otras aplicaciones.\n• Marca momentos al grabar con " + Shortcut(cfg.MarkerKey) + " o desde el overlay.\n• El Estudio mantiene la vista previa al guardar clips.",
+                "• Screenshots are copied to the clipboard and saved as PNGs.\n• Drag files from the library into other apps.\n• Mark moments while recording with " + Shortcut(cfg.MarkerKey) + " or via the overlay.\n• Studio keeps its live preview running when you save clips.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

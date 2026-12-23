@@ -2,13 +2,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.5.0-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.0/NexoClips-Setup-1.5.0-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.5.1-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.1/NexoClips-Setup-1.5.1-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.0-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.1-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.5.0](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.0)
+[What's new in 1.5.1](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.1)
 
 ## Watch the trailer
 
@@ -41,10 +41,23 @@ English is the default. Switch to Spanish in **Settings → General → Language
 | Start or stop recording | Ctrl + Shift + R |
 | Select a screenshot region | Ctrl + Shift + S |
 | Open or close the in-game overlay | Ctrl + Shift + O |
+| Add a marker during recording | Ctrl + Shift + F10 |
 
 Change shortcuts under **Settings → Shortcuts**. Choose a single key or a combination. Game compatibility in **Advanced** enables Windows raw input. If Windows or another app reserves a shortcut, choose a different one.
 
 Closing the main window keeps capture running in the system tray. Double-click the tray icon to restore Nexo or choose **Quit** to exit.
+
+## Screenshots and drag and drop
+
+After selecting a region, press **Ctrl + V** in a chat or image editor to paste the screenshot. Nexo also saves the PNG in your library, even when another app has locked the clipboard. To keep screenshots off the clipboard, turn off **Settings → General → Copy screenshots to clipboard**.
+
+Drag a thumbnail from **Library** or the recent list in **Studio** into a folder or an app that accepts files. For a batch, select files on the current library page and drag a selected thumbnail. Dragging offers the original files for copying, including their audio tracks. This bypasses Discord webhook compression and mixing. The destination app may enforce its own upload limit.
+
+## Recording markers
+
+While recording, press **Ctrl + Shift + F10** or use **Add marker** in the overlay or the bottom controls. Open the recording in the library and use the **Markers** menu to jump to a moment. Ticks on the playback timeline show the marked positions, including in the editor.
+
+Nexo stores markers locally on this PC. Renaming the recording in Nexo keeps its markers. A **Precise** export copies the markers in the selected range and adjusts their times. **Fast trim** cuts at keyframes and leaves the markers on the original recording. Markers are separate from the video file and are not sent when sharing it.
 
 ## In-game overlay
 
@@ -105,7 +118,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.5.0 is required.** Choose **Update and restart** to continue. This release adds the in-game overlay, hover previews and appearance controls. Replay reuses memory for expired video segments, the library loads thumbnails near the viewport and caches video durations, and the player handles seeking back from the end of a video more reliably.
+**1.5.1 is required.** Choose **Update and restart** to continue. The update adds automatic screenshot copying, drag and drop, and recording markers. Saving a clip refreshes recent files without restarting the live Studio preview.
 
 ## Development
 
@@ -128,7 +141,7 @@ Use the project version for the GitHub tag, installer name and update signature.
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.0 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.1 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

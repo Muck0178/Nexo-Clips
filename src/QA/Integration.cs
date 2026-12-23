@@ -32,6 +32,12 @@ public partial class MainWindow {
     var pixel=new byte[4];
     frame.CopyPixels(new Int32Rect(320,180,1,1),pixel,4,0);
     if(pixel[0]<120 || pixel[2]<80 || pixel[1]>150) throw new Exception("Wrong preview");
+    var originalPreview=previewProcess;
+    var synthetic=Directory.EnumerateFiles(dir,"*.mp4").FirstOrDefault();
+    if(synthetic!=null)Saved(synthetic,MediaKind.Clip);
+    await Task.Delay(250);
+    if(previewProcess!=originalPreview || previewImage?.Source!=frame) throw new Exception("Studio preview restarted after save");
+    Log("Studio kept the same capture preview after save");
     win.Activate();await Task.Delay(300);
     if(previewProcess==null || previewImage.Source==null)throw new Exception("Background preview stopped");
     Click(Children<Button>(Body).Single(b=>b.Content as string==Local("Ocultar vista previa","Hide preview")));
@@ -249,6 +255,7 @@ public partial class MainWindow {
   foreach(string filter in new[]{"NVENC H.264*.mp4","NVENC HEVC*.mp4","CPU*.mkv"}){
    var f=new DirectoryInfo(dir).GetFiles(filter).FirstOrDefault();
    if(f==null)continue;
+   if(f.Name=="NVENC H.264 synthetic.mp4")StoreMarkers(f,[0,3100,9200]);
    var watch=Stopwatch.StartNew();
    PlayClip(f,true);
    while(watch.ElapsedMilliseconds<8000 && (player==null||player.State!=LibVLCSharp.Shared.VLCState.Paused))await Task.Delay(20);
@@ -274,6 +281,15 @@ public partial class MainWindow {
    if(level.Value!=51 || cfg.PlaybackVolume!=51)throw new Exception("Restore playback level");
    var seek=Children<Slider>(Body).First(x=>x.Maximum==1000);
    if(player.Length>12000 && f.Name=="NVENC H.264 synthetic.mp4"){
+    var marks=Children<ComboBox>(Body).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Markers");
+    marks.SelectedIndex=2;
+    await Task.Delay(680);
+    if(Math.Abs(player.Time-9200)>700)throw new Exception("Marker seek failed: "+player.Time);
+    Snapshot("marker-player");
+    marks.SelectedIndex=0;
+    await Task.Delay(680);
+    if(player.Time>700)throw new Exception("Return to first marker");
+    Log("Marker picker seek and return OK");
     playbackKey!(System.Windows.Input.Key.Right);
     playbackKey!(System.Windows.Input.Key.Right);
     await Task.Delay(800);

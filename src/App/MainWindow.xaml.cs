@@ -139,10 +139,15 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) =>
         {
             SyncPreview();
-            if (IsVisible) { loadVisibleTiles?.Invoke(); Update(); }
+            if (IsVisible) { if (refreshOnRestore) RefreshMedia(); loadVisibleTiles?.Invoke(); Update(); }
             else StopHover();
         };
-        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) StopHover(); SyncPreview(); };
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized) StopHover();
+            else if (refreshOnRestore) RefreshMedia();
+            SyncPreview();
+        };
         Loaded += (_, _) =>
         {
             if (BackgroundClose) StartUpdates();
@@ -276,14 +281,14 @@ public partial class MainWindow : Window
         Array.Clear(rawHeld);
         keyTimer.Stop();
         shortcuts.Clear();
-        for (int i = 1; i <= 5; i++)
+        for (int i = 1; i <= ShortcutCount; i++)
             UnregisterHotKey(hwnd, i);
     }
     void Keys()
     {
         Unbind();
         if (UpdateBlocked) return;
-        var failed = Enumerable.Range(1, cfg.OverlayEnabled ? 5 : 4).Where(i => !Register(i, BindingFor(i))).Select(BindingFor).ToArray();
+        var failed = Enumerable.Range(1, ShortcutCount).Where(i => (i != 5 || cfg.OverlayEnabled) && !Register(i, BindingFor(i))).Select(BindingFor).ToArray();
         if (cfg.GameKeys)
         {
             RawMode(true);
@@ -294,7 +299,7 @@ public partial class MainWindow : Window
         else
             Notice.Text = Local("Atajos globales disponibles.", "Global shortcuts available.");
     }
-    string BindingFor(int id) => id switch { 1 => cfg.SaveKey, 2 => cfg.ToggleKey, 3 => cfg.RecordKey, 4 => cfg.PhotoKey, _ => cfg.OverlayKey };
+    string BindingFor(int id) => id switch { 1 => cfg.SaveKey, 2 => cfg.ToggleKey, 3 => cfg.RecordKey, 4 => cfg.PhotoKey, 5 => cfg.OverlayKey, 6 => cfg.MarkerKey, _ => throw new ArgumentOutOfRangeException(nameof(id)) };
     Button BindButton(int id)
     {
         var b = Btn(Shortcut(BindingFor(id)), () => { });
@@ -345,7 +350,7 @@ public partial class MainWindow : Window
     void ApplyChord(int vk, ModifierKeys mods)
     {
         string chord = HotkeyService.ApplyChord(vk, mods);
-        if (Enumerable.Range(1, 5).Any(i => i != editing && BindingFor(i) == chord))
+        if (Enumerable.Range(1, ShortcutCount).Any(i => i != editing && BindingFor(i) == chord))
         {
             Tell(Strings.Texto3);
             return;
@@ -366,6 +371,8 @@ public partial class MainWindow : Window
             cfg.PhotoKey = chord;
         else if (editing == 5)
             cfg.OverlayKey = chord;
+        else if (editing == 6)
+            cfg.MarkerKey = chord;
         BuildTransport();
         CancelKey();
         Commit();
@@ -790,6 +797,9 @@ public partial class MainWindow : Window
         {
             Row(c, Local("Idioma", "Language"), Choice(new[] { "English", "Español" }, Spanish ? "Español" : "English", ChangeLanguage));
             Row(c, Local("Carpeta de guardado", "Save folder"), Btn(Local("Cambiar carpeta", "Change folder"), ChooseFolder), cfg.Folder);
+            Row(c, Local("Copiar capturas al portapapeles", "Copy screenshots to clipboard"),
+                Flag(cfg.CopyScreenshots, value => { cfg.CopyScreenshots = value; Commit(); }),
+                Local("El archivo PNG también se guarda en la biblioteca.", "The PNG is also saved in the library."));
             Row(c, Local("Iniciar con Windows", "Start with Windows"), Flag(cfg.AutoStart, Login));
             Row(c, Local("Abrir en segundo plano", "Start in background"), Flag(cfg.StartHidden, x => { cfg.StartHidden = x; Commit(); }));
             Row(c, Strings.Texto57, Flag(cfg.Tray, x => { cfg.Tray = x; Commit(); }));
@@ -808,6 +818,7 @@ public partial class MainWindow : Window
             Row(c, Strings.Texto48, BindButton(3));
             Row(c, Strings.Texto49, BindButton(4));
             Row(c, Local("Menú en el juego", "In-game overlay"), BindButton(5));
+            Row(c, Local("Añadir marcador de grabación", "Add recording marker"), BindButton(6));
             return;
         }
         Row(c, Strings.Texto50, Choice(new[] { 0, 1, 2, 5, 10, 20, 50, 100, 200, 500 }, cfg.LimitGB, x => { cfg.LimitGB = x; Commit(); }), Local("0 desactiva el límite.", "Set to zero for unlimited storage."));

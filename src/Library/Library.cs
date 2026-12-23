@@ -110,6 +110,8 @@ public partial class MainWindow
     void ClosePlayer()
     {
         StopHover();
+        recentList = null;
+        refreshOnRestore = false;
         loadVisibleTiles = null;
         searchTimer.Stop();
         librarySearch = null;
@@ -182,15 +184,44 @@ public partial class MainWindow
     }
     bool favoritesOnly;
     string filter = "Todos";
-    void Recent(StackPanel list) => _ = SafeRun("Recent", () => RecentAsync(list));
-    async Task RecentAsync(StackPanel list)
+    StackPanel? recentList;
+    bool refreshOnRestore;
+
+    void RefreshMedia()
+    {
+        if (viewingMedia || page is not (0 or 4)) return;
+        if (!IsVisible || WindowState == WindowState.Minimized || UpdateBlocked)
+        {
+            refreshOnRestore = true;
+            return;
+        }
+        refreshOnRestore = false;
+        if (page == 0)
+        {
+            if (recentList != null) Recent(recentList);
+        }
+        else ShowPage(4);
+    }
+
+    void Recent(StackPanel list)
+    {
+        recentList = list;
+        previews?.Cancel();
+        previews?.Dispose();
+        previews = new();
+        var token = previews.Token;
+        _ = SafeRun("Recent", () => RecentAsync(list, token));
+    }
+
+    async Task RecentAsync(StackPanel list, CancellationToken token)
     {
         try
         {
             int version = playerVersion;
             string folder = cfg.Folder;
             var items = await Task.Run(() => LibraryService.Files(folder, count: 12));
-            if (version != playerVersion) return;
+            if (version != playerVersion || token.IsCancellationRequested) return;
+            list.Children.Clear();
             if (items.Length == 0)
             {
                 var message = new StackPanel { Margin = new(0, 28, 0, 0) };
@@ -203,8 +234,6 @@ public partial class MainWindow
                 list.Children.Add(message);
                 return;
             }
-            previews = new();
-            var token = previews.Token;
             var tiles = new List<(FileInfo f, Image image)>();
             foreach (var f in items)
             {
@@ -217,6 +246,7 @@ public partial class MainWindow
                 labels.Children.Add(title);
                 labels.Children.Add(Mono($"{f.LastWriteTime:dd/MM/yyyy}   {f.Extension[1..].ToUpper()}", 12, dim));
                 var b = Btn("", () => PlayClip(f));
+                EnableFileDrag(b, () => new[] { f });
                 b.Content = Line(img, labels);
                 b.Padding = new(6);
                 b.ToolTip = f.Name;
@@ -232,7 +262,11 @@ public partial class MainWindow
         }
         catch (Exception e) { Tell(e.Message); }
     }
-    internal static void DeleteLocal(string path) => File.Delete(path);
+    internal static void DeleteLocal(string path)
+    {
+        File.Delete(path);
+        RemoveKind(path);
+    }
     Button RemoveButton(FileInfo file, bool compact)
     {
         var button = Btn(Strings.Texto81, () =>
@@ -471,6 +505,8 @@ public partial class MainWindow
                     if (selected.Count > 0 || (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0) SelectTile(index);
                     else PlayClip(f);
                 });
+                EnableFileDrag(button, () => selected.Contains(f.FullName)
+                    ? files.Where(item => selected.Contains(item.FullName)) : new[] { f });
                 button.Content = card;
                 button.ToolTip = f.Name;
                 button.Padding = new(8);
@@ -618,8 +654,12 @@ public partial class MainWindow
                 "Space · Play / pause     ← / → · 5 s     M · Mute     Esc · Back");
             play.ToolTip = shortcutsHint;
             double audibleVolume = volume.Value > 0 ? volume.Value : 70;
-            panel.Children.Add(seek);
-            panel.Children.Add(Pair(Line(play, clock, T(Strings.Texto91, 13, dim), volume), locate));
+            playback = new() { Interval = TimeSpan.FromMilliseconds(60) };
+            var times = Markers(file);
+            if (times.Length == 0) panel.Children.Add(seek);
+            else AddMarkedTimeline(panel, seek, mp, times);
+            var transport = Line(play, clock, T(Strings.Texto91, 13, dim), volume);
+            panel.Children.Add(Pair(transport, locate));
             volume.ValueChanged += (_, _) =>
             {
                 if (mp != player) return;
@@ -627,11 +667,8 @@ public partial class MainWindow
                 if (volume.Value > 0) audibleVolume = volume.Value;
                 mp.Volume = cfg.PlaybackVolume;
             };
-            playback = new()
-            {
-                Interval = TimeSpan.FromMilliseconds(60)
-            };
             BindTimeline(mp, seek, play, volume, clock, () => audibleVolume, out var jump, out var seeking);
+            if (times.Length > 0) AddMarkerPicker(transport, mp, times, jump);
             CutControls(file, mp, seek, volume, screen, edit, engine, jump, seeking);
             playback.Tick += (_, _) =>
             {
@@ -643,7 +680,8 @@ public partial class MainWindow
                     if (Heading.Text != Local("Editar video", "Edit video"))
                         edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
-                play.Content = mp.IsPlaying ? Local("Pausar", "Pause") : Local("Reproducir", "Play");
+                var action = mp.IsPlaying ? Local("Pausar", "Pause") : Local("Reproducir", "Play");
+                if (!Equals(play.Content, action)) play.Content = action;
             };
             screen.Loaded += (_, _) =>
             {

@@ -7,7 +7,7 @@ namespace NexoClips;
 public partial class MainWindow
 {
     readonly DispatcherTimer keyTimer = new() { Interval = TimeSpan.FromMilliseconds(24) };
-    readonly long[] lastPress = new long[6];
+    readonly long[] lastPress = new long[ShortcutCount + 1];
     bool exiting;
     public bool BackgroundClose
     {
@@ -29,13 +29,14 @@ public partial class MainWindow
     }
     void Trigger(int id, string via = "Windows")
     {
-        if (UpdateBlocked || editing != 0 || selecting || id < 1 || id > 5)
+        if (UpdateBlocked || editing != 0 || selecting || id < 1 || id > ShortcutCount)
             return;
         var now = Environment.TickCount64;
         if (now - lastPress[id] < 240)
             return;
         lastPress[id] = now;
         Status(Shortcut(BindingFor(id)) + " · " + via + (id == 1 ? (rec == null ? Local(" · Sin captura", " · No capture") : Local(" · Guardar clip", " · Save clip")) : ""));
+        if (id == 6) { AddMarker(); return; }
         if (id == 5) { ToggleOverlay(); return; }
         if (id == 4) CloseOverlay(true);
         if (id == 1)
@@ -52,7 +53,7 @@ public partial class MainWindow
     {
         if (editing != 0 || selecting || IsActive || !cfg.GameKeys)
             return;
-        for (int id = 1; id <= 5; id++)
+        for (int id = 1; id <= ShortcutCount; id++)
         {
             if (!shortcuts.TryGetValue(id, out var chord)) continue;
             bool pressed = Down(chord.key);

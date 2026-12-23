@@ -30,6 +30,17 @@ static class StudioTests {
     using var img=picker.TestCrop();
     if(img.Width!=300||img.Height!=160||img.GetPixel(5,5).ToArgb()!=Color.Orange.ToArgb())throw new Exception("Crop failed");
     img.Save(picture,System.Drawing.Imaging.ImageFormat.Png);
+    int attempts=0;
+    bool copied=await MainWindow.CopyScreenshot(img,data=>{
+     if(++attempts==1)throw new System.Runtime.InteropServices.ExternalException("Busy");
+     if(data.GetImage() is not Bitmap image || image.Size!=img.Size || image.GetPixel(4,4)!=img.GetPixel(4,4))
+       throw new Exception("Bad clipboard image");
+    });
+    if(!copied || attempts!=2) throw new Exception("Clipboard retry failed");
+    if(await MainWindow.CopyScreenshot(img,_=>throw new System.Runtime.InteropServices.ExternalException("Busy")))
+       throw new Exception("Clipboard unexpectedly available");
+    if(!File.Exists(picture))throw new Exception("PNG missing");
+    Log("Clipboard image, retry and fallback OK");
    }
    await CheckPackage(picture);Log("PNG ok");
    var photo=ReportPhoto.Encode(picture);
@@ -45,9 +56,18 @@ static class StudioTests {
    var p=new Profile{Seconds=2,Rate=4,Fps=30,Mic=50};
    using var r=new Recorder(p,true);
    var m=new Recorder(p,true,destination:dir);
-   await Task.Delay(4500);
+   await Task.Delay(1100);
+   long mark=m.MarkMoment();
+   await Task.Delay(3400);
+   m.MarkMoment();
    var movie=await m.Finish().WaitAsync(TimeSpan.FromSeconds(15));
    Log(movie);await CheckPackage(movie);
+   if(LibraryService.Markers(new FileInfo(movie)).Length!=2)throw new Exception("Finalized recording markers");
+   var cut=await MainWindow.ExportCut(new FileInfo(movie),500,2300,100,default);
+   if(!LibraryService.Markers(new FileInfo(cut)).SequenceEqual(new long[]{mark-500}))throw new Exception("Trim marker offset");
+   var files=MainWindow.DragFiles([new FileInfo(movie),new FileInfo(cut)]).GetFileDropList();
+   if(files.Count!=2 || files[0]!=movie || files[1]!=cut || !File.Exists(movie))throw new Exception("File drag payload");
+   Log("Recording markers, precise trim and file drag OK");
    if(!await DeliveryCopy.Dual(movie,default)) throw new Exception("Missing recording track");
    foreach(int gain in new[]{0,50})Log("Cut "+gain+" "+await MainWindow.ExportCut(new FileInfo(movie),500,2000,gain,default));
    if(!File.Exists(movie))throw new IOException("Missing original");

@@ -107,7 +107,7 @@ public class Core
         Assert.Null(Updates.Newer("v1.3.6"));
         Assert.Null(Updates.Newer("v1.3.6.1"));
         Assert.NotNull(Updates.Newer("v9.0.0.1"));
-        Assert.Equal("1.5.0", Updates.Current.ToString());
+        Assert.Equal("1.5.1", Updates.Current.ToString());
         using var doc = System.Text.Json.JsonDocument.Parse(BugReports.Payload("  demo ", "  Something broke  "));
         var root = doc.RootElement;
         Assert.Equal(3, root.EnumerateObject().Count());
@@ -189,6 +189,46 @@ public class Core
     {
         Assert.Equal("Ctrl + Alt + K", HotkeyService.ApplyChord(75, ModifierKeys.Control | ModifierKeys.Alt));
     }
+    [Fact]
+    public void RecordingMarkersFollowEditsButNotReplacedMedia()
+    {
+        var original = Config.Root;
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            Config.Root = dir.FullName;
+            var path = Path.Combine(dir.FullName, "Recording - test.mkv");
+            File.WriteAllText(path, "test");
+            var video = new FileInfo(path);
+            LibraryService.StoreMarkers(video, [2100, 500, -10, 500]);
+            LibraryService.SetFavorites([video], true);
+            var renamed = new FileInfo(LibraryService.RenameMedia(video, "Ace"));
+            LibraryService.SetFavorites([renamed], false);
+            Config.Root = Path.Combine(dir.FullName, "other");
+            Assert.Empty(LibraryService.Markers(renamed));
+            Config.Root = dir.FullName;
+            Assert.Equal(new long[] { 500, 2100 }, LibraryService.Markers(renamed));
+            File.AppendAllText(renamed.FullName, "changed");
+            Assert.Empty(LibraryService.Markers(new FileInfo(renamed.FullName)));
+            MainWindow.DeleteLocal(renamed.FullName);
+            Assert.DoesNotContain("Ace.mkv", File.ReadAllText(Path.Combine(Config.Root, "media-kinds.json")));
+        }
+        finally { Config.Root = original; dir.Delete(true); }
+    }
+
+    [Fact]
+    public void ScreenshotAndMarkerDefaultsAreBackwardCompatible()
+    {
+        var config = System.Text.Json.JsonSerializer.Deserialize<Config>("{}")!;
+        Assert.True(config.CopyScreenshots);
+        Assert.Equal("Ctrl + Shift + F10", config.MarkerKey);
+        config.MarkerKey = "F11";
+        config.CopyScreenshots = false;
+        var saved = System.Text.Json.JsonSerializer.Deserialize<Config>(System.Text.Json.JsonSerializer.Serialize(config))!;
+        Assert.Equal("F11", saved.MarkerKey);
+        Assert.False(saved.CopyScreenshots);
+    }
+
     [Fact]
     public void RenameKeepsFileAndCategory()
     {

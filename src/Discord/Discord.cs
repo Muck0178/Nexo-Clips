@@ -28,12 +28,7 @@ public partial class MainWindow
             _ => cfg.SendClips
         }))
             Upload(path);
-        if ((page == 4 || page == 0) && player == null)
-        {
-            filter = "Todos";
-            libraryPage = 0;
-            ShowPage(page);
-        }
+        RefreshMedia();
     }
     void Upload(string path) => _ = SafeRun("Upload", () => UploadAsync(path));
     async Task UploadAsync(string path)

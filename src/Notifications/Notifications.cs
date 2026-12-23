@@ -10,7 +10,7 @@ namespace NexoClips;
 
 enum Alert
 {
-    Detected, Recording, MovieSaved, PhotoSaved, Saved, Active, Off, Wait, Failure, Preview
+    Detected, Recording, MovieSaved, PhotoSaved, Marker, Saved, Active, Off, Wait, Failure, Preview
 }
 
 sealed partial class ClipToast : Window
@@ -117,6 +117,7 @@ sealed partial class ClipToast : Window
         {
             Alert.Recording => (Local("Grabación iniciada", "Recording started"), "\uE7C8", "#F3B449"),
             Alert.MovieSaved => (Local("Grabación guardada", "Recording saved"), "\uE73E", "#F3B449"),
+            Alert.Marker => (Local("Marcador añadido", "Marker added"), "\uE7C1", "#F3B449"),
             Alert.PhotoSaved => (Local("Foto guardada", "Screenshot saved"), "\uE73E", "#F3B449"),
             Alert.Detected => (Local("Juego detectado", "Game detected"), "\uE7FC", "#F3B449"),
             Alert.Active => (Local("Clips activados", "Clips enabled"), "\uE768", "#F3B449"),
@@ -196,7 +197,7 @@ public partial class MainWindow
         Log.Write(type.ToString(), detail);
         if (type != Alert.Preview && (!cfg.Notify || !(type switch
         {
-            Alert.Saved or Alert.MovieSaved or Alert.PhotoSaved => cfg.NotifySaved,
+            Alert.Saved or Alert.MovieSaved or Alert.PhotoSaved or Alert.Marker => cfg.NotifySaved,
             Alert.Failure => cfg.NotifyError,
             _ => cfg.NotifyState
         })))

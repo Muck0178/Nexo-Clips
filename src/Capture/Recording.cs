@@ -42,6 +42,15 @@ partial class Recorder
         if (mux.ExitCode != 0)
             throw new IOException(error);
         File.Move(tmp, output);
+        // Store markers only after the media has been finalized, including crash recovery.
+        try
+        {
+            string journal = Path.Combine(movieDir, "markers.txt");
+            if (File.Exists(journal))
+                LibraryService.StoreMarkers(new FileInfo(output), File.ReadLines(journal)
+                    .Select(line => long.TryParse(line, out long ms) ? ms : -1));
+        }
+        catch (Exception ex) { Log.Write("Recording markers", ex); }
         if (live)
             try
             {
@@ -49,6 +58,14 @@ partial class Recorder
             }
             catch { }
         return output;
+    }
+    internal long MarkMoment()
+    {
+        if (movieDir == null || Ended)
+            throw new InvalidOperationException(Local("No hay una grabación activa.", "No recording in progress."));
+        long ms = (long)Elapsed.TotalMilliseconds;
+        File.AppendAllText(Path.Combine(movieDir, "markers.txt"), ms + Environment.NewLine);
+        return ms;
     }
     public bool Ended => proc.HasExited;
     public TimeSpan Elapsed => Stopwatch.GetElapsedTime(movieStart);
@@ -135,6 +152,23 @@ public partial class MainWindow
         catch (Exception ex) { Log.Write("Recording.cs", ex); Tell(ex.Message); Popup(Alert.Failure, ex.Message); }
         Update();
     }
+    void AddMarker()
+    {
+        if (movie == null || finishing || UpdateBlocked)
+        {
+            Tell(Local("Inicia una grabación para añadir marcadores.", "Start a recording to add markers."));
+            return;
+        }
+        try
+        {
+            long ms = movie.MarkMoment();
+            var detail = TimeLabel(ms) + "  ·  " + movieSource;
+            Tell(Local("Marcador añadido  ·  ", "Marker added  ·  ") + detail);
+            Popup(Alert.Marker, detail);
+        }
+        catch (Exception ex) { Tell(ex.Message); Popup(Alert.Failure, ex.Message); }
+    }
+
     void MonitorMovie()
     {
         if (movie == null)
@@ -179,6 +213,28 @@ public partial class MainWindow
         catch (Exception ex) { Log.Write("Recording.cs", ex); Tell(Strings.Texto138 + ex.Message); Popup(Alert.Failure, Notice.Text); }
         finally { finishing = false; Update(); if (closeAfter) { closeAfter = false; _ = Dispatcher.InvokeAsync(Quit); } }
     }
+    static System.Drawing.Bitmap? SelectRegion()
+    {
+        using var selector = new RegionSelector();
+        return selector.ShowDialog() == Forms.DialogResult.OK ? selector.Crop() : null;
+    }
+
+    internal static async Task<bool> CopyScreenshot(System.Drawing.Bitmap photo, Action<Forms.DataObject> publish)
+    {
+        try
+        {
+            var data = new Forms.DataObject();
+            data.SetImage(photo);
+            // Another application may briefly own the clipboard. Yield between attempts.
+            for (int attempt = 0; ; attempt++)
+            {
+                try { publish(data); return true; }
+                catch (ExternalException) when (attempt < 5) { await Task.Delay(50); }
+            }
+        }
+        catch (Exception ex) { Log.Write("Clipboard", ex); return false; }
+    }
+
     void Photo() => _ = SafeRun("Photo", () => PhotoAsync());
     async Task PhotoAsync()
     {
@@ -192,15 +248,21 @@ public partial class MainWindow
             if (restore)
                 Hide();
             await Task.Delay(160);
-            using var selector = new RegionSelector();
-            if (selector.ShowDialog() != Forms.DialogResult.OK)
-                return;
-            using var photo = selector.Crop();
+            using var photo = SelectRegion();
+            if (photo == null) return;
             var folder = Directory.CreateDirectory(cfg.Folder);
             string path = Path.Combine(folder.FullName, Local("Foto - ", "Screenshot - ") + $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.png");
             await Task.Run(() => photo.Save(path, System.Drawing.Imaging.ImageFormat.Png));
             Saved(path, MediaKind.Photo);
-            Popup(Alert.PhotoSaved, $"{photo.Width} × {photo.Height} px");
+            string detail = $"{photo.Width} × {photo.Height} px";
+            if (cfg.CopyScreenshots)
+            {
+                bool copied = await CopyScreenshot(photo, data => Forms.Clipboard.SetDataObject(data, true, 0, 0));
+                detail += copied ? Local(" · Copiada", " · Copied") :
+                    Local(" · Guardada, no se pudo copiar", " · Saved, clipboard unavailable");
+                if (!copied) Tell(detail);
+            }
+            Popup(Alert.PhotoSaved, detail);
         }
         catch (Exception e) { Tell(e.Message); Popup(Alert.Failure, e.Message); }
         finally { selecting = false; if (restore) { Show(); Activate(); } }

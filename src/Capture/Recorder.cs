@@ -59,6 +59,8 @@ public class Config
     public bool Compact { get; set; }
     public bool HoverPreview { get; set; } = true;
     public bool OverlayEnabled { get; set; } = true;
+    public bool CopyScreenshots { get; set; } = true;
+    public string MarkerKey { get; set; } = "Ctrl + Shift + F10";
     public string OverlayKey { get; set; } = "Ctrl + Shift + O";
     public bool ShowPreview { get; set; } = true;
     public bool OnlyGames

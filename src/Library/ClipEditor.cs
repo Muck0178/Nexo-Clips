@@ -65,6 +65,14 @@ public partial class MainWindow
             if (task.ExitCode != 0)
                 throw new IOException(errors);
             File.Move(temp, result);
+            if (!fast)
+            {
+                try
+                {
+                    StoreMarkers(new FileInfo(result), Markers(source).Where(ms => ms >= start && ms < end).Select(ms => ms - start));
+                }
+                catch (Exception ex) { Log.Write("Export markers", ex); }
+            }
             return result;
         }
         finally { try { File.Delete(temp); } catch { } }
