@@ -52,7 +52,7 @@ public partial class MainWindow
         if (!BackgroundClose || !IsLoaded || startedWorkspace || UpdateBlocked) return;
         startedWorkspace = true;
         if (Config.Warning != null) { Tell(Config.Warning); Popup(Alert.Failure, Config.Warning); }
-        _ = SafeRun("Player", WarmPlayer);
+        if (IsVisible && !cfg.StartHidden) _ = SafeRun("Player", WarmPlayer);
         Intro();
         _ = SafeRun("Startup", InspectTools);
     }
@@ -198,8 +198,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Las capturas se copian al portapapeles y se guardan como PNG.\n• Arrastra archivos desde la biblioteca a otras aplicaciones.\n• Marca momentos al grabar con " + Shortcut(cfg.MarkerKey) + " o desde el overlay.\n• El Estudio mantiene la vista previa al guardar clips.",
-                "• Screenshots are copied to the clipboard and saved as PNGs.\n• Drag files from the library into other apps.\n• Mark moments while recording with " + Shortcut(cfg.MarkerKey) + " or via the overlay.\n• Studio keeps its live preview running when you save clips.");
+                "• El búfer de clips reserva memoria según el vídeo que recibe.\n• La vista previa del Estudio reutiliza la captura activa cuando es posible.\n• Menos trabajo en segundo plano y menos búsquedas de ventanas.\n• Caché de miniaturas limitada y liberación del reproductor tras dos minutos sin un vídeo abierto.",
+                "• Replay memory now grows with the captured video.\n• Studio reuses the active capture stream when available.\n• Less background work and fewer window scans.\n• Bounded thumbnail cache and automatic player cleanup two minutes after closing a video.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

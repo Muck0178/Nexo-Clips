@@ -173,7 +173,8 @@ public partial class MainWindow
     {
         if (movie == null)
             return;
-        GetWindowThreadProcessId(movieWindow, out int id);
+        int id = 0;
+        if (movieWindow != 0) GetWindowThreadProcessId(movieWindow, out id);
         if (movie.Ended && movie.Elapsed.TotalSeconds < 8 && manualProfile != null && !manualProfile.Codec.StartsWith("CPU") && (movieWindow == 0 || moviePid == id))
         {
             movie.Dispose();

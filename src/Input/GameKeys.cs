@@ -17,7 +17,6 @@ public partial class MainWindow
     {
         StopHover();
         CancelKey();
-        player?.SetPause(true);
         tray.Visible = true;
         Hide();
     }

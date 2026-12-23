@@ -10,11 +10,18 @@ public partial class MainWindow
 {
     Source? pinned, automatic;
     Dictionary<int, Source> known = new();
-    long nextScan;
+    long nextScan, nextLocate;
+    string? locatedExe, locatedPath;
+    (IntPtr window, int pid) located;
     bool scanning;
     long detectedUntil;
     TextBlock? sourceHint;
-    void Detect() => _ = SafeRun("Detect", () => DetectAsync());
+    void Detect()
+    {
+        if (pinned == null && !scanning && (Environment.TickCount64 < nextScan ||
+            cfg.Profiles.Count <= 1 && known.Count == 0 && automatic == null)) return;
+        _ = SafeRun("Detect", DetectAsync);
+    }
     async Task DetectAsync()
     {
         if (pinned != null && !pinned.Open)
@@ -31,19 +38,19 @@ public partial class MainWindow
         }
         if (scanning || Environment.TickCount64 < nextScan)
             return;
-        if (cfg.Profiles.Count <= 1)
+        if (cfg.Profiles.Count <= 1 || (!cfg.Auto && !cfg.OnlyGames && Current.Exe == ""))
         {
             automatic = null;
             known.Clear();
             return;
         }
-        var profiles = cfg.Profiles.Skip(1).ToArray();
+        var profiles = cfg.Profiles.Skip(1).Where(p => cfg.Auto || cfg.OnlyGames || p == Current).ToArray();
         nextScan = Environment.TickCount64 + (rec != null || movie != null ? 4000 : 1600);
         scanning = true;
         try
         {
             var list = await Task.Run(() => Scan(profiles));
-            if (!timer.IsEnabled || !cfg.Profiles.Skip(1).SequenceEqual(profiles))
+            if (!timer.IsEnabled || !cfg.Profiles.Skip(1).Where(p => cfg.Auto || cfg.OnlyGames || p == Current).SequenceEqual(profiles))
                 return;
             ApplyDetection(list);
         }
@@ -52,6 +59,7 @@ public partial class MainWindow
     }
     void ApplyDetection(List<Source> list)
     {
+        nextLocate = 0;
         var prior = automatic;
         var focused = GetForegroundWindow();
         var fresh = list.Where(w => !known.ContainsKey(w.Pid)).ToList();
@@ -104,7 +112,18 @@ public partial class MainWindow
             return pinned.Open ? (pinned.Handle, pinned.Pid) : default;
         if (automatic is { Open: true } game && game.Exe == profile.Exe)
             return (game.Handle, game.Pid);
-        return Locate(profile);
+        var detected = known.Values.FirstOrDefault(w => w.Exe == profile.Exe && w.Open);
+        if (detected != null) return (detected.Handle, detected.Pid);
+        if (profile.Exe == locatedExe && profile.ExePath == locatedPath && Environment.TickCount64 < nextLocate)
+        {
+            if (located.window == 0) return default;
+            GetWindowThreadProcessId(located.window, out int id);
+            if (id == located.pid) return located;
+        }
+        locatedExe = profile.Exe;
+        locatedPath = profile.ExePath;
+        nextLocate = Environment.TickCount64 + 1500;
+        return located = Locate(profile);
     }
     void Pin(Source? choice)
     {

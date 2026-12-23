@@ -20,6 +20,15 @@ public partial class App : Application
 
 #if QA
   if(e.Args.Length>0)Config.Root=Path.Combine(Path.GetTempPath(),"NexoQASandbox");
+  if(e.Args.Contains("--performance-test")){
+   ShutdownMode=ShutdownMode.OnExplicitShutdown;
+   var dir=Path.Combine(Path.GetTempPath(),"NexoTests");
+   Directory.CreateDirectory(dir);
+   var log=Path.Combine(dir,"performance.txt");
+   try { await Recorder.Benchmark(log); }
+   catch(Exception ex){File.WriteAllText(log,ex.ToString());}
+   Shutdown();return;
+  }
   if(e.Args.Contains("--library-benchmark")){
    ShutdownMode=ShutdownMode.OnExplicitShutdown;
    var dir=Path.Combine(Path.GetTempPath(),"NexoBenchmark");

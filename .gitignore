@@ -7,3 +7,4 @@ Programa/
 *.pfx
 *.p12
 dist/
+.wrangler/

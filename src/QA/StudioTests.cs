@@ -43,6 +43,13 @@ static class StudioTests {
     Log("Clipboard image, retry and fallback OK");
    }
    await CheckPackage(picture);Log("PNG ok");
+   var cache=new LibraryService();
+   var sample=new FileInfo(picture);
+   var first=await cache.Preview(sample,default);
+   if(first==null||cache.CachedBytes<=0||!ReferenceEquals(first,await cache.Preview(sample,default)))throw new Exception("Missing thumbnail cache hit");
+   cache.TrimMemory(0);
+   if(cache.Count!=0||cache.CachedBytes!=0)throw new Exception("Thumbnail trim failed");
+   Log("Thumbnail cache hit and eviction OK");
    var photo=ReportPhoto.Encode(picture);
    if(ReportPhoto.Preview(photo).PixelWidth!=300)throw new InvalidDataException("Photo preview");
    using var payload=System.Text.Json.JsonDocument.Parse(BugReports.Payload("","Test",photo));

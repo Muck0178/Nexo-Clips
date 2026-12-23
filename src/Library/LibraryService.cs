@@ -15,40 +15,82 @@ sealed partial class LibraryService
         lengths[Identity(f)] = label;
     }
     internal int Count => images.Count;
-    readonly Dictionary<string, BitmapImage> images = new();
+    const long MemoryLimit = 24 * 1024 * 1024;
+    readonly Dictionary<string, (BitmapImage image, LinkedListNode<string> node, long cost)> images = new();
     readonly LinkedList<string> order = new();
+    internal long CachedBytes { get; private set; }
     static readonly SemaphoreSlim slots = new(2);
     static string Disk(string key) => Path.Combine(Config.Root, "thumbs", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key))) + ".jpg");
+
+    void RemoveImage(string key)
+    {
+        if (!images.Remove(key, out var item)) return;
+        CachedBytes -= item.cost;
+        order.Remove(item.node);
+    }
+
+    internal void TrimMemory(long limit)
+    {
+        while (order.Last != null && (CachedBytes > limit || images.Count > 100))
+            RemoveImage(order.Last.Value);
+    }
+
+    BitmapImage? Cached(string key)
+    {
+        if (!images.TryGetValue(key, out var item)) return null;
+        order.Remove(item.node);
+        order.AddFirst(item.node);
+        return item.image;
+    }
+
     void Cache(string key, BitmapImage bmp)
     {
-        images[key] = bmp;
-        order.Remove(key);
-        order.AddFirst(key);
-        if (order.Count > 100)
-        {
-            images.Remove(order.Last!.Value);
-            order.RemoveLast();
-        }
+        long cost = (long)bmp.PixelWidth * bmp.PixelHeight * Math.Max(4, (bmp.Format.BitsPerPixel + 7) / 8);
+        if (cost > MemoryLimit) return;
+        RemoveImage(key);
+        images[key] = (bmp, order.AddFirst(key), cost);
+        CachedBytes += cost;
+        TrimMemory(MemoryLimit);
     }
+
+    int writes;
+    void MaintainDiskCache(string directory)
+    {
+        if (writes++ % 64 != 0) return;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                long retained = 0;
+                foreach (var f in new DirectoryInfo(directory).EnumerateFiles("*.jpg")
+                    .Where(f => f.Name.Length == 68 && f.Name.Take(64).All(Uri.IsHexDigit))
+                    .OrderByDescending(f => f.LastWriteTimeUtc))
+                {
+                    retained += f.Length;
+                    if (retained > 128L * 1024 * 1024)
+                        try { f.Delete(); } catch (IOException) { }
+                }
+            }
+            catch (Exception ex) { Log.Write("Thumbnail cleanup", ex); }
+        });
+    }
+
     internal async Task<BitmapImage?> Preview(FileInfo f, CancellationToken token)
     {
         string key = Identity(f);
-        if (images.TryGetValue(key, out var cached))
-        {
-            Cache(key, cached);
-            return cached;
-        }
+        if (Cached(key) is { } cached) return cached;
         await slots.WaitAsync(token);
         try
         {
             token.ThrowIfCancellationRequested();
-            if (images.TryGetValue(key, out var ready)) return ready;
+            if (Cached(key) is { } ready) return ready;
             var path = Disk(key);
             if (File.Exists(path))
             {
                 try
                 {
                     var hit = await Task.Run(() => LoadPhoto(new FileInfo(path)));
+                    if (token.IsCancellationRequested) return null;
                     Cache(key, hit);
                     return hit;
                 }
@@ -57,6 +99,7 @@ sealed partial class LibraryService
             if (Category(f) == "Fotos")
             {
                 var photo = await Task.Run(() => LoadPhoto(f, 480));
+                if (token.IsCancellationRequested) return null;
                 Cache(key, photo);
                 return photo;
             }
@@ -85,8 +128,14 @@ sealed partial class LibraryService
             bmp.EndInit();
             bmp.Freeze();
             Cache(key, bmp);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllBytesAsync(path, data.GetBuffer().AsMemory(0, (int)data.Length), token);
+            try
+            {
+                string folder = Path.GetDirectoryName(path)!;
+                Directory.CreateDirectory(folder);
+                await File.WriteAllBytesAsync(path, data.GetBuffer().AsMemory(0, (int)data.Length));
+                MaintainDiskCache(folder);
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException) { }
             return bmp;
         }
         catch (Exception) { return null; }
@@ -123,8 +172,7 @@ sealed partial class LibraryService
         if (!File.Exists(file.FullName)) RemoveKind(file.FullName);
         foreach (var key in images.Keys.Where(x => x.StartsWith(file.FullName + "|", StringComparison.OrdinalIgnoreCase)).ToArray())
         {
-            images.Remove(key);
-            order.Remove(key);
+            RemoveImage(key);
             File.Delete(Disk(key));
         }
     }

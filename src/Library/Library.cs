@@ -21,32 +21,43 @@ public partial class MainWindow
         Core.Initialize(directory);
         using var cache = new LibVLC("--reset-plugins-cache", "--no-metadata-network-access");
     }
-    Task<LibVLC> GetPlayerEngine() => initializing ??= Task.Run(() =>
-    {
-        Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
-        return new LibVLC("--no-video-title-show", "--no-snapshot-preview", "--no-metadata-network-access", "--file-caching=100", "--no-sub-autodetect-file");
-    });
-    async Task WarmPlayer()
-    {
-        try
-        {
-            await GetPlayerEngine();
-        }
-        catch { initializing = null; throw; }
-    }
+    long releaseEngineAt;
     Task releasingPlayers = Task.CompletedTask;
+    Task<LibVLC> GetPlayerEngine()
+    {
+        releaseEngineAt = Environment.TickCount64 + 120_000;
+        if (initializing is { IsFaulted: true }) initializing = null;
+        var prior = releasingPlayers;
+        return initializing ??= Task.Run(async () =>
+        {
+            await prior.ConfigureAwait(false);
+            Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
+            return new LibVLC("--no-video-title-show", "--no-snapshot-preview", "--no-metadata-network-access", "--file-caching=100", "--no-sub-autodetect-file");
+        });
+    }
+
+    async Task WarmPlayer() => await GetPlayerEngine();
+
+    void ReleaseIdleEngine(long now)
+    {
+        if (initializing != null && player == null && !viewingMedia && now >= releaseEngineAt)
+            DisposeEngine();
+    }
+
     void DisposeEngine()
     {
-        if (initializing is { } task)
-            _ = Task.Run(async () =>
+        if (initializing is not { } task) return;
+        initializing = null;
+        var prior = releasingPlayers;
+        releasingPlayers = Task.Run(async () =>
+        {
+            try
             {
-                try
-                {
-                    await releasingPlayers;
-                    (await task).Dispose();
-                }
-                catch (Exception ex) { Log.Write("LibVLC", ex); }
-            });
+                await prior.ConfigureAwait(false);
+                (await task.ConfigureAwait(false)).Dispose();
+            }
+            catch (Exception ex) { Log.Write("LibVLC", ex); }
+        });
     }
     static async Task ReleasePlayer(Task previous, MediaPlayer old)
     {
@@ -130,6 +141,7 @@ public partial class MainWindow
             releasingPlayers = Task.Run(() => ReleasePlayer(prior, secondary));
         }
         var old = player;
+        if (old != null) releaseEngineAt = Environment.TickCount64 + 120_000;
         player = null;
         var screen = view;
         view = null;
@@ -206,6 +218,11 @@ public partial class MainWindow
     void Recent(StackPanel list)
     {
         recentList = list;
+        if (BackgroundClose && (!IsVisible || WindowState == WindowState.Minimized || UpdateBlocked))
+        {
+            refreshOnRestore = true;
+            return;
+        }
         previews?.Cancel();
         previews?.Dispose();
         previews = new();
@@ -260,6 +277,7 @@ public partial class MainWindow
             }
             catch (OperationCanceledException) { }
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception e) { Tell(e.Message); }
     }
     internal static void DeleteLocal(string path)
@@ -576,7 +594,7 @@ public partial class MainWindow
             // Load the viewport and one row ahead, rather than spawning tools for 48 files.
             loadVisibleTiles = () =>
             {
-                if (token.IsCancellationRequested || !grid.IsLoaded || !grid.IsVisible || grid.ActualHeight <= 0) return;
+                if (token.IsCancellationRequested || WindowState == WindowState.Minimized || !grid.IsLoaded || !grid.IsVisible || grid.ActualHeight <= 0) return;
                 double row = grid.ActualHeight / Math.Ceiling((double)files.Length / grid.Columns);
                 double top = grid.TranslatePoint(new Point(), Scroll).Y;
                 for (int i = 0; i < items.Count;)
@@ -692,8 +710,9 @@ public partial class MainWindow
                 mp.Volume = (int)volume.Value;
                 Tell(shortcutsHint);
                 media.AddOption(":file-caching=100");
+                if (!IsVisible || WindowState == WindowState.Minimized) media.AddOption(":start-paused");
                 mp.Play(media);
-                playback.Start();
+                if (IsVisible && WindowState != WindowState.Minimized) playback.Start();
             };
         }
         catch (Exception ex) { Log.Write("Library.cs", ex); ClosePlayer(); Tell(Strings.Texto93 + ex.Message); }

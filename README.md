@@ -1,14 +1,16 @@
 # Nexo Clips
 
+[Official website](https://nexoclips.pages.dev/) · [Patch notes](https://nexoclips.pages.dev/#updates)
+
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.5.1-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.1/NexoClips-Setup-1.5.1-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.5.2-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.2/NexoClips-Setup-1.5.2-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.1-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.2-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.5.1](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.1)
+[What's new in 1.5.2](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.2)
 
 ## Watch the trailer
 
@@ -85,7 +87,7 @@ With both sources enabled, new clips and recordings store PC audio and microphon
 
 In **Library → Edit**, adjust **PC** and **Mic** independently from 0% to 200%. The player volume sets your listening level only. **Precise** export mixes both tracks into one for playback anywhere, leaving the original untouched. **Fast trim** keeps the original tracks and disables level changes. Older clips with one mixed track have a single output control. Discord copies combine both tracks.
 
-The replay buffer uses RAM. Saving remuxes the video without re-encoding. The preview uses a separate 640 × 360 stream capped at 12 fps with no audio or temporary video files. It does not change the resolution, frame rate or bitrate of saved footage. Native resolution avoids CPU scaling. Hardware encoding requires compatible drivers. CPU H.264 is available without a dedicated encoder.
+Replay stores compressed video in reusable blocks in RAM. Saving remuxes the video without re-encoding. The silent 640 × 360 Studio preview is capped at 12 fps. It reads from the active replay buffer or recording when available and can fall back to a separate preview when idle or if decoding is unsupported. It does not change the resolution, frame rate or bitrate of saved footage. Native resolution avoids CPU scaling. Hardware encoding requires compatible drivers. CPU H.264 is available without a dedicated encoder.
 
 ## Storage and sharing
 
@@ -118,7 +120,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.5.1 is required.** Choose **Update and restart** to continue. The update adds automatic screenshot copying, drag and drop, and recording markers. Saving a clip refreshes recent files without restarting the live Studio preview.
+**1.5.2 is required.** Choose **Update and restart** to continue. This performance update reduces replay allocation, shares the live capture stream with Studio and avoids unnecessary process and window scans. Minimizing the app defers UI work and shrinks the thumbnail cache. Nexo releases the player after two minutes without an open video. Paused videos and edits stay open.
 
 ## Development
 
@@ -133,7 +135,7 @@ dotnet test NexoClips.Tests/NexoClips.Tests.csproj -c Release
 dotnet build -c Release -p:QA=true
 ```
 
-The QA build supports `--test`, `--integration`, `--studio-test`, `--ui-test --sample`, `--source-test`, `--alert-test` and `--recovery-test`. Run them in that order on an interactive Windows desktop. They use synthetic media and temporary settings. For the optional duration benchmark, place 12 synthetic 16-second videos in `%TEMP%\NexoBenchmark` and run `--library-benchmark`. The three passes are recorded in `result.txt` there. Normal releases exclude these diagnostics.
+The QA build supports `--test`, `--integration`, `--studio-test`, `--ui-test --sample`, `--source-test`, `--alert-test` and `--recovery-test`. Run them in that order on an interactive Windows desktop. They use synthetic media and temporary settings. Run `--performance-test` to compare reserved replay capacity with encoded video bytes using synthetic footage. For the optional duration benchmark, place 12 synthetic 16-second videos in `%TEMP%\NexoBenchmark` and run `--library-benchmark`. The three passes are recorded in `result.txt` there. Normal releases exclude these diagnostics.
 
 Run `./publish.ps1` with PowerShell 7 and Inno Setup 6 with Spanish language support installed. The script expects LICENSE in the FFmpeg distribution root and writes the installer and checksum to `dist`. The release account uses the existing CNG key `NexoClips.Release.v1` to sign updates. Only the public key is in the repository. Publish the installer, checksum and signature together under a matching version tag. Never commit signing credentials.
 
@@ -141,7 +143,7 @@ Use the project version for the GitHub tag, installer name and update signature.
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.1 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.2 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

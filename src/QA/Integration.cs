@@ -55,12 +55,55 @@ public partial class MainWindow {
     ShowPage(5);
     if(previewProcess!=null)throw new Exception("Preview still running outside Studio");
     Log("Pinned preview, background, toggle, resume and page stop OK");
+    timer.Stop();
+    try
+    {
+        rec = r;
+        running = new Profile { Exe = "NexoClips", Name = "WindowCheck", Desktop = 0 };
+        tracked = pinned.Handle;
+        processId = Environment.ProcessId;
+        ShowPage(0);
+        async Task CheckFeed(Recorder expected, string label)
+        {
+            SyncPreview();
+            for(int n=0;n<75 && previewImage?.Source==null;n++)await Task.Delay(100);
+            if(previewFeed!=expected || previewImage?.Source is not System.Windows.Media.Imaging.WriteableBitmap pixels)
+                throw new Exception("Shared "+label+" preview unavailable: "+previewProcess?.StartInfo.Arguments);
+            var sample = new byte[4];
+            pixels.CopyPixels(new Int32Rect(320,180,1,1),sample,4,0);
+            if(sample[0]<110 || sample[2]<70 || sample[1]>160)throw new Exception("Wrong shared preview pixel");
+            Log("Shared "+label+" preview OK");
+        }
+        await CheckFeed(r, "replay");
+        StopPreview();
+        rec=null;running=null;tracked=0;processId=0;
+        manualProfile=new Profile{Exe="NexoClips",Name="Shared",Desktop=0,Fps=30,Rate=4};
+        movieWindow=pinned.Handle;moviePid=Environment.ProcessId;
+        movie=new Recorder(manualProfile,window:movieWindow,pid:moviePid,destination:dir);
+        await CheckFeed(movie,"recording");
+        StopPreview();
+        var savedMovie=await movie.Finish();
+        if(!File.Exists(savedMovie))throw new Exception("Shared recording finalization failed");
+        movie=null;
+    }
+    finally
+    {
+        StopPreview();
+        movie?.Dispose();movie=null;manualProfile=null;movieWindow=0;moviePid=0;
+        rec=null;running=null;tracked=0;processId=0;timer.Start();
+    }
    }finally{BackgroundClose=false;pinned=null;ShowPage(4);}
    ChangeLanguage("Español");
    if(Heading.Text!="Biblioteca" || Config.Read().Language!="es")throw new Exception($"Spanish page={page}, header={Heading.Text}, welcome={welcome}, saved={Config.Read().Language}");
    ChangeLanguage("English");
    if(Heading.Text!="Library" || Config.Read().Language!="en")throw new Exception("English");
    Log("Language switch OK");
+   await WarmPlayer();
+   ReleaseIdleEngine(Environment.TickCount64 + 121000);
+   if(initializing != null) throw new Exception("Idle engine retained");
+   await releasingPlayers;
+   await WarmPlayer();
+   Log("Idle VLC engine released and reopened OK");
    await Task.Delay(3700);
    Log($"Video={r.Duration} err={r.Error} audio={r.AudioError} previews={library.Count} keys={cfg.SaveKey},{cfg.ToggleKey}");
    if(r.Duration>1)Log(await r.Save(dir));

@@ -139,13 +139,12 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) =>
         {
             SyncPreview();
-            if (IsVisible) { if (refreshOnRestore) RefreshMedia(); loadVisibleTiles?.Invoke(); Update(); }
-            else StopHover();
+            SyncBackgroundWork();
+            if (IsVisible) Update();
         };
         StateChanged += (_, _) =>
         {
-            if (WindowState == WindowState.Minimized) StopHover();
-            else if (refreshOnRestore) RefreshMedia();
+            SyncBackgroundWork();
             SyncPreview();
         };
         Loaded += (_, _) =>
@@ -219,6 +218,28 @@ public partial class MainWindow : Window
         timer.Start();
         ShowPage(0);
         Notice.Text = Local("General captura el monitor. Selecciona un juego para capturar solo su ventana.", "General captures the monitor. Select a game to capture only its window.");
+    }
+    bool windowShown => IsVisible && WindowState != WindowState.Minimized;
+    void SyncBackgroundWork()
+    {
+        if (!windowShown)
+        {
+            StopHover();
+            playback?.Stop();
+            if (player?.IsPlaying == true) player.SetPause(true);
+            if (microphonePlayer?.IsPlaying == true) microphonePlayer.SetPause(true);
+            if (previews != null)
+            {
+                previews.Cancel();
+                refreshOnRestore = true;
+            }
+            library.TrimMemory(6 * 1024 * 1024);
+            return;
+        }
+        if (UpdateBlocked) return;
+        if (player != null) playback?.Start();
+        if (refreshOnRestore) RefreshMedia();
+        loadVisibleTiles?.Invoke();
     }
     void BuildTray()
     {
@@ -390,7 +411,7 @@ public partial class MainWindow : Window
             Tell(Strings.Texto5);
         }
         catch (Exception e) { Tell(e.Message); }
-        nextScan = 0;
+        nextScan = nextLocate = 0;
         if (armed)
         {
             Sync();
@@ -510,6 +531,7 @@ public partial class MainWindow : Window
     }
     void Tick()
     {
+        ReleaseIdleEngine(Environment.TickCount64);
         if (UpdateBlocked)
         {
             if (movie != null) MonitorMovie();
@@ -524,7 +546,7 @@ public partial class MainWindow : Window
             refreshReport();
             if (Environment.TickCount64 >= reportCooldown) refreshReport = null;
         }
-        SyncPreview();
+        if (showingStudio && windowShown && cfg.ShowPreview) SyncPreview();
         if (tracked != 0 && !StillOpen())
         {
             Stop();

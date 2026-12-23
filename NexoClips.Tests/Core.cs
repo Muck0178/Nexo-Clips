@@ -1,4 +1,5 @@
 using Xunit;
+using System;
 using System.Threading.Tasks;
 using System.IO;
 using System.Linq;
@@ -39,6 +40,28 @@ public class Core
             Assert.Null(cache.Duration(new FileInfo(path)));
         }
         finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task SegmentsPreserveBoundariesAndSavedPrefix()
+    {
+        var bytes = new byte[VideoSegment.BlockSize * 3 + 79];
+        new System.Random(32).NextBytes(bytes);
+        var segment = new VideoSegment();
+        segment.Write(bytes.AsSpan(0, 32768));
+        segment.Write(bytes.AsSpan(32768, VideoSegment.BlockSize));
+        var captured = segment.Freeze(segment.Length - 19, 10);
+        segment.Write(bytes.AsSpan(segment.Length));
+        using var stream = new MemoryStream();
+        await captured.WriteTo(stream);
+        Assert.Equal(bytes[..captured.Size], stream.ToArray());
+        Assert.Equal(bytes, segment.ToArray());
+        Assert.InRange(segment.Capacity - segment.Length, 0, VideoSegment.BlockSize - 1);
+        segment.Reset(10);
+        segment.Write(bytes.AsSpan(0, 188));
+        Assert.Equal(bytes[..188], segment.ToArray());
+        segment.Reset(11);
+        Assert.Equal(VideoSegment.BlockSize, segment.Capacity);
     }
 
     [Fact]
@@ -107,7 +130,7 @@ public class Core
         Assert.Null(Updates.Newer("v1.3.6"));
         Assert.Null(Updates.Newer("v1.3.6.1"));
         Assert.NotNull(Updates.Newer("v9.0.0.1"));
-        Assert.Equal("1.5.1", Updates.Current.ToString());
+        Assert.Equal("1.5.2", Updates.Current.ToString());
         using var doc = System.Text.Json.JsonDocument.Parse(BugReports.Payload("  demo ", "  Something broke  "));
         var root = doc.RootElement;
         Assert.Equal(3, root.EnumerateObject().Count());

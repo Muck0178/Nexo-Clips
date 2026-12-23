@@ -312,12 +312,12 @@ class Sound : IDisposable
         lock (chunks)
             copy = chunks.ToArray();
         int pos = 0;
-        byte[] zero = new byte[48000 * stride];
+        byte[] zero = new byte[4096 * stride];
         void Silence(int to)
         {
             while (pos < to)
             {
-                int n = Math.Min(48000, to - pos);
+                int n = Math.Min(4096, to - pos);
                 wav.Write(zero, 0, n * stride);
                 pos += n;
             }
@@ -357,13 +357,13 @@ partial class Recorder : IDisposable
     readonly Profile p;
     readonly Process proc;
     readonly List<(Sound sound, int volume)> audio = [];
-    readonly Queue<(MemoryStream data, int frames)> ring = new();
+    readonly Queue<(VideoSegment data, int frames)> ring = new();
     // A save holds references to completed segments until its async writes finish.
     int readers;
 #if QA
     internal int ReusedSegments { get; private set; }
 #endif
-    MemoryStream current = new();
+    VideoSegment current = new();
     int frames, total, complete;
     long last;
     public bool CanPlayTone
@@ -375,7 +375,7 @@ partial class Recorder : IDisposable
         get
         {
             lock (ring)
-                return ring.Sum(x => x.data.Length) + current.Length;
+                return ring.Sum(x => (long)x.data.Length) + current.Length;
         }
     }
     public double Duration
@@ -529,7 +529,7 @@ partial class Recorder : IDisposable
                 ring.Enqueue((current, frames));
                 total += frames;
                 frames = 0;
-                MemoryStream? recycle = null;
+                VideoSegment? recycle = null;
                 while (ring.Count > 0 && total - ring.Peek().frames >= p.Seconds * p.Fps)
                 {
                     var expired = ring.Dequeue();
@@ -539,8 +539,9 @@ partial class Recorder : IDisposable
 #if QA
                 if (recycle != null) ReusedSegments++;
 #endif
-                current = recycle ?? new MemoryStream(Math.Min(16000000, p.Rate * 140000));
-                current.SetLength(0);
+                long sequence = current.Sequence + 1;
+                current = recycle ?? new VideoSegment();
+                current.Reset(sequence);
             }
             complete = (int)current.Length;
             frames++;
@@ -548,10 +549,10 @@ partial class Recorder : IDisposable
         }
         if (tables.Length != 0)
         {
-            tables.WriteTo(current);
+            current.Write(tables.GetBuffer().AsSpan(0, (int)tables.Length));
             tables.SetLength(0);
         }
-        current.Write(b, i, 188);
+        current.Write(b.AsSpan(i, 188));
     }
     public double SavedSeconds
     {
@@ -568,27 +569,31 @@ partial class Recorder : IDisposable
         try
         {
             Directory.CreateDirectory(folder);
-            (byte[] bytes, int size, int frames)[] parts;
+            VideoSegment.Snapshot[] parts;
             long end;
             lock (ring)
             {
                 if (total == 0)
                     throw new Exception(Local("Espera al menos un segundo de captura.", "Wait for at least one second of capture."));
-                parts = ring.Select(x => (x.data.GetBuffer(), (int)x.data.Length, x.frames)).ToArray();
+                int limit = Math.Min(seconds ?? p.Seconds, p.Seconds) * p.Fps + p.Fps / 2;
+                int remaining = total + (complete > 0 ? frames - 1 : 0);
+                var selected = new List<VideoSegment.Snapshot>(ring.Count + 1);
+                foreach (var segment in ring)
+                {
+                    if (remaining > limit && remaining > segment.frames)
+                    {
+                        remaining -= segment.frames;
+                        continue;
+                    }
+                    selected.Add(segment.data.Freeze(segment.data.Length, segment.frames));
+                }
+                if (complete > 0) selected.Add(current.Freeze(complete, frames - 1));
+                parts = selected.ToArray();
+                end = last;
                 readers++;
                 reading = true;
-                end = last;
-                if (complete > 0)
-                    parts = [.. parts, (current.ToArray(), complete, frames - 1)];
-                int limit = Math.Min(seconds ?? p.Seconds, p.Seconds) * p.Fps + p.Fps / 2;
-                int skip = 0, remaining = parts.Sum(x => x.frames);
-                while (skip < parts.Length - 1 && remaining > limit)
-                {
-                    remaining -= parts[skip++].frames;
-                }
-                parts = parts[skip..];
             }
-            double duration = (double)parts.Sum(x => x.frames) / p.Fps;
+            double duration = (double)parts.Sum(x => x.Frames) / p.Fps;
             string video = Path.Combine(work, "clip.ts");
 
             string args = $"-i \"{video}\" ", mix = "";
@@ -605,9 +610,9 @@ partial class Recorder : IDisposable
                 args += $"-filter_complex \"{mix.TrimEnd(';')}\" -map \"[a1]\" -map \"[a2]\" -metadata:s:a:0 title=PC -metadata:s:a:0 handler_name=PC -metadata:s:a:1 title=Mic -metadata:s:a:1 handler_name=Mic -disposition:a:0 default -disposition:a:1 0 -c:a aac -b:a 192k ";
             else if (idx > 0)
                 args += $"-filter_complex \"{mix}[a1]anull\" -c:a aac -b:a 192k ";
-            using (var f = File.Create(video))
+            using (var f = new FileStream(video, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan))
             foreach (var part in parts)
-                await f.WriteAsync(part.bytes.AsMemory(0, part.size));
+                await part.WriteTo(f);
             lock (ring) { readers--; reading = false; }
             using var ff = Run(args + $"-map 0:v -c:v copy \"{partial}\"", false);
             string err = await ff.StandardError.ReadToEndAsync();

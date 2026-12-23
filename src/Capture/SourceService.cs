@@ -50,16 +50,23 @@ static class SourceService
     internal static List<Source> Scan(Profile[] profiles)
     {
         List<Source> found = [];
-        foreach (var profile in profiles)
-        foreach (var app in Process.GetProcessesByName(profile.Exe))
+        if (profiles.Length == 0) return found;
+        var byName = profiles.ToLookup(p => p.Exe, StringComparer.OrdinalIgnoreCase);
+        // One OS process snapshot per pass, independent of the profile count.
+        var processes = profiles.Length == 1 ? Process.GetProcessesByName(profiles[0].Exe) : Process.GetProcesses();
+        foreach (var app in processes)
         {
             using (app)
             {
                 try
                 {
-                    var p = Matches(profile, app) ? profile : null;
-                    if (p != null && app.MainWindowHandle != 0)
+                    var candidates = byName[app.ProcessName];
+                    foreach (var p in candidates)
+                    {
+                        if (!Matches(p, app) || app.MainWindowHandle == 0) continue;
                         found.Add(new(app.MainWindowHandle, app.Id, p.Exe, p.Name));
+                        break;
+                    }
                 }
                 catch { }
             }
