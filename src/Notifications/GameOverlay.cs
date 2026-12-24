@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -63,9 +64,14 @@ public partial class MainWindow
         previousGame = GetForegroundWindow();
         var screen = Screen.FromHandle(previousGame != 0 ? previousGame : hwnd);
         var bounds = screen.WorkingArea;
-        var root = new StackPanel { Width = 680, Margin = new(21, 16, 21, 18) };
-        var surface = new Border { Background = ColorOf("#151617"), BorderBrush = ColorOf("#545556"),
-            BorderThickness = new(1), Child = root };
+        int gap = cfg.Compact ? 10 : 14;
+        var root = new StackPanel();
+        var surface = new Border
+        {
+            Width = cfg.Compact ? 608 : 648, Padding = new(gap),
+            Background = ColorOf("#151617"), BorderBrush = ColorOf("#383A3C"),
+            BorderThickness = new(1), Child = root
+        };
         var overlay = gameOverlay = new Window
         {
             Title = "Nexo Clips · Overlay", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
@@ -101,67 +107,84 @@ public partial class MainWindow
             action();
         }
 
-        var exit = Btn("Esc   ×", () => CloseOverlay(true));
+        var exit = Btn("Esc  ×", () => CloseOverlay(true));
         exit.ToolTip = Local("Volver al juego", "Return to game");
-        var head = Line(T("NEXO", 19, accent, true), T("CLIPS", 19, "White", true), Mono(Shortcut(cfg.OverlayKey), 12, dim));
+        AutomationProperties.SetName(exit, (string)exit.ToolTip);
+        AutomationProperties.SetAcceleratorKey(exit, "Esc");
+        var head = Line(T("Nexo Clips", 19, "White", true), Mono(Shortcut(cfg.OverlayKey), 11, dim));
         root.Children.Add(Pair(head, exit));
-        var source = T("", 15, "White", true);
+
+        var source = T("", 14, "White", true);
         source.TextWrapping = TextWrapping.NoWrap;
         source.TextTrimming = TextTrimming.CharacterEllipsis;
-        var status = Mono("", 13, accent);
-        var bar = Pair(source, status);
-        bar.Margin = new(0, 16, 0, 12);
-        root.Children.Add(bar);
-        var strip = new UniformGrid { Columns = 4, Margin = new(-4, 0, -4, 0) };
-        root.Children.Add(strip);
-        Button Command(int id, string icon, string name, Action action)
+        var sourceLabel = Section(Strings.Texto60);
+        sourceLabel.Margin = new(0, 0, 0, 3);
+        var sourceLabels = new StackPanel { Children = { sourceLabel, source } };
+        var replayStatus = T("", 12, dim, true);
+        var movieStatus = Mono("", 12, accent);
+        var movieBadge = new Border
         {
-            var b = Btn("", () => Perform(action));
-            var symbol = Glyph(icon, 21, accent);
-            var title = T(name, 14, "White", true);
-            title.Margin = new(0, 9, 0, 4);
-            var key = Mono(Shortcut(BindingFor(id)), 12, dim);
-            b.Content = new StackPanel { Children = { symbol, title, key } };
-            b.HorizontalContentAlignment = HorizontalAlignment.Left;
-            b.Padding = new(14, 12, 10, 12);
-            b.Margin = new(4, 0, 4, 0);
-            System.Windows.Automation.AutomationProperties.SetName(b, name);
-            strip.Children.Add(b);
-            return b;
+            Child = movieStatus, Background = ColorOf("#634718"), BorderBrush = ColorOf(accent),
+            BorderThickness = new(1), CornerRadius = new(3), Padding = new(6, 4, 6, 4),
+            Margin = new(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center
+        };
+        var states = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { replayStatus, movieBadge } };
+        sourceLabels.Margin = new(0, 0, 12, 0);
+        var bar = new Border
+        {
+            Child = Pair(sourceLabels, states), Background = ColorOf("#202123"), BorderBrush = ColorOf("#383A3C"),
+            BorderThickness = new(1), CornerRadius = new(4), Padding = new(10, 7, 10, 7), Margin = new(0, gap, 0, 8)
+        };
+        root.Children.Add(bar);
+
+        var strip = new UniformGrid { Columns = 4, Margin = new(-3, 0, -3, 0) };
+        root.Children.Add(strip);
+        (Button button, TextBlock glyph, TextBlock caption) Command(int id, string icon, string name, Action action)
+        {
+            var control = CaptureAction(id, icon, name, () => Perform(action));
+            control.button.Margin = new(3, 0, 3, 0);
+            control.button.Padding = new(8, cfg.Compact ? 6 : 9, 8, cfg.Compact ? 6 : 9);
+            strip.Children.Add(control.button);
+            return control;
         }
         var clips = Command(2, "\uE777", "", Toggle);
         var write = Command(1, "\uE74E", Local("Guardar clip", "Save clip"), Save);
         var record = Command(3, "\uE7C8", "", Record);
         Command(4, "\uE722", Local("Foto de región", "Screenshot"), Photo);
-        var marker = Btn(Local("Añadir marcador", "Add marker") + "   ·   " + Shortcut(cfg.MarkerKey), () => Perform(AddMarker));
-        void TitleFor(Button button, string label)
-        {
-            ((TextBlock)((StackPanel)button.Content).Children[1]).Text = label;
-            System.Windows.Automation.AutomationProperties.SetName(button, label);
-        }
+        var markerName = Local("Añadir marcador", "Add marker");
+        var markerKey = Shortcut(cfg.MarkerKey);
+        var marker = Btn(markerKey.Length == 0 ? markerName : markerName + "  ·  " + CompactShortcut(markerKey), () => Perform(AddMarker));
+        AutomationProperties.SetName(marker, markerName);
+        AutomationProperties.SetAcceleratorKey(marker, markerKey);
         refreshOverlay = () =>
         {
             var p = PreviewProfile() ?? Current;
-            source.Text = (p.Exe == "" ? "Monitor " + (p.Monitor + 1) : p.Name) + $"   /   {p.Fps} FPS";
-            status.Text = (rec != null ? "CLIPS  ON" : armed ? Local("EN ESPERA", "STANDBY") : "CLIPS  OFF") +
-                (movie != null ? "     REC  " + movie.Elapsed.ToString(@"hh\:mm\:ss") : finishing ? Local("    FINALIZANDO", "    FINALIZING") : "");
-            TitleFor(clips, armed ? Local("Desactivar clips", "Disable clips") : Local("Activar clips", "Enable clips"));
-            TitleFor(record, movie != null ? Local("Detener", "Stop recording") : Local("Grabar", "Record"));
-            write.IsEnabled = rec?.Duration >= 1 && !busy;
-            clips.IsEnabled = !busy;
-            record.IsEnabled = !finishing;
+            var sourceName = movie != null ? movieSource : CaptureName(p);
+            source.Text = sourceName + $"  ·  {(movie != null ? manualProfile?.Fps ?? p.Fps : p.Fps)} FPS";
+            source.ToolTip = source.Text;
+            replayStatus.Text = ReplayStatus();
+            replayStatus.Foreground = ColorOf(rec != null ? accent : dim);
+            movieStatus.Text = MovieStatus();
+            movieBadge.Visibility = movie != null || finishing ? Visibility.Visible : Visibility.Collapsed;
+            write.button.IsEnabled = rec?.Duration >= 1 && !busy;
+            clips.button.IsEnabled = !busy;
+            record.button.IsEnabled = !finishing;
+            SetCaptureAction(clips.button, clips.glyph, clips.caption, ReplayAction(), "\uE777", movie == null && !write.button.IsEnabled && !armed);
+            SetCaptureAction(write.button, write.glyph, write.caption, Local("Guardar clip", "Save clip"), "\uE74E", movie == null && write.button.IsEnabled);
+            SetCaptureAction(record.button, record.glyph, record.caption, MovieAction(), movie != null ? "\uE71A" : "\uE7C8", movie != null);
             marker.Visibility = movie == null ? Visibility.Collapsed : Visibility.Visible;
-            write.Background = ColorOf(write.IsEnabled ? "#634718" : "#303235");
         };
         refreshOverlay();
         var libraryButton = Btn(Local("Biblioteca  →", "Library  →"), () => Perform(() => { Restore(); ShowPage(4); }, false));
         var recent = Pair(Section(Local("RECIENTES", "RECENT CAPTURES")), Line(marker, libraryButton));
-        recent.Margin = new(0, 17, 0, 9);
+        libraryButton.Margin = new(0);
+        marker.Margin = new(0, 0, 6, 0);
+        recent.Margin = new(0, gap, 0, 7);
         root.Children.Add(recent);
-        var gallery = new UniformGrid { Columns = 3, Rows = 1, Margin = new(-4, 0, -4, 0) };
+        var gallery = new UniformGrid { Columns = 3, Rows = 1, Margin = new(-3, 0, -3, 0) };
         var hint = T(Local("Cargando…", "Loading…"), 13, dim);
         hint.HorizontalAlignment = HorizontalAlignment.Center;
-        root.Children.Add(new Grid { Height = 157, Children = { hint, gallery } });
+        root.Children.Add(new Grid { Height = cfg.Compact ? 100 : 115, Children = { hint, gallery } });
 
         var handle = new WindowInteropHelper(overlay).EnsureHandle();
         // A separate top-level window, no game hooks. Windows may not support exclusion.
@@ -171,13 +194,14 @@ public partial class MainWindow
         void Center()
         {
             var dpi = VisualTreeHelper.GetDpi(overlay);
-            overlay.MaxWidth = bounds.Width / dpi.DpiScaleX;
-            overlay.MaxHeight = bounds.Height / dpi.DpiScaleY;
+            overlay.MaxWidth = Math.Max(1, bounds.Width / dpi.DpiScaleX - 16);
+            overlay.MaxHeight = Math.Max(1, bounds.Height / dpi.DpiScaleY - 16);
             int x = bounds.Left + (bounds.Width - (int)(overlay.ActualWidth * dpi.DpiScaleX)) / 2;
             int y = bounds.Top + (bounds.Height - (int)(overlay.ActualHeight * dpi.DpiScaleY)) / 2;
             SetWindowPos(handle, -1, x, y, 0, 0, 0x11);
         }
         overlay.SizeChanged += (_, _) => Center();
+        overlay.DpiChanged += (_, _) => Center();
         overlay.Show();
         overlay.Activate();
         Center();
@@ -196,7 +220,7 @@ public partial class MainWindow
             foreach (var file in files)
             {
                 var image = new Image { Stretch = Stretch.UniformToFill };
-                var frame = new Grid { Height = 116, Background = Brushes.Black, Children = { image } };
+                var frame = new Grid { Height = cfg.Compact ? 66 : 81, Background = ColorOf("#151617"), ClipToBounds = true, Children = { image } };
                 var caption = T(Path.GetFileNameWithoutExtension(file.Name), 12);
                 caption.Margin = new(5, 4, 5, 0);
                 caption.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -210,10 +234,12 @@ public partial class MainWindow
                     PlayClip(file);
                 });
                 b.Content = new StackPanel { Children = { frame, caption } };
-                b.Margin = new(4, 0, 4, 0);
+                b.Margin = new(3, 0, 3, 0);
                 b.Padding = new(4);
+                b.BorderBrush = ColorOf("#383A3C");
                 b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 b.ToolTip = Local("Abrir en Nexo Clips", "Open in Nexo Clips");
+                AutomationProperties.SetName(b, file.Name);
                 if (Category(file) != "Fotos")
                 {
                     var play = Glyph("\uE768", 15, "White");

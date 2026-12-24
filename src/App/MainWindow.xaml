@@ -2,11 +2,14 @@
  Title="Nexo Clips" Width="1160" Height="790" MinWidth="980" MinHeight="685" WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}" Foreground="#ECEDEE" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <Window.Resources>
   <Style TargetType="Button">
-   <Setter Property="Foreground" Value="#F2F2F2"/><Setter Property="Background" Value="{DynamicResource ControlBrush}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="{DynamicResource ButtonInset}"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Foreground" Value="#F2F2F2"/><Setter Property="Background" Value="{DynamicResource ControlBrush}"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="{DynamicResource ButtonInset}"/><Setter Property="FontWeight" Value="SemiBold"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-    <Border x:Name="B" CornerRadius="3" BorderThickness="1" BorderBrush="Transparent" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/></Border>
+    <Grid>
+     <Border x:Name="B" CornerRadius="4" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/></Border>
+     <Border x:Name="FocusRing" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="4" BorderThickness="2" BorderBrush="{DynamicResource AccentBrush}"/>
+    </Grid>
     <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#919396"/></Trigger>
-    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/></Trigger>
     <Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.68"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -67,10 +70,10 @@
      <Path Fill="#F2F2F2" Data="M0 22 L0 0 6 0 17 13 17 0 22 0 22 22 16 22 5 9 5 22 Z"/>
      <TextBlock Text="Nexo Clips" FontWeight="SemiBold" FontSize="17" Margin="10,0,0,0"/>
     </StackPanel>
-    <Border DockPanel.Dock="Right" VerticalAlignment="Center" BorderThickness="1" BorderBrush="#44474B" CornerRadius="4" Padding="9,5" Background="{DynamicResource CanvasBrush}">
+    <Border DockPanel.Dock="Right" VerticalAlignment="Center" BorderThickness="1" BorderBrush="{DynamicResource LineBrush}" CornerRadius="4" Padding="9,5" Background="{DynamicResource CanvasBrush}">
      <StackPanel Orientation="Horizontal">
       <TextBlock Name="StateGlyph" VerticalAlignment="Center" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0" Foreground="{Binding Foreground, ElementName=State}"/>
-      <TextBlock Name="State" VerticalAlignment="Center" FontFamily="Consolas" FontSize="13"/>
+      <TextBlock Name="State" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
      </StackPanel>
     </Border>
     <StackPanel Name="Nav" Orientation="Horizontal" VerticalAlignment="Stretch"/>
@@ -92,15 +95,15 @@
    <DockPanel>
     <StackPanel Name="Transport" DockPanel.Dock="Right" Orientation="Horizontal"/>
     <StackPanel VerticalAlignment="Center">
-     <TextBlock Name="Active" FontFamily="Consolas" FontSize="15" TextTrimming="CharacterEllipsis"/>
+     <TextBlock Name="Active" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
      <TextBlock Name="Mode" Foreground="#B7B9BB" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
     </StackPanel>
    </DockPanel>
   </Border>
-  <DockPanel Margin="22,14,18,10">
+  <DockPanel Margin="22,16,16,12">
    <DockPanel DockPanel.Dock="Top" Margin="0,0,6,14">
-    <TextBlock Name="Metrics" DockPanel.Dock="Right" VerticalAlignment="Center" FontFamily="Consolas" FontSize="13" Foreground="#C4C6C8"/>
-    <TextBlock Name="Heading" FontSize="21" FontWeight="SemiBold"/>
+    <TextBlock Name="Metrics" DockPanel.Dock="Right" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12" Foreground="#BFC1C4"/>
+    <TextBlock Name="Heading" FontSize="24" FontWeight="SemiBold"/>
    </DockPanel>
    <Border Name="SettingsFooter" DockPanel.Dock="Bottom" Visibility="Collapsed" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,8,6,0" Padding="0,8,0,0">
     <DockPanel>

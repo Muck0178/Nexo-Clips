@@ -509,6 +509,8 @@ public partial class MainWindow : Window
     }
     void Toggle()
     {
+        if (busy)
+            return;
         cpuFallback = null;
         retryAt = 0;
         retries = 0;

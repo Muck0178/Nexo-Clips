@@ -198,8 +198,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• El búfer de clips reserva memoria según el vídeo que recibe.\n• La vista previa del Estudio reutiliza la captura activa cuando es posible.\n• Menos trabajo en segundo plano y menos búsquedas de ventanas.\n• Caché de miniaturas limitada y liberación del reproductor tras dos minutos sin un vídeo abierto.",
-                "• Replay memory now grows with the captured video.\n• Studio reuses the active capture stream when available.\n• Less background work and fewer window scans.\n• Bounded thumbnail cache and automatic player cleanup two minutes after closing a video.");
+                "• El Estudio organiza la fuente, la vista previa, los archivos recientes y los controles de captura.\n• El menú en el juego destaca la acción principal y muestra el estado de los clips y la grabación por separado.\n• El atajo de clips espera a que termine un guardado antes de permitir desactivar la captura.",
+                "• Studio groups the source, preview, recent files and capture controls.\n• The in-game overlay highlights the primary action and shows replay and recording status separately.\n• The replay shortcut lets an in-progress save finish before capture can be turned off.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

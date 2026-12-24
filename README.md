@@ -4,13 +4,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.5.2-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.2/NexoClips-Setup-1.5.2-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.5.3-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.3/NexoClips-Setup-1.5.3-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.2-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.3-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.5.2](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.2)
+[What's new in 1.5.3](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.3)
 
 ## Watch the trailer
 
@@ -64,6 +64,8 @@ Nexo stores markers locally on this PC. Renaming the recording in Nexo keeps its
 ## In-game overlay
 
 Press **Ctrl + Shift + O** to open the overlay on the active display, even when Nexo is in the system tray. Enable replay, save a clip, start or stop recording, or take a region screenshot. The panel shows your capture source, recording time and three most recent files. Hover over a video to preview it or click to open it in Nexo. Press **Esc** to return to the game.
+
+The highlighted control follows the capture state. Enable clips to start buffering, save a clip when footage is available, or stop while recording. The recording timer is separate from the replay status, so you can see both at a glance.
 
 Use **Settings → Overlay** to try the menu, change the shortcut or disable it. Use windowed or borderless mode. Exclusive fullscreen games may hide the panel. Nexo uses a separate Windows window and requests exclusion from screen capture where supported. Check your capture setup before sharing sensitive material.
 
@@ -120,7 +122,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.5.2 is required.** Choose **Update and restart** to continue. This performance update reduces replay allocation, shares the live capture stream with Studio and avoids unnecessary process and window scans. Minimizing the app defers UI work and shrinks the thumbnail cache. Nexo releases the player after two minutes without an open video. Paused videos and edits stay open.
+**1.5.3 is required.** Choose **Update and restart** to continue. This release updates the capture studio and in-game overlay and prevents the replay shortcut from interrupting a clip save.
 
 ## Development
 
@@ -137,13 +139,15 @@ dotnet build -c Release -p:QA=true
 
 The QA build supports `--test`, `--integration`, `--studio-test`, `--ui-test --sample`, `--source-test`, `--alert-test` and `--recovery-test`. Run them in that order on an interactive Windows desktop. They use synthetic media and temporary settings. Run `--performance-test` to compare reserved replay capacity with encoded video bytes using synthetic footage. For the optional duration benchmark, place 12 synthetic 16-second videos in `%TEMP%\NexoBenchmark` and run `--library-benchmark`. The three passes are recorded in `result.txt` there. Normal releases exclude these diagnostics.
 
+Run `--design-test obj/qa-design` to check the English and compact Spanish layouts and render Studio and overlay PNGs from their own controls using synthetic media.
+
 Run `./publish.ps1` with PowerShell 7 and Inno Setup 6 with Spanish language support installed. The script expects LICENSE in the FFmpeg distribution root and writes the installer and checksum to `dist`. The release account uses the existing CNG key `NexoClips.Release.v1` to sign updates. Only the public key is in the repository. Publish the installer, checksum and signature together under a matching version tag. Never commit signing credentials.
 
 Use the project version for the GitHub tag, installer name and update signature. Release builds use an ignored local client identifier at `obj/report-client.key` for the report relay. Never put a Discord webhook there.
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.2 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.3 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

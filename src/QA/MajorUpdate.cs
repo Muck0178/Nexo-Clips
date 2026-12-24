@@ -19,16 +19,6 @@ public partial class MainWindow
                 foreach (var nested in Find<T>(child)) yield return nested;
             }
         }
-        static void Snapshot(FrameworkElement root, string path)
-        {
-            root.UpdateLayout();
-            var bmp = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-            bmp.Render(root);
-            var png = new PngBitmapEncoder();
-            png.Frames.Add(BitmapFrame.Create(bmp));
-            using var file = File.Create(path);
-            png.Save(file);
-        }
         static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         settingsTab = 5;
         ShowPage(5);
@@ -39,7 +29,7 @@ public partial class MainWindow
         var saved = Config.Read();
         if (saved.Theme != "Slate" || saved.Accent != "Mint" || !saved.Compact || ColorOf(accent).ToString() != "#FF62D5AC")
             throw new Exception("Appearance persistence");
-        Snapshot((FrameworkElement)Content, Path.Combine(dir,"appearance.png"));
+        VisualSnapshot((FrameworkElement)Content, Path.Combine(dir,"appearance.png"));
         settingsTab = 6;
         ShowPage(5);
         var enable = Find<ComboBox>(Body).Single();
@@ -59,10 +49,10 @@ public partial class MainWindow
         await Task.Delay(850);
         if (!handled || gameOverlay is not { IsVisible: true } menu || IsVisible || !menu.Topmost)
             throw new Exception("Tray overlay");
-        Snapshot((FrameworkElement)menu.Content, Path.Combine(dir,"overlay.png"));
+        VisualSnapshot((FrameworkElement)menu.Content, Path.Combine(dir,"overlay.png"));
         if (Find<Button>(menu).Count(x=>x.ToolTip as string == "Open in Nexo Clips") != 3)
             throw new Exception("Recent captures missing");
-        Click(Find<Button>(menu).Single(x => x.Content as string == "Esc   ×"));
+        Click(Find<Button>(menu).Single(x => x.ToolTip as string == "Return to game"));
         if (gameOverlay != null || refreshOverlay != null) throw new Exception("Overlay cleanup");
         // Save through the overlay using the synthetic recorder, never the desktop.
         timer.Stop();
@@ -71,6 +61,13 @@ public partial class MainWindow
             running = new Profile { Name = "OverlayTest", Desktop = 0, Mic = 0, Seconds = 2, Rate = 4 };
             armed = true;
             rec = new Recorder(running, true);
+            var replay = rec;
+            busy = true;
+            Update();
+            Trigger(2);
+            if (!armed || rec != replay || toggle.IsEnabled)
+                throw new Exception("Toggle interrupted an in-progress clip save");
+            busy = false;
             await Task.Delay(2700);
             ToggleOverlay();
             await Task.Delay(230);
@@ -95,7 +92,7 @@ public partial class MainWindow
             if (moments.Length != 2 || moments[1] <= moments[0]) throw new Exception("Missing recording markers");
             report("Hotkey and overlay recording markers OK");
         }
-        finally { armed = false; Stop(); timer.Start(); }
+        finally { busy = false; armed = false; Stop(); timer.Start(); }
         Restore();
         report("Themes, accent, density, disable, rebind, tray overlay and recent captures OK");
         settingsTab = 5;

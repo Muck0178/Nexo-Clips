@@ -145,7 +145,7 @@ public partial class MainWindow
             };
             movie = new Recorder(manualProfile, window: movieWindow, pid: moviePid, destination: cfg.Folder, quiet: Tones);
             capture.Movie = MovieState.Recording;
-            movieSource = p.Exe == "" ? "Monitor " + (p.Monitor + 1) : p.Name;
+            movieSource = CaptureName(p);
             Tell(Strings.Texto136 + movieSource);
             Popup(Alert.Recording, movieSource + "  ·  " + Shortcut(cfg.RecordKey) + Local(" para detener", " to stop"));
         }

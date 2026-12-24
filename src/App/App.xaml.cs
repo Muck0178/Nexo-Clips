@@ -19,6 +19,25 @@ public partial class App : Application
 
 
 #if QA
+  var design = Array.IndexOf(e.Args, "--design-test");
+  if (design >= 0)
+  {
+      if (design + 1 >= e.Args.Length) { Shutdown(2); return; }
+      ShutdownMode = ShutdownMode.OnExplicitShutdown;
+      var output = Directory.CreateDirectory(Path.GetFullPath(e.Args[design + 1])).FullName;
+      Config.Root = Path.Combine(output, "settings");
+      var log = Path.Combine(output, "design.txt");
+      try
+      {
+          var window = new MainWindow();
+          try { await window.CheckDesign(output); }
+          finally { window.Close(); }
+          File.WriteAllText(log, "OK");
+          Shutdown(0);
+      }
+      catch (Exception ex) { File.WriteAllText(log, ex.ToString()); Shutdown(1); }
+      return;
+  }
   if(e.Args.Length>0)Config.Root=Path.Combine(Path.GetTempPath(),"NexoQASandbox");
   if(e.Args.Contains("--performance-test")){
    ShutdownMode=ShutdownMode.OnExplicitShutdown;

@@ -254,22 +254,33 @@ public partial class MainWindow
             var tiles = new List<(FileInfo f, Image image)>();
             foreach (var f in items)
             {
-                var img = new Image { Width = 84, Height = 52, Stretch = Stretch.UniformToFill };
+                var img = new Image { Stretch = Stretch.UniformToFill };
                 tiles.Add((f, img));
-                var labels = new StackPanel { Width = 122, VerticalAlignment = VerticalAlignment.Center };
-                var title = T(DisplayOption(Category(f)) + "   /   " + f.LastWriteTime.ToString("HH:mm:ss"), 12, "White", true);
+                var thumbnail = new Grid
+                {
+                    Width = cfg.Compact ? 68 : 82, Height = cfg.Compact ? 42 : 50,
+                    Background = ColorOf("#151617"), ClipToBounds = true, Margin = new(0, 0, 9, 0),
+                    Children = { img }
+                };
+                DockPanel.SetDock(thumbnail, Dock.Left);
+                var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                var title = T(Path.GetFileNameWithoutExtension(f.Name), 12, "White", true);
                 title.TextTrimming = TextTrimming.CharacterEllipsis;
                 title.TextWrapping = TextWrapping.NoWrap;
                 labels.Children.Add(title);
-                labels.Children.Add(Mono($"{f.LastWriteTime:dd/MM/yyyy}   {f.Extension[1..].ToUpper()}", 12, dim));
+                labels.Children.Add(T($"{DisplayOption(Category(f))}  ·  {f.LastWriteTime:HH:mm}", 11, dim));
                 var b = Btn("", () => PlayClip(f));
                 EnableFileDrag(b, () => new[] { f });
-                b.Content = Line(img, labels);
-                b.Padding = new(6);
+                b.Content = new DockPanel { Children = { thumbnail, labels } };
+                b.Padding = new(4);
+                b.BorderBrush = ColorOf("#383A3C");
                 b.ToolTip = f.Name;
-                b.Margin = new(0, 0, 0, 5);
-                b.HorizontalContentAlignment = HorizontalAlignment.Left;
-                list.Children.Add(Pair(b, RemoveButton(f, true)));
+                System.Windows.Automation.AutomationProperties.SetName(b, f.Name);
+                b.Margin = new(0, 0, 6, 0);
+                b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                var row = Pair(b, RemoveButton(f, true));
+                row.Margin = new(0, 0, 0, 6);
+                list.Children.Add(row);
             }
             try
             {

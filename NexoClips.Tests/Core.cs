@@ -129,8 +129,9 @@ public class Core
     {
         Assert.Null(Updates.Newer("v1.3.6"));
         Assert.Null(Updates.Newer("v1.3.6.1"));
+        Assert.Null(Updates.Newer("v1.5.2"));
         Assert.NotNull(Updates.Newer("v9.0.0.1"));
-        Assert.Equal("1.5.2", Updates.Current.ToString());
+        Assert.Equal("1.5.3", Updates.Current.ToString());
         using var doc = System.Text.Json.JsonDocument.Parse(BugReports.Payload("  demo ", "  Something broke  "));
         var root = doc.RootElement;
         Assert.Equal(3, root.EnumerateObject().Count());
