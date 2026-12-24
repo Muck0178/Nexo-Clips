@@ -198,8 +198,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• El Estudio organiza la fuente, la vista previa, los archivos recientes y los controles de captura.\n• El menú en el juego destaca la acción principal y muestra el estado de los clips y la grabación por separado.\n• El atajo de clips espera a que termine un guardado antes de permitir desactivar la captura.",
-                "• Studio groups the source, preview, recent files and capture controls.\n• The in-game overlay highlights the primary action and shows replay and recording status separately.\n• The replay shortcut lets an in-progress save finish before capture can be turned off.");
+                "• El aviso de guardado aparece al pedir el clip y muestra los segundos adicionales si están configurados.\n• La confirmación o el error sustituyen ese aviso en cuanto termina el guardado. Se respetan tus preferencias de avisos y sonidos.",
+                "• The saving notification appears when you request a clip and shows any configured extra seconds.\n• The confirmation or error replaces it as soon as saving ends. Your notification and sound preferences still apply.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

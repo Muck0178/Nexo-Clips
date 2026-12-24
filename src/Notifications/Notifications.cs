@@ -10,7 +10,7 @@ namespace NexoClips;
 
 enum Alert
 {
-    Detected, Recording, MovieSaved, PhotoSaved, Marker, Saved, Active, Off, Wait, Failure, Preview
+    Detected, Recording, MovieSaved, PhotoSaved, Marker, Saving, Saved, Active, Off, Wait, Failure, Preview
 }
 
 sealed partial class ClipToast : Window
@@ -39,6 +39,11 @@ sealed partial class ClipToast : Window
             queue.AddFirst((kind, detail, screen, config));
         else
             queue.AddLast((kind, detail, screen, config));
+    }
+    public void EndClipSave()
+    {
+        if (active?.kind == Alert.Saving)
+            Advance();
     }
     void Advance()
     {
@@ -109,7 +114,7 @@ sealed partial class ClipToast : Window
         shell.BeginAnimation(OpacityProperty, null);
         time.BeginAnimation(ScaleTransform.ScaleXProperty, null);
     }
-    public void Present(Alert kind, string detail, Screen screen, Config config)
+    public void Present(Alert kind, string detail, Screen screen, Config config, bool immediate = false)
     {
         active = (kind, detail);
         expire.Stop();
@@ -125,6 +130,7 @@ sealed partial class ClipToast : Window
             Alert.Wait => (Local("Clips en espera", "Clips on standby"), "\uE823", "#F3B449"),
             Alert.Failure => (Local("Aviso de captura", "Capture alert"), "\uE7BA", "#F3B449"),
             Alert.Preview => (Local("Notificación de prueba", "Test notification"), "\uE73E", "#F3B449"),
+            Alert.Saving => (Strings.Texto14, "\uE823", "#F3B449"),
             _ => (Local("Clip guardado", "Clip saved"), "\uE73E", "#F3B449")
         };
         var color = Paint(kind == Alert.Off ? tint : Appearance.Accent(config));
@@ -165,25 +171,31 @@ sealed partial class ClipToast : Window
         bool right = config.Corner.EndsWith("derecha"), bottom = config.Corner.StartsWith("Abajo");
         if (handle == 0)
             new WindowInteropHelper(this).EnsureHandle();
-        SetWindowPos(handle, -1, area.Left + 16, area.Top + 16, 0, 0, 0x11);
+        if (!IsVisible || Screen.FromHandle(handle).DeviceName != screen.DeviceName)
+            SetWindowPos(handle, -1, area.Left + 16, area.Top + 16, 0, 0, 0x11);
         var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
         int w = (int)Math.Round(Width * scale), h = (int)Math.Round(Height * scale), gap = (int)(20 * scale);
         int x = right ? area.Right - w - gap : area.Left + gap, y = bottom ? area.Bottom - h - gap : area.Top + gap;
         SetWindowPos(handle, -1, x, y, w, h, 0x10);
         double seconds = Math.Clamp(config.ToastSeconds, 1, 12);
         var fade = new DoubleAnimationUsingKeyFrames();
-        fade.KeyFrames.Add(new LinearDoubleKeyFrame(0, TimeSpan.Zero));
-        fade.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromMilliseconds(115)));
+        fade.KeyFrames.Add(new LinearDoubleKeyFrame(immediate ? 1 : 0, TimeSpan.Zero));
+        if (!immediate)
+            fade.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromMilliseconds(115)));
         fade.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromSeconds(seconds - .2)));
         fade.KeyFrames.Add(new LinearDoubleKeyFrame(0, TimeSpan.FromSeconds(seconds)));
-        shell.BeginAnimation(OpacityProperty, fade);
-        slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(right ? 18 : -18, 0, TimeSpan.FromMilliseconds(150)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
-        time.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 0, TimeSpan.FromSeconds(seconds)));
+        bool progress = kind == Alert.Saving;
+        shell.BeginAnimation(OpacityProperty, progress ? null : fade);
+        slide.BeginAnimation(TranslateTransform.XProperty, immediate ? null : new DoubleAnimation(right ? 18 : -18, 0, TimeSpan.FromMilliseconds(150)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+        time.BeginAnimation(ScaleTransform.ScaleXProperty, progress ? null : new DoubleAnimation(1, 0, TimeSpan.FromSeconds(seconds)));
         if (!IsVisible)
             Show();
         SetWindowPos(handle, -1, x, y, w, h, 0x10);
-        expire.Interval = TimeSpan.FromSeconds(seconds);
-        expire.Start();
+        if (!progress)
+        {
+            expire.Interval = TimeSpan.FromSeconds(seconds);
+            expire.Start();
+        }
     }
 }
 
@@ -192,21 +204,26 @@ public partial class MainWindow
     ClipToast? toast;
 
     Screen? captureScreen;
-    void Popup(Alert type, string detail, Screen? screen = null)
+    void Popup(Alert type, string detail, Screen? screen = null, bool clipSave = false)
     {
-        Log.Write(type.ToString(), detail);
+        if (type != Alert.Saving) Log.Write(type.ToString(), detail);
         if (type != Alert.Preview && (!cfg.Notify || !(type switch
         {
-            Alert.Saved or Alert.MovieSaved or Alert.PhotoSaved or Alert.Marker => cfg.NotifySaved,
+            Alert.Saving or Alert.Saved or Alert.MovieSaved or Alert.PhotoSaved or Alert.Marker => cfg.NotifySaved,
             Alert.Failure => cfg.NotifyError,
             _ => cfg.NotifyState
         })))
+        {
+            if (clipSave && type != Alert.Saving) toast?.EndClipSave();
             return;
+        }
         try
         {
-            PlayEffect(type);
             var display = screen ?? (tracked != 0 ? Screen.FromHandle(tracked) : captureScreen) ?? Screen.FromHandle(hwnd);
-            (toast ??= new()).Enqueue(type, detail, display, cfg);
+            toast ??= new();
+            if (clipSave) toast.Present(type, detail, display, cfg, immediate: true);
+            else toast.Enqueue(type, detail, display, cfg);
+            if (type != Alert.Saving) PlayEffect(type);
         }
         catch (Exception ex) { Notice.Text = Local("No se pudo mostrar el aviso. ", "Could not show notification. ") + ex.Message; }
     }
@@ -246,7 +263,7 @@ public partial class MainWindow
         Row(c, Local("Opacidad (%)", "Opacity (%)"), Choice(Enumerable.Range(30, 71), cfg.ToastOpacity, v => { cfg.ToastOpacity = v; Commit(); }));
         Row(c, Strings.Texto71, Choice(new[] { "Arriba a la izquierda", "Arriba a la derecha", "Abajo a la izquierda", "Abajo a la derecha" }, cfg.Corner, v => { cfg.Corner = v; Commit(); }, 212));
         Row(c, Strings.Texto72, Choice(new[] { 1, 2, 3, 4, 5, 7, 10 }, cfg.ToastSeconds, v => { cfg.ToastSeconds = v; Commit(); }, 108));
-        Row(c, Strings.Texto73, Flag(cfg.NotifySaved, v => { cfg.NotifySaved = v; Commit(); }));
+        Row(c, Strings.Texto73, Flag(cfg.NotifySaved, v => { cfg.NotifySaved = v; if (!v) toast?.EndClipSave(); Commit(); }));
         Row(c, Strings.Texto74, Flag(cfg.NotifyState, v => { cfg.NotifyState = v; Commit(); }));
         Row(c, Strings.Texto75, Flag(cfg.NotifyError, v => { cfg.NotifyError = v; Commit(); }));
         Row(c, Local("Sonido al activar", "Activation sound"), Flag(cfg.ToneStart, v => { cfg.ToneStart = v; Commit(); }));

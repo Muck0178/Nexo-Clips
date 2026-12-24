@@ -609,36 +609,42 @@ public partial class MainWindow : Window
         {
             var msg = armed && Environment.TickCount64 < retryAt ? Local("Reconectando el monitor.", "Reconnecting monitor.") : armed ? Local("Esperando la ventana del juego.", "Waiting for the game window.") : Local("Activa la captura con ", "Enable capture with ") + Shortcut(cfg.ToggleKey) + ".";
             Tell(msg);
-            Popup(Alert.Failure, msg);
+            Popup(Alert.Failure, msg, clipSave: true);
             return;
         }
         var display = tracked != 0 ? Forms.Screen.FromHandle(tracked) : captureScreen;
         var name = running!.Name;
+        int delay = running.Delay;
         busy = true;
         Update();
+        string path;
         try
         {
-            int delay = running!.Delay;
+            var progress = delay > 0
+                ? Local($"Incluyendo {delay} s adicionales…", $"Including {delay} extra seconds…")
+                : Strings.Texto14;
+            Tell(progress);
+            Popup(Alert.Saving, delay > 0 ? progress : name, display, clipSave: true);
             if (delay > 0)
             {
-                Tell((Spanish ? $"Incluyendo {delay} s adicionales…" : $"Including {delay} extra seconds…"));
                 await Task.Delay(delay * 1000);
             }
             if (rec != r)
             {
                 Tell(Strings.Texto13);
-                Popup(Alert.Failure, Notice.Text, display);
+                Popup(Alert.Failure, Notice.Text, display, clipSave: true);
                 return;
             }
             Tell(Strings.Texto14);
+            if (delay > 0) Popup(Alert.Saving, name, display, clipSave: true);
             var folder = cfg.Folder;
-            string path = await Task.Run(() => r.Save(folder, seconds));
-            Saved(path, MediaKind.Clip);
-            Popup(Alert.Saved, $"{Math.Max(1, Math.Round(r.SavedSeconds))} s  ·  {name}  ·  {new FileInfo(path).Length / 1048576d:N1} MB", display);
-
+            path = await Task.Run(() => r.Save(folder, seconds));
+            Popup(Alert.Saved, $"{Math.Max(1, Math.Round(r.SavedSeconds))} s  ·  {name}  ·  {new FileInfo(path).Length / 1048576d:N1} MB", display, clipSave: true);
         }
-        catch (Exception e) { Tell(Strings.Texto15 + e.Message); Popup(Alert.Failure, Notice.Text, display); }
+        catch (Exception e) { Tell(Strings.Texto15 + e.Message); Popup(Alert.Failure, Notice.Text, display, clipSave: true); return; }
         finally { busy = false; Update(); }
+        try { Saved(path, MediaKind.Clip); }
+        catch (Exception ex) { Log.Write("Clip saved", ex); }
     }
     void ProfilePicker(StackPanel s)
     {

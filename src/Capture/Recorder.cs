@@ -397,14 +397,14 @@ partial class Recorder : IDisposable
         }
     }
     volatile bool stopping;
-    static Process Run(string args, bool pipe, bool manual = false)
+    static Process Run(string args, bool pipe, bool manual = false, bool redirectInput = false)
     {
 
         return Process.Start(new ProcessStartInfo(Tools.Path("ffmpeg.exe"), "-hide_banner -loglevel error " + (manual ? "-stdin " : "-nostdin ") + args)
         {
             CreateNoWindow = true,
             UseShellExecute = false,
-            RedirectStandardInput = manual,
+            RedirectStandardInput = manual || redirectInput,
             RedirectStandardOutput = pipe,
             RedirectStandardError = true
         })!;
@@ -594,9 +594,7 @@ partial class Recorder : IDisposable
                 reading = true;
             }
             double duration = (double)parts.Sum(x => x.Frames) / p.Fps;
-            string video = Path.Combine(work, "clip.ts");
-
-            string args = $"-i \"{video}\" ", mix = "";
+            string args = "-f mpegts -i pipe:0 ", mix = "";
             int idx = 0;
             foreach (var a in audio)
             {
@@ -610,15 +608,21 @@ partial class Recorder : IDisposable
                 args += $"-filter_complex \"{mix.TrimEnd(';')}\" -map \"[a1]\" -map \"[a2]\" -metadata:s:a:0 title=PC -metadata:s:a:0 handler_name=PC -metadata:s:a:1 title=Mic -metadata:s:a:1 handler_name=Mic -disposition:a:0 default -disposition:a:1 0 -c:a aac -b:a 192k ";
             else if (idx > 0)
                 args += $"-filter_complex \"{mix}[a1]anull\" -c:a aac -b:a 192k ";
-            using (var f = new FileStream(video, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan))
-            foreach (var part in parts)
-                await part.WriteTo(f);
+            using var ff = Run(args + $"-map 0:v -c:v copy -abort_on empty_output_stream \"{partial}\"", false, redirectInput: true);
+            var errors = ff.StandardError.ReadToEndAsync();
+            IOException? inputError = null;
+            try
+            {
+                using var input = ff.StandardInput.BaseStream;
+                foreach (var part in parts)
+                    await part.WriteTo(input);
+            }
+            catch (IOException ex) { inputError = ex; }
             lock (ring) { readers--; reading = false; }
-            using var ff = Run(args + $"-map 0:v -c:v copy \"{partial}\"", false);
-            string err = await ff.StandardError.ReadToEndAsync();
             await ff.WaitForExitAsync();
-            if (ff.ExitCode != 0)
-                throw new Exception(err);
+            string err = await errors;
+            if (ff.ExitCode != 0 || inputError != null || new FileInfo(partial).Length == 0)
+                throw new IOException(string.IsNullOrWhiteSpace(err) ? Local("FFmpeg no produjo un clip válido.", "FFmpeg did not produce a valid clip.") : err.Trim(), inputError);
             File.Move(partial, output);
             SavedSeconds = duration;
             return output;

@@ -19,6 +19,17 @@ public partial class App : Application
 
 
 #if QA
+  var saveBenchmark = Array.IndexOf(e.Args, "--save-benchmark");
+  if (saveBenchmark >= 0)
+  {
+      if (saveBenchmark + 1 >= e.Args.Length) { Shutdown(2); return; }
+      ShutdownMode = ShutdownMode.OnExplicitShutdown;
+      var output = Directory.CreateDirectory(Path.GetFullPath(e.Args[saveBenchmark + 1])).FullName;
+      Config.Root = Path.Combine(output, "settings");
+      try { await NexoClips.MainWindow.CheckClipSaveBenchmark(output); Shutdown(0); }
+      catch (Exception ex) { File.AppendAllText(Path.Combine(output, "save.txt"), ex.ToString()); Shutdown(1); }
+      return;
+  }
   var design = Array.IndexOf(e.Args, "--design-test");
   if (design >= 0)
   {

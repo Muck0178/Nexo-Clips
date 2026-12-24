@@ -4,13 +4,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.5.3-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.3/NexoClips-Setup-1.5.3-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.5.4-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.4/NexoClips-Setup-1.5.4-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.3-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.4-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.5.3](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.3)
+[What's new in 1.5.4](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.4)
 
 ## Watch the trailer
 
@@ -122,7 +122,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.5.3 is required.** Choose **Update and restart** to continue. This release updates the capture studio and in-game overlay and prevents the replay shortcut from interrupting a clip save.
+**1.5.4 is required.** Choose **Update and restart** to continue. The clip notification acknowledges the save immediately and displays any configured extra capture seconds. The confirmation or error appears as soon as the save ends.
 
 ## Development
 
@@ -141,13 +141,15 @@ The QA build supports `--test`, `--integration`, `--studio-test`, `--ui-test --s
 
 Run `--design-test obj/qa-design` to check the English and compact Spanish layouts and render Studio and overlay PNGs from their own controls using synthetic media.
 
+Run `--save-benchmark obj/qa-save` to measure three remuxes from a 60-second synthetic NVENC replay with two silent audio tracks. The log records each save time, clip duration and file size after FFprobe checks the streams.
+
 Run `./publish.ps1` with PowerShell 7 and Inno Setup 6 with Spanish language support installed. The script expects LICENSE in the FFmpeg distribution root and writes the installer and checksum to `dist`. The release account uses the existing CNG key `NexoClips.Release.v1` to sign updates. Only the public key is in the repository. Publish the installer, checksum and signature together under a matching version tag. Never commit signing credentials.
 
 Use the project version for the GitHub tag, installer name and update signature. Release builds use an ignored local client identifier at `obj/report-client.key` for the report relay. Never put a Discord webhook there.
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.3 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.4 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

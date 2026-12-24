@@ -45,6 +45,7 @@ public partial class MainWindow {
   if(toast.CurrentKind!=Alert.Failure)throw new Exception("Priority");
   await Task.Delay(2200);
   checks.Add($"Queue={!toast.IsVisible}");
+  await CheckClipSaveFeedback(folder,display,checks);
   var indicator=new ClipToast();
   foreach(var style in new[]{"Discreto","Normal","Completo"}){
    cfg.Hud=style;
