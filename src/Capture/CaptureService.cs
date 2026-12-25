@@ -44,11 +44,11 @@ sealed class CaptureService
     {
         return !(target == Running && (actual == 0 || alive && actual == expected));
     }
-    internal void Start(Profile target, IntPtr handle, int pid, bool quiet)
+    internal void Start(Profile target, IntPtr handle, int pid, bool quiet, bool microphoneMuted)
     {
         Running = target with
         {
         };
-        Recorder = new Recorder(Running, window: handle, pid: pid, quiet: quiet, graphics: Alternate && handle == 0);
+        Recorder = new Recorder(Running, window: handle, pid: pid, quiet: quiet, graphics: Alternate && handle == 0, microphoneMuted: microphoneMuted);
     }
 }

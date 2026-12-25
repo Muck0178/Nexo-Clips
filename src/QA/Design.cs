@@ -135,9 +135,10 @@ public partial class MainWindow
             ApplyAppearance();
             BuildTransport();
             await Studio("studio-es-980.png", 980, false);
-            manualProfile = Current with { Fps = 24 };
+            manualProfile = Current with { Fps = 24, Mic = 50 };
             movieSource = "Ventana de prueba sintética";
             movie = new Recorder(manualProfile, true, destination: cfg.Folder);
+            ToggleMicrophone();
             await Overlay("overlay-es-rec.png", "Detener grabación", "Ventana de prueba sintética  ·  24 FPS");
         }
         finally

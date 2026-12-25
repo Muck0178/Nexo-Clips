@@ -82,6 +82,10 @@ public partial class MainWindow
         markerButton.Margin = new(8, 0, 0, 0);
         markerButton.Visibility = movie == null ? Visibility.Collapsed : Visibility.Visible;
         Transport.Children.Add(markerButton);
+        transportMic = Btn("", ToggleMicrophone);
+        transportMic.Content = Glyph("\uE720", 16, dim);
+        transportMic.Margin = new(8, 0, 0, 0);
+        Transport.Children.Add(transportMic);
         (photoButton, _, _) = ActionKey(4, "\uE722", Local("Foto de región", "Screenshot"), Photo);
     }
 
@@ -105,6 +109,7 @@ public partial class MainWindow
         State.Foreground = ColorOf(armed || movie != null ? accent : dim);
         Active.Text = movie != null ? movieSource : CaptureName(p);
         Mode.Text = movie != null ? Local("Grabación en curso", "Recording in progress") + " · " + ReplayStatus() : p.Name;
+        RefreshMicrophone();
         Metrics.Text = $"{p.Codec}    {DisplayOption(p.Size)}    {p.Fps} FPS    {p.Rate} Mbps    {p.Container.ToUpperInvariant()}";
         Network.Text = pending > 0 ? (Spanish ? $"DISCORD   {pending} EN COLA" : $"DISCORD   {pending} QUEUED") : delivery != "" ? delivery : cfg.Webhook != "" && (cfg.SendMovies || cfg.SendPhotos || cfg.SendClips) ? "DISCORD   AUTO" : Local("SOLO LOCAL", "LOCAL ONLY");
         Network.Foreground = ColorOf(pending > 0 ? accent : dim);
@@ -253,7 +258,8 @@ public partial class MainWindow
             try { cfg.Write(); } catch (Exception ex) { Tell(ex.Message); }
         });
         togglePreview.ToolTip = Local("Solo afecta a la vista previa, no a la captura.", "Only affects the preview. Capture continues.");
-        source.Children.Add(Pair(Line(Glyph("\uE767", 14, dim), Mono(Current.Desktop > 0 ? "Audio " + Current.Desktop + "%" : Local("Sin audio", "Audio off"), 12, dim), Mono(Current.Mic > 0 ? "Mic " + Current.Mic + "%" : Local("Mic apagado", "Mic off"), 12, dim), Btn(Strings.Texto31, () => ShowPage(2))), togglePreview));
+        micControl = Btn("", ToggleMicrophone);
+        source.Children.Add(Pair(Line(Glyph("\uE767", 14, dim), Mono(Current.Desktop > 0 ? "Audio " + Current.Desktop + "%" : Local("Sin audio", "Audio off"), 12, dim), micControl, Btn(Local("Audio", "Audio"), () => ShowPage(2))), togglePreview));
         deck.Children.Add(PanelBox(source));
         var buffer = new StackPanel();
         var target = Target();

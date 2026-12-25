@@ -105,9 +105,9 @@ public partial class MainWindow
             var streams = result.RootElement.GetProperty("streams").EnumerateArray().ToArray();
             var duration = double.Parse(result.RootElement.GetProperty("format").GetProperty("duration").GetString()!, System.Globalization.CultureInfo.InvariantCulture);
             if (process.ExitCode != 0 || streams.Count(s => s.GetProperty("codec_type").GetString() == "video") != 1 ||
-                streams.Count(s => s.GetProperty("codec_type").GetString() == "audio") != 2 || duration < 59 || duration > 62)
-                throw new Exception("Expected about 60 seconds, one video stream and two audio tracks: " + json);
-            File.AppendAllText(log, FormattableString.Invariant($"Save {i + 1}: {clock.Elapsed.TotalMilliseconds:F0} ms, {duration:F3} s, {new FileInfo(path).Length} bytes, two audio tracks\n"));
+                streams.Count(s => s.GetProperty("codec_type").GetString() == "audio") != 3 || duration < 59 || duration > 62)
+                throw new Exception("Expected about 60 seconds, one video stream, a mix and two isolated audio tracks: " + json);
+            File.AppendAllText(log, FormattableString.Invariant($"Save {i + 1}: {clock.Elapsed.TotalMilliseconds:F0} ms, {duration:F3} s, {new FileInfo(path).Length} bytes, a mix and two isolated audio tracks\n"));
         }
     }
 }

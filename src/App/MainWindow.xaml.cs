@@ -479,7 +479,7 @@ public partial class MainWindow : Window
             }
             captureScreen = tracked != 0 ? Forms.Screen.FromHandle(tracked) : Forms.Screen.AllScreens.ElementAtOrDefault(target.Monitor);
             pendingActive = true;
-            capture.Start(target, tracked, processId, Tones);
+            capture.Start(target, tracked, processId, Tones, microphoneMuted);
             started = Environment.TickCount64;
             Tell(tracked == 0 ? Local("Capturando el monitor ", "Capturing monitor ") + (target.Monitor + 1) : Local("Capturando solo ", "Capturing only ") + target.Exe + Local(".exe · Puedes cambiar de ventana.", ".exe · You can switch windows."));
             Update();
@@ -541,6 +541,11 @@ public partial class MainWindow : Window
         }
         MonitorMovie();
         refreshOverlay?.Invoke();
+        if (windowShown && Environment.TickCount64 >= nextMicStatus)
+        {
+            nextMicStatus = Environment.TickCount64 + 1000;
+            RefreshMicrophone();
+        }
         Detect();
         RefreshHud();
         if (refreshReport != null)
@@ -627,6 +632,14 @@ public partial class MainWindow : Window
             Popup(Alert.Saving, delay > 0 ? progress : name, display, clipSave: true);
             if (delay > 0)
             {
+                var profile = running with { };
+                var destination = cfg.Folder;
+                await Task.Run(() =>
+                {
+                    var length = Math.Min((seconds ?? profile.Seconds), r.Duration + delay);
+                    MediaSpace.Require(destination, MediaSpace.EncodedBytes(profile, length),
+                        Path.GetTempPath(), MediaSpace.AudioWorkBytes(profile, length));
+                });
                 await Task.Delay(delay * 1000);
             }
             if (rec != r)
@@ -691,7 +704,7 @@ public partial class MainWindow : Window
             c.Children.Add(T(Strings.Texto31, 16, "White", true));
             var tracks = T("", 13, accent);
             void TrackStatus() => tracks.Text = p.Mic > 0 && p.Desktop > 0
-                ? Local("2 pistas independientes · PC y micrófono", "2 separate tracks · PC and microphone")
+                ? Local("3 pistas · Mezcla predeterminada, PC y micrófono", "3 tracks · Default mix, PC and microphone")
                 : p.Mic > 0 ? Local("1 pista · Solo micrófono", "1 track · Microphone only")
                 : p.Desktop > 0 ? Local("1 pista · Micrófono apagado", "1 track · Microphone off") : Local("Sin audio", "Audio off");
             TrackStatus();
@@ -706,7 +719,11 @@ public partial class MainWindow : Window
                 void Apply()
                 {
                     if (mic)
+                    {
+                        if (p.Mic > 0) p.LastMic = p.Mic;
                         p.Mic = (int)slider.Value;
+                        if (p.Mic > 0) p.LastMic = p.Mic;
+                    }
                     else
                         p.Desktop = (int)slider.Value;
                     TrackStatus();

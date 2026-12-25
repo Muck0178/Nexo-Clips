@@ -132,7 +132,8 @@ public class Core
         Assert.Null(Updates.Newer("v1.5.2"));
         Assert.NotNull(Updates.Newer("v9.0.0.1"));
         Assert.Null(Updates.Newer("v1.5.3"));
-        Assert.Equal("1.5.4", Updates.Current.ToString());
+        Assert.Null(Updates.Newer("v1.5.4"));
+        Assert.Equal("1.5.5", Updates.Current.ToString());
         using var doc = System.Text.Json.JsonDocument.Parse(BugReports.Payload("  demo ", "  Something broke  "));
         var root = doc.RootElement;
         Assert.Equal(3, root.EnumerateObject().Count());
@@ -141,6 +142,18 @@ public class Core
         Assert.Equal(Updates.Current.ToString(), root.GetProperty("version").GetString());
         Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", "   "));
         Assert.Throws<System.ArgumentException>(() => BugReports.Payload("", new string('x', 1801)));
+    }
+    [Fact]
+    public void SpeedSectionsAndSpaceReserve()
+    {
+        var plan = SpeedSection.Plan(100, 2150, [new(100,550,50), new(1100,1800,200)]);
+        Assert.Equal(new[] { 50,100,200,100 }, plan.Select(s => s.Percent));
+        Assert.Equal(2150d, plan.Sum(s => s.Duration));
+        Assert.Equal(1625, SpeedSection.Retimed(1450, plan));
+        Assert.Throws<ArgumentException>(() => SpeedSection.Plan(0,1000,[new(0,500,50),new(400,800,200)]));
+        Assert.True(MediaSpace.Fits(MediaSpace.Margin + 10, 10));
+        Assert.False(MediaSpace.Fits(MediaSpace.Margin + 9, 10));
+        Assert.False(MediaSpace.Fits(MediaSpace.Margin + 9, long.MaxValue));
     }
     [Fact]
     public void PhotoAndAudio()

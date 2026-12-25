@@ -315,6 +315,31 @@ public partial class MainWindow {
     mix[1].Value=150;
     Snapshot("audio-mix");
     Log("Independent PC and mic controls OK");
+    if(filter.StartsWith("NVENC HEVC"))
+    {
+     var speed = Children<Expander>(Body).Single();
+     speed.IsExpanded = true;
+     var times = Children<TextBox>(speed).ToArray();
+     times[0].Text = "0";
+     times[1].Text = "1.5";
+     var rate = Children<ComboBox>(speed).Single(box=>System.Windows.Automation.AutomationProperties.GetName(box)=="Speed");
+     rate.SelectedIndex = 0;
+     Click(Children<Button>(speed).Single(button=>button.Content as string=="Apply section"));
+     Click(Children<Button>(Body).Single(button=>button.Content as string==Strings.Texto117));
+     for(int i=0;i<30 && Math.Abs(player.Rate-.5f)>.01f;i++) await Task.Delay(40);
+     if(Math.Abs(player.Rate-.5f)>.01f) throw new Exception("VLC preview did not apply section speed");
+     Snapshot("speed-editor");
+     Click(Children<Button>(speed).Single(button=>button.Content as string=="Delete"));
+     player.SetPause(true);
+     _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, (Action)(() =>
+     {
+      var dialog = Application.Current.Windows.OfType<Window>().Last(window=>window.Title=="Export quality");
+      try { VisualSnapshot((FrameworkElement)dialog.Content, Path.Combine(dir,"export-quality.png")); }
+      finally { dialog.Close(); }
+     }));
+     if(AskExportQuality(true,1280,720)!=null) throw new Exception("Cancel export quality");
+     Log("Section speed in VLC preview and export quality dialog OK");
+    }
    }
    var level=Children<Slider>(Body).First(x=>x.Maximum==100);
    level.Value=51;
@@ -354,11 +379,12 @@ public partial class MainWindow {
    Click(Children<Button>(Body).Single(x=>x.Content as string==Strings.Texto118));
    seek.Value=800;
    Click(Children<Button>(Body).Single(x=>x.Content as string==Strings.Texto119));
-   if(filter.StartsWith("CPU"))Children<ComboBox>(Body).Single(x=>x.Items.Count==2).SelectedIndex=1;
+   qualityForTest=canCopy=>filter.StartsWith("CPU")&&canCopy ? ExportQuality.Original : ExportQuality.High;
    var before=Directory.GetFiles(dir,"Edit *.mp4").Length;
    searchText="no-matching-files";
    sort="Juego";
    Click(Children<Button>(Body).Single(x=>x.Content as string==Strings.Texto121));
+   qualityForTest=null;
    var limit=Stopwatch.StartNew();
    while(export!=null && limit.ElapsedMilliseconds<20000)await Task.Delay(40);
    await releasingPlayers.WaitAsync(TimeSpan.FromSeconds(8));

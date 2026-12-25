@@ -4,13 +4,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.5.4-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.4/NexoClips-Setup-1.5.4-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.5.5-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.5/NexoClips-Setup-1.5.5-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.4-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.5-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.5.4](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.4)
+[What's new in 1.5.5](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.5)
 
 ## Watch the trailer
 
@@ -34,7 +34,7 @@ English is the default. Switch to Spanish in **Settings → General → Language
 1. Open **Studio**. General shows the selected monitor. Choose **Pin window** for a specific window or create a game profile under **Profiles → Choose .exe**. Select the game executable itself instead of the launcher.
 2. Check the live preview. The live preview stays on when you switch focus to a game. Use **Hide preview** or **Show preview** below the image. This setting is remembered and does not change capture. Minimizing Nexo, hiding it in the tray or leaving Studio suspends the preview. A pinned window can be covered by other apps. A minimized game may stop producing frames. If you capture the monitor containing Nexo, you may see the window repeated in the preview.
 3. Choose the replay length and click **Enable clips**. Switch back to the game. Press **Ctrl + Shift + F8** to save the available footage.
-4. Open **Library** to play a clip or choose **Edit**. Drag the trim handles, preview the selection and export a copy. Fast trim uses keyframes and preserves audio tracks. **Delete permanently** bypasses the Recycle Bin.
+4. Open **Library** to play a clip or choose **Edit**. Drag the trim handles, preview the selection and choose the export quality to save a copy. **Delete permanently** bypasses the Recycle Bin.
 
 | Action | Default shortcut |
 | --- | --- |
@@ -59,7 +59,7 @@ Drag a thumbnail from **Library** or the recent list in **Studio** into a folder
 
 While recording, press **Ctrl + Shift + F10** or use **Add marker** in the overlay or the bottom controls. Open the recording in the library and use the **Markers** menu to jump to a moment. Ticks on the playback timeline show the marked positions, including in the editor.
 
-Nexo stores markers locally on this PC. Renaming the recording in Nexo keeps its markers. A **Precise** export copies the markers in the selected range and adjusts their times. **Fast trim** cuts at keyframes and leaves the markers on the original recording. Markers are separate from the video file and are not sent when sharing it.
+Nexo stores markers locally on this PC. Renaming the recording in Nexo keeps its markers. **High quality** and upscaled exports adjust marker times for the trim and each speed change. **Keep original quality** cuts at keyframes and leaves the markers on the original recording. Markers are stored separately from the video file.
 
 ## In-game overlay
 
@@ -85,15 +85,19 @@ New game profiles inherit the current settings. General can detect registered ga
 
 In **Audio**, select an output and microphone or use Windows defaults. Set a level to zero to mute it. On supported Windows versions, window capture isolates the selected process and its children. Changing audio settings can restart the buffer.
 
-With both sources enabled, new clips and recordings store PC audio and microphone audio on two separate tracks. Check **Audio** for the track count before capture. A muted source is excluded. Some external players play just the first track.
+With both sources enabled, new clips and recordings have a default mix for playback and sharing plus two isolated tracks for PC and microphone. A single enabled source uses one track. A level of zero in the capture profile disables that source.
 
-In **Library → Edit**, adjust **PC** and **Mic** independently from 0% to 200%. The player volume sets your listening level only. **Precise** export mixes both tracks into one for playback anywhere, leaving the original untouched. **Fast trim** keeps the original tracks and disables level changes. Older clips with one mixed track have a single output control. Discord copies combine both tracks.
+Use **Mic** in Studio, the bottom controls or the in-game overlay to mute or unmute from that point in the capture. If the active profile has the microphone off, selecting **Mic** explicitly enables it with its last level, or 80% for a new profile. The indicator distinguishes mute, an unavailable device and an enabled mic with no recent signal.
+
+In **Library → Edit**, adjust **PC** and **Mic** independently from 0% to 200%. The playback volume sets your listening level only. Open **Speed sections** to set independent, non-overlapping regions to ×0.5, ×1 or ×2. Unmarked time stays at ×1. Preview the edited selection before exporting. **Keep original quality** preserves the source tracks and cuts at keyframes when there are no speed or level changes. **High quality** applies the edits at the source resolution. When available, 1440p and 4K options upscale the result. Each export leaves the original intact.
 
 Replay stores compressed video in reusable blocks in RAM. Saving remuxes the video without re-encoding. The silent 640 × 360 Studio preview is capped at 12 fps. It reads from the active replay buffer or recording when available and can fall back to a separate preview when idle or if decoding is unsupported. It does not change the resolution, frame rate or bitrate of saved footage. Native resolution avoids CPU scaling. Hardware encoding requires compatible drivers. CPU H.264 is available without a dedicated encoder.
 
 ## Storage and sharing
 
 Media defaults to `Videos\Nexo Clips`. Change the folder under **Settings → General**. The library shows MP4, MKV and PNG files in pages of 48. Click the **magnifying glass** in Library to search across all pages. Results update as you type. Press **Esc** in the search field to clear it.
+
+Nexo checks free space before saving or exporting and during recordings. When space runs low, it tries to finish the current recording while enough space remains to save it.
 
 Click the star to favorite a clip, recording or photo. **Favorites** filters the current results. Favorites survive renaming and are excluded from storage cleanup. Use the selection box or Ctrl-click, Shift-click a range, or choose **Select page**. While selecting, click thumbnails to toggle them. Add or remove favorites in bulk or confirm permanent deletion. Selection resets when you leave the page.
 
@@ -122,7 +126,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.5.4 is required.** Choose **Update and restart** to continue. The clip notification acknowledges the save immediately and displays any configured extra capture seconds. The confirmation or error appears as soon as the save ends.
+**1.5.5 is required.** Choose **Update and restart** to continue. This release adds a default audio mix, live microphone mute, per-section speed editing, export quality choices and earlier storage checks.
 
 ## Development
 
@@ -141,7 +145,7 @@ The QA build supports `--test`, `--integration`, `--studio-test`, `--ui-test --s
 
 Run `--design-test obj/qa-design` to check the English and compact Spanish layouts and render Studio and overlay PNGs from their own controls using synthetic media.
 
-Run `--save-benchmark obj/qa-save` to measure three remuxes from a 60-second synthetic NVENC replay with two silent audio tracks. The log records each save time, clip duration and file size after FFprobe checks the streams.
+Run `--save-benchmark obj/qa-save` to measure three remuxes from a 60-second synthetic NVENC replay. The log records save time, clip duration and file size after FFprobe checks the silent mix and two isolated audio tracks.
 
 Run `./publish.ps1` with PowerShell 7 and Inno Setup 6 with Spanish language support installed. The script expects LICENSE in the FFmpeg distribution root and writes the installer and checksum to `dist`. The release account uses the existing CNG key `NexoClips.Release.v1` to sign updates. Only the public key is in the repository. Publish the installer, checksum and signature together under a matching version tag. Never commit signing credentials.
 
@@ -149,7 +153,7 @@ Use the project version for the GitHub tag, installer name and update signature.
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.4 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.5 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

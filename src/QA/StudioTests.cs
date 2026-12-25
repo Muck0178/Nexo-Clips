@@ -89,6 +89,7 @@ static class StudioTests {
    await DeliveryCopy.Tool("ffmpeg.exe",default,"-y","-i",clip,"-f","lavfi","-i","sine=frequency=440:duration=3","-f","lavfi","-i","sine=frequency=880:duration=3","-map","0:v","-map","1:a","-map","2:a","-c:v","copy","-c:a","aac","-shortest",tones);
    foreach(var (pc,mic) in new[]{(0,100),(100,0),(50,150)})
     Log($"Mix {pc}/{mic} "+await MainWindow.ExportCut(new FileInfo(tones),100,1500,pc,default,microphone:mic));
+   await AudioAndSpeedTests.Run(tones,dir,Log);
    Log("3 multipart packages ok");
    var copyDir=Directory.CreateTempSubdirectory("NexoTestCopy-").FullName;
    try{

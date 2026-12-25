@@ -21,14 +21,12 @@ static class DeliveryCopy
             throw new InvalidDataException(Local("No se pudo preparar la copia.", "Could not prepare the copy."));
         return await result;
     }
-    internal static string[] Mix(int pc, int mic) =>
-        ["-filter_complex", $"[0:a:0]volume={pc}/100[pc];[0:a:1]volume={mic}/100[voice];[pc][voice]amix=inputs=2:normalize=0[out]", "-map", "[out]"];
+    internal static string[] Mix(int pc, int mic, int pcTrack = 0, int micTrack = 1) =>
+        ["-filter_complex", $"[0:a:{pcTrack}]volume={pc}/100[pc];[0:a:{micTrack}]volume={mic}/100[voice];[pc][voice]amix=inputs=2:normalize=0[out]", "-map", "[out]"];
 
     internal static async Task<bool> Dual(string path, CancellationToken token)
     {
-        var audio = await Tool("ffprobe.exe", token, "-v", "error", "-select_streams", "a",
-            "-show_entries", "stream=index", "-of", "csv=p=0", path);
-        return audio.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length == 2;
+        return (await ClipAudio.Inspect(path, token)).HasIsolatedTracks;
     }
     internal static int Rate(long budget, double seconds) => (int)Math.Min(12000, budget * .89 * 8 / (Math.Max(1, seconds) * 1000) - 96);
     internal static IEnumerable<(int h, int fps, int min)> Ladder(int rate, bool fluid)
@@ -48,7 +46,8 @@ static class DeliveryCopy
         }
         else
         {
-            string[] audio = await Dual(source, cancel) ? Mix(100, 100) : ["-map", "0:a:0?"];
+            var tracks = await ClipAudio.Inspect(source, cancel);
+            string[] audio = tracks.HasIsolatedTracks && !tracks.HasDefaultMix ? Mix(100, 100) : ["-map", "0:a:0?"];
             var raw = await Tool("ffprobe.exe", cancel, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", source);
             double seconds = double.Parse(raw.Trim(), CultureInfo.InvariantCulture);
             int rate = Rate(budget, seconds);

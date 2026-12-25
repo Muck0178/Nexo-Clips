@@ -32,6 +32,7 @@ public record Profile
     public bool Cursor { get; set; } = false;
     public int Desktop { get; set; } = 100;
     public string MicrophoneId { get; set; } = "";
+    public int LastMic { get; set; } = 80;
     public string OutputId { get; set; } = "";
     public int Mic
     {
@@ -231,6 +232,26 @@ class Sound : IDisposable
     FileStream? continuous;
     long origin;
     readonly long offset;
+    readonly bool microphone;
+    long muteChanged, lastSignal;
+    bool muted;
+    internal bool IsMicrophone => microphone;
+    internal volatile string? DeviceFailure;
+    internal bool RecentSignal => Stopwatch.GetElapsedTime(System.Threading.Interlocked.Read(ref lastSignal)) < TimeSpan.FromSeconds(5);
+    internal void Mute(bool value)
+    {
+        lock (chunks)
+        {
+            if (muted == value) return;
+            muteChanged = Clock.Now;
+            muted = value;
+        }
+    }
+    internal static void ApplyMute(Span<byte> data, int before, bool muted)
+    {
+        if (muted) data[before..].Clear();
+        else data[..before].Clear();
+    }
     public void BeginTrack(string path, long start)
     {
         lock (chunks)
@@ -247,8 +268,10 @@ class Sound : IDisposable
             continuous = null;
         }
     }
-    public Sound(bool mic, int length, bool test, int pid = 0, string deviceId = "", int shift = 0, bool exclude = false)
+    public Sound(bool mic, int length, bool test, int pid = 0, string deviceId = "", int shift = 0, bool exclude = false, bool initiallyMuted = false)
     {
+        microphone = mic;
+        muted = initiallyMuted;
         offset = Math.Clamp(shift, -300, 300) * Stopwatch.Frequency / 1000;
         format = WaveFormat.CreateIeeeFloatWaveFormat(48000, mic ? 1 : 2);
         if (test)
@@ -259,6 +282,18 @@ class Sound : IDisposable
             lock (chunks)
             {
                 long now = Clock.Now;
+                if (microphone)
+                {
+                    var samples = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(data);
+                    for (int i = 0; i < samples.Length; i += 16)
+                    {
+                        if (Math.Abs(samples[i]) < .002f) continue;
+                        System.Threading.Interlocked.Exchange(ref lastSignal, now);
+                        break;
+                    }
+                    int after = (int)Math.Clamp(Clock.Frames(now - muteChanged), 0, data.Length / format.BlockAlign);
+                    ApplyMute(data, data.Length - after * format.BlockAlign, muted);
+                }
                 if (continuous != null)
                 {
                     try
@@ -287,10 +322,10 @@ class Sound : IDisposable
         try
         {
             endpoint = Endpoint.Resolve(mic, deviceId);
-            input = mic ? new WasapiCapture(endpoint) : new WasapiLoopbackCapture(endpoint);
+            input = mic ? new MicrophoneCapture(endpoint) : new WasapiLoopbackCapture(endpoint);
             input.WaveFormat = format;
             input.DataAvailable += (_, e) => Push(e.Buffer.AsSpan(0, e.BytesRecorded).ToArray());
-            input.RecordingStopped += (_, e) => Failed = e.Exception?.Message;
+            input.RecordingStopped += (_, e) => DeviceFailure = e.Exception?.Message;
             input.StartRecording();
         }
         catch (Exception ex)
@@ -299,6 +334,11 @@ class Sound : IDisposable
             endpoint?.Dispose();
             throw new InvalidOperationException((mic ? Local("Micrófono", "Microphone") : Local("Salida de audio", "Audio output")) + Local(" no disponible. Revisa el dispositivo en Audio. ", " unavailable. Check the device in Audio. ") + ex.Message, ex);
         }
+    }
+    sealed class MicrophoneCapture(MMDevice device) : WasapiCapture(device)
+    {
+        protected override AudioClientStreamFlags GetAudioClientStreamFlags() =>
+            base.GetAudioClientStreamFlags() | AudioClientStreamFlags.AutoConvertPcm | AudioClientStreamFlags.SrcDefaultQuality;
     }
     public volatile string? Failed;
     // Alinear paquetes por el final del video, rellenando silencios y recortando solapamientos.
@@ -357,6 +397,48 @@ partial class Recorder : IDisposable
     readonly Profile p;
     readonly Process proc;
     readonly List<(Sound sound, int volume)> audio = [];
+    readonly bool synthetic;
+    Sound? microphoneTrack;
+    internal string? MicrophoneUnavailable => microphoneTrack?.DeviceFailure ?? unavailableMic;
+    string? unavailableMic;
+    internal bool HasMicrophone => microphoneTrack != null;
+    internal bool MicrophoneSignal => microphoneTrack?.RecentSignal == true;
+    internal void SetMicrophoneMuted(bool muted) => microphoneTrack?.Mute(muted);
+
+    internal bool EnableMicrophone(int volume, bool muted)
+    {
+        if (microphoneTrack != null) return MicrophoneUnavailable == null;
+        Sound? track = null;
+        try
+        {
+            track = new Sound(true, p.Seconds, synthetic, deviceId: p.MicrophoneId, shift: p.OffsetMs, initiallyMuted: muted);
+            if (movieDir != null)
+            {
+                track.BeginTrack(Path.Combine(movieDir, audio.Count + ".raw"), movieStart);
+                WriteRecoveryProfile(p with { Mic = volume });
+            }
+            audio.Add((track, volume));
+            microphoneTrack = track;
+            unavailableMic = null;
+            p.Mic = volume;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            track?.Dispose();
+            unavailableMic = ex.Message;
+            Log.Write("Microphone", ex);
+            return false;
+        }
+    }
+
+    void WriteRecoveryProfile(Profile profile)
+    {
+        if (movieDir == null) return;
+        string path = Path.Combine(movieDir, "profile.json");
+        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(profile));
+        File.Move(path + ".tmp", path, overwrite: true);
+    }
     readonly Queue<(VideoSegment data, int frames)> ring = new();
     // A save holds references to completed segments until its async writes finish.
     int readers;
@@ -392,7 +474,10 @@ partial class Recorder : IDisposable
         get
         {
             foreach (var a in audio)
+            {
                 if (a.sound.Failed is { } error) return error;
+                if (!a.sound.IsMicrophone && a.sound.DeviceFailure is { } interrupted) return interrupted;
+            }
             return null;
         }
     }
@@ -409,11 +494,12 @@ partial class Recorder : IDisposable
             RedirectStandardError = true
         })!;
     }
-    public Recorder(Profile profile, bool test = false, IntPtr window = default, int pid = 0, string? destination = null, bool graphics = false, bool quiet = false)
+    public Recorder(Profile profile, bool test = false, IntPtr window = default, int pid = 0, string? destination = null, bool graphics = false, bool quiet = false, bool microphoneMuted = false)
     {
         if (!test && profile.Exe != "" && (window == 0 || pid <= 0))
             throw new Exception(Local("Falta una ventana del juego.", "Game window missing."));
-        p = profile;
+        p = profile with { };
+        synthetic = test;
         CanPlayTone = pid != 0 || p.Desktop == 0 || quiet && p.OutputId == "" && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348);
         bool cpu = p.Codec.StartsWith("CPU");
         string codec = Hardware.Encoder(p.Codec);
@@ -452,14 +538,20 @@ partial class Recorder : IDisposable
         {
             if (p.Desktop > 0 && (pid == 0 || OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)))
                 audio.Add((new Sound(false, p.Seconds, test, pid, p.OutputId, p.OffsetMs, quiet && pid == 0 && p.OutputId == "" && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348)), p.Desktop));
+            else
+                p.Desktop = 0;
             if (p.Mic > 0)
-                audio.Add((new Sound(true, p.Seconds, test, deviceId: p.MicrophoneId, shift: p.OffsetMs), p.Mic));
+                EnableMicrophone(p.Mic, microphoneMuted);
             string sink = "pipe:1";
             if (destination != null)
             {
                 Directory.CreateDirectory(destination);
                 movieDir = Directory.CreateDirectory(Path.Combine(destination, ".nexo-" + Guid.NewGuid().ToString("N"))).FullName;
-                File.WriteAllText(Path.Combine(movieDir, "profile.json"), JsonSerializer.Serialize(p));
+                WriteRecoveryProfile(p with
+                {
+                    Desktop = audio.Any(track => !track.sound.IsMicrophone) ? p.Desktop : 0,
+                    Mic = HasMicrophone ? p.Mic : 0
+                });
                 sink = "\"" + Path.Combine(movieDir, "video.ts") + "\"";
                 movieStart = Clock.Now;
                 for (int i = 0; i < audio.Count; i++)
@@ -594,6 +686,8 @@ partial class Recorder : IDisposable
                 reading = true;
             }
             double duration = (double)parts.Sum(x => x.Frames) / p.Fps;
+            MediaSpace.Require(folder, parts.Sum(x => (long)x.Size) + 72000L * (long)Math.Ceiling(duration),
+                audio.Count > 0 ? work : null, MediaSpace.AudioWorkBytes(p, duration));
             string args = "-f mpegts -i pipe:0 ", mix = "";
             int idx = 0;
             foreach (var a in audio)
@@ -602,12 +696,12 @@ partial class Recorder : IDisposable
                 a.sound.Write(wav, end, duration);
                 args += $"-i \"{wav}\" ";
                 idx++;
-                mix += $"[{idx}:a]volume={a.volume}/100[a{idx}];";
+                mix += $"[{idx}:a]volume={a.volume}/100[a{idx - 1}];";
             }
             if (idx == 2)
-                args += $"-filter_complex \"{mix.TrimEnd(';')}\" -map \"[a1]\" -map \"[a2]\" -metadata:s:a:0 title=PC -metadata:s:a:0 handler_name=PC -metadata:s:a:1 title=Mic -metadata:s:a:1 handler_name=Mic -disposition:a:0 default -disposition:a:1 0 -c:a aac -b:a 192k ";
+                args += ClipAudio.CaptureMix(mix);
             else if (idx > 0)
-                args += $"-filter_complex \"{mix}[a1]anull\" -c:a aac -b:a 192k ";
+                args += $"-filter_complex \"{mix}[a0]anull\" -c:a aac -b:a 192k ";
             using var ff = Run(args + $"-map 0:v -c:v copy -abort_on empty_output_stream \"{partial}\"", false, redirectInput: true);
             var errors = ff.StandardError.ReadToEndAsync();
             IOException? inputError = null;

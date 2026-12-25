@@ -198,8 +198,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• El aviso de guardado aparece al pedir el clip y muestra los segundos adicionales si están configurados.\n• La confirmación o el error sustituyen ese aviso en cuanto termina el guardado. Se respetan tus preferencias de avisos y sonidos.",
-                "• The saving notification appears when you request a clip and shows any configured extra seconds.\n• The confirmation or error replaces it as soon as saving ends. Your notification and sound preferences still apply.");
+                "• Una mezcla predeterminada permite oír el PC y el micrófono al reproducir o compartir. Las pistas aisladas se conservan.\n• Silencia o reactiva el micrófono durante la captura.\n• Edita secciones a distintas velocidades y elige la calidad al exportar.\n• Nexo comprueba el espacio antes de guardar y durante grabaciones largas.",
+                "• The default mix plays PC and microphone audio when you play or share a file. Separate tracks remain available.\n• Mute or unmute the microphone during capture.\n• Edit sections at different speeds and choose the export quality.\n• Nexo checks free space before saving and during long recordings.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

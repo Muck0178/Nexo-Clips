@@ -20,6 +20,7 @@ partial class Recorder
         }
         var output = Path.Combine(Path.GetDirectoryName(movieDir)!, Local("Grabación - ", "Recording - ") + $"{p.Name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.{p.Container}");
         var tmp = Path.Combine(movieDir, Guid.NewGuid().ToString("N") + ".final." + p.Container);
+        MediaSpace.Require(movieDir, new FileInfo(video).Length + volumes.Select((_, i) => new FileInfo(Path.Combine(movieDir, i + ".raw")).Length / 4).Sum());
         var args = $"-i \"{video}\" ";
         string graph = "";
         for (int i = 0; i < volumes.Length; i++)
@@ -33,15 +34,19 @@ partial class Recorder
             graph += $"[{i + 1}:a]volume={volumes[i]}/100,apad[a{i}];";
         }
         if (volumes.Length == 2)
-            args += $"-filter_complex \"{graph.TrimEnd(';')}\" -map \"[a0]\" -map \"[a1]\" -metadata:s:a:0 title=PC -metadata:s:a:0 handler_name=PC -metadata:s:a:1 title=Mic -metadata:s:a:1 handler_name=Mic -disposition:a:0 default -disposition:a:1 0 -c:a aac -b:a 192k -shortest ";
+            args += ClipAudio.CaptureMix(graph) + "-shortest ";
         else if (volumes.Length > 0)
             args += "-filter_complex \"" + graph + "[a0]anull" + "\" -c:a aac -b:a 192k -shortest ";
-        using var mux = Run(args + $"-map 0:v -c:v copy \"{tmp}\"", false);
-        var error = await mux.StandardError.ReadToEndAsync();
-        await mux.WaitForExitAsync();
-        if (mux.ExitCode != 0)
-            throw new IOException(error);
-        File.Move(tmp, output);
+        try
+        {
+            using var mux = Run(args + $"-map 0:v -c:v copy -abort_on empty_output_stream \"{tmp}\"", false);
+            var error = await mux.StandardError.ReadToEndAsync();
+            await mux.WaitForExitAsync();
+            if (mux.ExitCode != 0 || new FileInfo(tmp).Length == 0)
+                throw new IOException(error);
+            File.Move(tmp, output);
+        }
+        finally { try { File.Delete(tmp); } catch { } }
         // Store markers only after the media has been finalized, including crash recovery.
         try
         {
@@ -69,6 +74,15 @@ partial class Recorder
     }
     public bool Ended => proc.HasExited;
     public TimeSpan Elapsed => Stopwatch.GetElapsedTime(movieStart);
+    internal bool HasFinalizationSpace()
+    {
+        if (movieDir == null) return true;
+        var video = new FileInfo(Path.Combine(movieDir, "video.ts"));
+        long encoded = video.Exists ? video.Length : 0;
+        long reserve = encoded + (long)Math.Ceiling(Elapsed.TotalSeconds * 73000) +
+            MediaSpace.EncodedBytes(p, 15) * 2 + MediaSpace.AudioWorkBytes(p, 15);
+        return MediaSpace.Fits(MediaSpace.Available(movieDir), reserve);
+    }
     public async Task<string> Finish()
     {
         if (movieDir == null)
@@ -117,6 +131,8 @@ public partial class MainWindow
         get => capture.Photo == PhotoState.Selecting; set => capture.Photo = value ? PhotoState.Selecting : PhotoState.Idle;
     }
     Profile? manualProfile;
+    long nextRecordingSpaceCheck;
+    bool checkingRecordingSpace;
     string movieSource = "";
     void Record()
     {
@@ -134,16 +150,14 @@ public partial class MainWindow
             if (p.Exe != "" && movieWindow == 0)
                 throw new Exception(Local("Esperando la ventana de ", "Waiting for the window of ") + p.Exe + ".exe");
             Directory.CreateDirectory(cfg.Folder);
-            var free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(cfg.Folder))!).AvailableFreeSpace;
-            long minimum = (long)((p.Rate * 125000L * 1.1 + (p.Mic > 0 ? 192000 : 0) + (p.Desktop > 0 ? 384000 : 0)) * 60 * 2);
-            if (free < minimum)
-                throw new IOException(Local("Espacio insuficiente para un minuto de grabación y su exportación.", "Not enough space for one minute of recording and export."));
+            var free = MediaSpace.Available(cfg.Folder);
+            MediaSpace.Require(cfg.Folder, MediaSpace.EncodedBytes(p, 60) * 2 + MediaSpace.AudioWorkBytes(p, 60));
             if (free < 5L * 1024 * 1024 * 1024 && MessageBox.Show(Local("Quedan menos de 5 GB. ¿Continuar grabando?", "Less than 5 GB left. Keep recording?"), "Nexo Clips", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                 return;
             manualProfile = p with
             {
             };
-            movie = new Recorder(manualProfile, window: movieWindow, pid: moviePid, destination: cfg.Folder, quiet: Tones);
+            movie = new Recorder(manualProfile, window: movieWindow, pid: moviePid, destination: cfg.Folder, quiet: Tones, microphoneMuted: microphoneMuted);
             capture.Movie = MovieState.Recording;
             movieSource = CaptureName(p);
             Tell(Strings.Texto136 + movieSource);
@@ -173,6 +187,11 @@ public partial class MainWindow
     {
         if (movie == null)
             return;
+        if (!checkingRecordingSpace && Environment.TickCount64 >= nextRecordingSpaceCheck)
+        {
+            nextRecordingSpaceCheck = Environment.TickCount64 + 5000;
+            _ = CheckRecordingSpace(movie);
+        }
         int id = 0;
         if (movieWindow != 0) GetWindowThreadProcessId(movieWindow, out id);
         if (movie.Ended && movie.Elapsed.TotalSeconds < 8 && manualProfile != null && !manualProfile.Codec.StartsWith("CPU") && (movieWindow == 0 || moviePid == id))
@@ -182,7 +201,7 @@ public partial class MainWindow
             try
             {
                 manualProfile.Codec = "CPU H.264";
-                movie = new Recorder(manualProfile, window: movieWindow, pid: moviePid, destination: cfg.Folder, quiet: Tones);
+                movie = new Recorder(manualProfile, window: movieWindow, pid: moviePid, destination: cfg.Folder, quiet: Tones, microphoneMuted: microphoneMuted);
                 Popup(Alert.Failure, Strings.Texto137);
             }
             catch (Exception ex) { Log.Write(Local("Grabación", "Recording"), ex); Tell(ex.Message); }
@@ -193,6 +212,18 @@ public partial class MainWindow
         {
             EndMovie(movie.AudioError ?? Local("La fuente de grabación se cerró.", "Recording source closed."));
         }
+    }
+    async Task CheckRecordingSpace(Recorder recorder)
+    {
+        checkingRecordingSpace = true;
+        try
+        {
+            bool enough = await Task.Run(recorder.HasFinalizationSpace);
+            if (!enough && movie == recorder)
+                EndMovie(Local("Grabación detenida por falta de espacio.", "Recording stopped because storage is running low."));
+        }
+        catch (Exception ex) { Log.Write("Recording storage", ex); }
+        finally { checkingRecordingSpace = false; }
     }
     void EndMovie(string reason = "") => _ = SafeRun("EndMovie", () => EndMovieAsync(reason));
     async Task EndMovieAsync(string reason = "")

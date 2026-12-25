@@ -112,7 +112,10 @@ public partial class MainWindow
         AutomationProperties.SetName(exit, (string)exit.ToolTip);
         AutomationProperties.SetAcceleratorKey(exit, "Esc");
         var head = Line(T("Nexo Clips", 19, "White", true), Mono(Shortcut(cfg.OverlayKey), 11, dim));
-        root.Children.Add(Pair(head, exit));
+        var mic = Btn("", ToggleMicrophone);
+        var headerActions = Line(mic, exit);
+        exit.Margin = new(0);
+        root.Children.Add(Pair(head, headerActions));
 
         var source = T("", 14, "White", true);
         source.TextWrapping = TextWrapping.NoWrap;
@@ -158,6 +161,7 @@ public partial class MainWindow
         AutomationProperties.SetAcceleratorKey(marker, markerKey);
         refreshOverlay = () =>
         {
+            RefreshMicControl(mic);
             var p = PreviewProfile() ?? Current;
             var sourceName = movie != null ? movieSource : CaptureName(p);
             source.Text = sourceName + $"  ·  {(movie != null ? manualProfile?.Fps ?? p.Fps : p.Fps)} FPS";
