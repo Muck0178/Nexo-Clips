@@ -499,7 +499,7 @@ partial class Recorder : IDisposable
             RedirectStandardError = true
         })!;
     }
-    public Recorder(Profile profile, bool test = false, IntPtr window = default, int pid = 0, string? destination = null, bool graphics = false, bool quiet = false, bool microphoneMuted = false)
+    public Recorder(Profile profile, bool test = false, IntPtr window = default, int pid = 0, string? destination = null, bool graphics = false, bool quiet = false, bool microphoneMuted = false, bool paceSynthetic = true)
     {
         if (!test && profile.Exe != "" && (window == 0 || pid <= 0))
             throw new Exception(Local("Falta una ventana del juego.", "Game window missing."));
@@ -562,13 +562,13 @@ partial class Recorder : IDisposable
                 for (int i = 0; i < audio.Count; i++)
                     audio[i].sound.BeginTrack(Path.Combine(movieDir, i + ".raw"), movieStart);
             }
-            proc = Run($"{(test ? "-re" : "")} -f lavfi -i {src} {vf} -an -fps_mode cfr -r {p.Fps} -c:v {codec} {preset} {opts} -b:v {p.Rate}M -maxrate {p.Rate}M -bufsize {p.Rate * 2}M -g {p.Fps} -bf 0 -pix_fmt {(other ? "nv12" : cpu || test ? "yuv420p" : p.Size == "Nativa" ? "d3d11" : "nv12")} -mpegts_start_pid 256 -flush_packets 1 -f mpegts {sink}", destination == null, destination != null);
+            proc = Run($"{(test && paceSynthetic ? "-re" : "")} -f lavfi -i {src} {vf} -an -fps_mode cfr -r {p.Fps} -c:v {codec} {preset} {opts} -b:v {p.Rate}M -maxrate {p.Rate}M -bufsize {p.Rate * 2}M -g {p.Fps} -bf 0 -pix_fmt {(other ? "nv12" : cpu || test ? "yuv420p" : p.Size == "Nativa" ? "d3d11" : "nv12")} -mpegts_start_pid 256 -flush_packets 1 -f mpegts {sink}", destination == null, destination != null);
         }
         catch { foreach (var a in audio) a.sound.Dispose(); if (movieDir != null) try { Directory.Delete(movieDir, true); } catch { } throw; }
         if (movieDir == null)
             Task.Run(Read);
         else
-            movieErrors = proc.StandardError.ReadToEndAsync();
+            movieErrors = MediaJob.Errors(proc);
     }
     async Task Read()
     {
@@ -669,6 +669,16 @@ partial class Recorder : IDisposable
         string output = Path.Combine(folder, $"{name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {id}.{p.Container}");
         string partial = output + ".tmp." + p.Container;
         bool reading = false;
+        bool writerStarted = false;
+        void ReleaseReader()
+        {
+            lock (ring)
+            {
+                if (!reading) return;
+                readers--;
+                reading = false;
+            }
+        }
         try
         {
             Directory.CreateDirectory(folder);
@@ -699,7 +709,7 @@ partial class Recorder : IDisposable
             double duration = (double)parts.Sum(x => x.Frames) / p.Fps;
             MediaSpace.Require(folder, parts.Sum(x => (long)x.Size) + 72000L * (long)Math.Ceiling(duration),
                 audio.Count > 0 ? work : null, MediaSpace.AudioWorkBytes(p, duration));
-            string args = "-f mpegts -i pipe:0 ", mix = "";
+            string args = "-filter_complex_threads 2 -f mpegts -i pipe:0 ", mix = "";
             int idx = 0;
             foreach (var a in audio)
             {
@@ -713,28 +723,27 @@ partial class Recorder : IDisposable
                 args += ClipAudio.CaptureMix(mix);
             else if (idx > 0)
                 args += $"-filter_complex \"{mix}[a0]anull\" -c:a aac -b:a 192k ";
-            using var ff = Run(args + $"-map 0:v -c:v copy -abort_on empty_output_stream \"{partial}\"", false, redirectInput: true);
-            var errors = ff.StandardError.ReadToEndAsync();
-            IOException? inputError = null;
-            try
+            using var ff = Run(MediaJob.Progress + args + $"-map 0:v -c:v copy -abort_on empty_output_stream \"{partial}\"", true, redirectInput: true);
+            await MediaJob.Complete(ff, duration, async token =>
             {
-                using var input = ff.StandardInput.BaseStream;
-                foreach (var part in parts)
-                    await part.WriteTo(input);
-            }
-            catch (IOException ex) { inputError = ex; }
-            lock (ring) { readers--; reading = false; }
-            await ff.WaitForExitAsync();
-            string err = await errors;
-            if (ff.ExitCode != 0 || inputError != null || new FileInfo(partial).Length == 0)
-                throw new IOException(string.IsNullOrWhiteSpace(err) ? Local("FFmpeg no produjo un clip válido.", "FFmpeg did not produce a valid clip.") : err.Trim(), inputError);
+                writerStarted = true;
+                try
+                {
+                    using var input = ff.StandardInput.BaseStream;
+                    foreach (var part in parts)
+                        await part.WriteTo(input, token);
+                }
+                finally { ReleaseReader(); }
+            });
+            if (new FileInfo(partial).Length == 0)
+                throw new IOException(Local("FFmpeg no produjo un clip válido.", "FFmpeg did not produce a valid clip."));
             File.Move(partial, output);
             SavedSeconds = duration;
             return output;
         }
         finally
         {
-            if (reading) lock (ring) readers--;
+            if (!writerStarted) ReleaseReader();
             try { File.Delete(partial); Directory.Delete(work, true); } catch { }
         }
     }

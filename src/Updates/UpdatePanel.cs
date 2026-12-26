@@ -198,8 +198,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Barra lateral adaptable, estudio reorganizado y controles de captura globales.\n• Menú en juego con fondo ajustable y avisos que muestran antes los cambios importantes.\n• Secciones de velocidad identificadas en la línea de tiempo.\n• Discord puede mostrar un estado genérico de captura. Puedes desactivarlo en la página Discord.",
-                "• Adaptive sidebar, redesigned studio and capture controls available across pages.\n• In-game menu with adjustable background and quicker feedback for important changes.\n• Speed sections marked on the timeline.\n• Discord can show a generic capture status. You can switch it off on the Discord page.");
+                "• Se corrige un bloqueo al finalizar grabaciones largas.\n• La aplicación muestra el progreso al finalizar o recuperar una grabación.\n• Si FFmpeg se detiene o el video final queda incompleto, la aplicación conserva los archivos de recuperación.",
+                "• Fixed a hang when finalizing long recordings.\n• The app shows progress when finalizing or recovering a recording.\n• If FFmpeg stalls or the output video is incomplete, the app keeps the recovery files.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

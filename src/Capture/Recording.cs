@@ -10,40 +10,44 @@ partial class Recorder
     readonly string? movieDir;
     readonly long movieStart;
     readonly Task<string>? movieErrors;
-    internal static async Task<string> FinalizeMedia(string movieDir, Profile p, int[] volumes, bool live = false)
+    internal static async Task<string> FinalizeMedia(string movieDir, Profile p, int[] volumes, bool live = false, IProgress<int>? progress = null)
     {
         var video = Path.Combine(movieDir, "video.ts");
-        if (!live)
-        {
-            p.Name = Local("Recuperada", "Recovered");
-            p.Container = "mp4";
-        }
-        var output = Path.Combine(Path.GetDirectoryName(movieDir)!, Local("Grabación - ", "Recording - ") + $"{p.Name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.{p.Container}");
-        var tmp = Path.Combine(movieDir, Guid.NewGuid().ToString("N") + ".final." + p.Container);
-        MediaSpace.Require(movieDir, new FileInfo(video).Length + volumes.Select((_, i) => new FileInfo(Path.Combine(movieDir, i + ".raw")).Length / 4).Sum());
-        var args = $"-i \"{video}\" ";
+        var name = live ? string.Concat(p.Name.Split(Path.GetInvalidFileNameChars())) : Local("Recuperada", "Recovered");
+        var container = live && p.Container == "mkv" ? "mkv" : "mp4";
+        var output = Path.Combine(Path.GetDirectoryName(movieDir)!, Local("Grabación - ", "Recording - ") + $"{name} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}.{container}");
+        var tmp = Path.Combine(movieDir, Guid.NewGuid().ToString("N") + ".final." + container);
+        var duration = await MediaJob.Duration(video);
+        var audioLength = duration.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+        long audioBytes = (long)Math.Ceiling(duration * (volumes.Length == 2 ? 72000 : volumes.Length == 1 ? 24000 : 0));
+        MediaSpace.Require(movieDir, new FileInfo(video).Length + audioBytes);
+        var args = $"-filter_complex_threads 2 -i \"{video}\" ";
         string graph = "";
         for (int i = 0; i < volumes.Length; i++)
         {
 
             var raw = Path.Combine(movieDir, i + ".raw");
-            if (new FileInfo(raw).Length == 0)
-                await File.WriteAllBytesAsync(raw, new byte[1024]);
             var channels = i == 0 && p.Desktop > 0 ? 2 : 1;
-            args += $"-f f32le -ar 48000 -ac {channels} -i \"{raw}\" ";
-            graph += $"[{i + 1}:a]volume={volumes[i]}/100,apad[a{i}];";
+            var input = new FileInfo(raw);
+            if (!input.Exists)
+                throw new FileNotFoundException(Local("Falta un archivo de audio esperado. Se conservan los archivos de recuperación.",
+                    "An expected audio file is missing. Recovery files are kept."), raw);
+            args += input.Length >= channels * sizeof(float)
+                ? $"-f f32le -ar 48000 -ac {channels} -i \"{raw}\" "
+                : $"-f lavfi -i anullsrc=r=48000:cl={(channels == 2 ? "stereo" : "mono")}:d={audioLength} ";
+            graph += $"[{i + 1}:a]atrim=duration={audioLength},apad=whole_dur={audioLength},volume={volumes[i]}/100[a{i}];";
         }
         if (volumes.Length == 2)
-            args += ClipAudio.CaptureMix(graph) + "-shortest ";
+            args += ClipAudio.CaptureMix(graph);
         else if (volumes.Length > 0)
-            args += "-filter_complex \"" + graph + "[a0]anull" + "\" -c:a aac -b:a 192k -shortest ";
+            args += "-filter_complex \"" + graph + "[a0]anull" + "\" -c:a aac -b:a 192k ";
         try
         {
-            using var mux = Run(args + $"-map 0:v -c:v copy -abort_on empty_output_stream \"{tmp}\"", false);
-            var error = await mux.StandardError.ReadToEndAsync();
-            await mux.WaitForExitAsync();
-            if (mux.ExitCode != 0 || new FileInfo(tmp).Length == 0)
-                throw new IOException(error);
+            using var mux = Run(MediaJob.Progress + args + $"-map 0:v -c:v copy -abort_on empty_output_stream \"{tmp}\"", true);
+            await MediaJob.Complete(mux, duration, progress: progress);
+            if (new FileInfo(tmp).Length == 0)
+                throw new IOException(Local("FFmpeg no produjo un archivo válido.", "FFmpeg did not produce a valid file."));
+            await MediaJob.VerifyVideoEnd(tmp, duration);
             File.Move(tmp, output);
         }
         finally { try { File.Delete(tmp); } catch { } }
@@ -83,7 +87,7 @@ partial class Recorder
             MediaSpace.EncodedBytes(p, 15) * 2 + MediaSpace.AudioWorkBytes(p, 15);
         return MediaSpace.Fits(MediaSpace.Available(movieDir), reserve);
     }
-    public async Task<string> Finish()
+    public async Task<string> Finish(IProgress<int>? progress = null)
     {
         if (movieDir == null)
             throw new InvalidOperationException();
@@ -94,22 +98,22 @@ partial class Recorder
             {
                 try
                 {
-                    await proc.StandardInput.WriteLineAsync("q");
-                    await proc.StandardInput.FlushAsync();
-                }
-                catch (IOException) { }
-                try
-                {
+                    await proc.StandardInput.WriteLineAsync("q").WaitAsync(TimeSpan.FromSeconds(2));
+                    await proc.StandardInput.FlushAsync().WaitAsync(TimeSpan.FromSeconds(2));
                     await proc.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));
                 }
-                catch (TimeoutException) { proc.Kill(); await proc.WaitForExitAsync(); }
+                catch (Exception ex) when (ex is TimeoutException or IOException)
+                {
+                    if (!proc.HasExited) proc.Kill();
+                    await proc.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                }
             }
-            string err = await movieErrors!;
+            string err = await movieErrors!.WaitAsync(TimeSpan.FromSeconds(5));
             if (!File.Exists(video) || new FileInfo(video).Length == 0)
                 throw new IOException(string.IsNullOrWhiteSpace(err) ? Local("No se recibieron fotogramas.", "No frames received.") : err);
             foreach (var item in audio)
                 item.sound.EndTrack();
-            return await FinalizeMedia(movieDir, p, audio.Select(x => x.volume).ToArray(), true);
+            return await FinalizeMedia(movieDir, p, audio.Select(x => x.volume).ToArray(), true, progress);
         }
         catch (Exception e) { throw new IOException(Local("Revisa ", "Check ") + movieDir + " · " + e.Message, e); }
         finally { Dispose(); }
@@ -233,11 +237,17 @@ public partial class MainWindow
         var r = movie;
         movie = null;
         finishing = true;
+        Tell(Local("Finalizando grabación…", "Finalizing recording…"));
         Update();
         try
         {
-            string path = await r.Finish();
-            Saved(path, MediaKind.Movie);
+            var progress = new Progress<int>(percent =>
+            {
+                if (finishing) Tell(Local($"Finalizando grabación · {percent} %", $"Finalizing recording · {percent}%"));
+            });
+            string path = await Task.Run(() => r.Finish(progress));
+            try { Saved(path, MediaKind.Movie); }
+            catch (Exception ex) { Log.Write("Recording saved", ex); }
             Popup(Alert.MovieSaved, Path.GetFileName(path));
             if (reason != "")
                 Tell(reason + Local(" Se guardó la parte disponible.", " Available footage saved."));

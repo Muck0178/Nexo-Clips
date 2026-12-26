@@ -22,9 +22,7 @@ public partial class MainWindow
         if (fast && (retime || height != 0 || volume != 100 || microphone is not (null or 100)))
             throw new ArgumentException(Local("Los cambios requieren exportar en calidad alta.", "These edits require a high quality export."));
         var duration = plan.Sum(span => span.Duration);
-        var rawDuration = await DeliveryCopy.Tool("ffprobe.exe", token, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", source.FullName);
-        double length = double.TryParse(rawDuration.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed)
-            ? Math.Max(end / 1000d, parsed) : end / 1000d;
+        double length = Math.Max(end / 1000d, await MediaJob.Duration(source.FullName, token));
         long proportional = (long)Math.Ceiling(source.Length / length * Math.Min(length, (end - start) / 1000d + 1));
         var estimate = fast ? proportional : Math.Max((long)(proportional * Math.Max(1, duration / (end - start))), (long)(duration * (height >= 2160 ? 6500 : height >= 1440 ? 4300 : 2800)));
         MediaSpace.Require(source.DirectoryName!, estimate);
@@ -37,6 +35,7 @@ public partial class MainWindow
             CreateNoWindow = true,
             UseShellExecute = false,
             RedirectStandardError = true,
+            RedirectStandardOutput = true,
             ArgumentList = { "-nostdin", "-v", "error", "-ss", Seconds(start), "-i", source.FullName }
         };
         void Add(params string[] args) { foreach (var arg in args) options.ArgumentList.Add(arg); }
@@ -48,7 +47,9 @@ public partial class MainWindow
         }
         else
         {
-            var tracks = await ClipAudio.Inspect(source.FullName, token);
+            using var probe = CancellationTokenSource.CreateLinkedTokenSource(token);
+            probe.CancelAfter(TimeSpan.FromSeconds(30));
+            var tracks = await ClipAudio.Inspect(source.FullName, probe.Token).WaitAsync(probe.Token);
             bool addAudio = tracks.Count > 0 && (volume > 0 || microphone > 0);
             var graph = new List<string>();
             if (addAudio && tracks.HasIsolatedTracks && (microphone is int || !tracks.HasDefaultMix))
@@ -95,19 +96,16 @@ public partial class MainWindow
             Add("-c:v", cpu ? "libx264" : "h264_nvenc", "-threads", "4", "-preset", cpu ? "veryfast" : "p4",
                 cpu ? "-crf" : "-cq", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart");
         }
-        options.ArgumentList.Add(temp);
+        Add("-progress", "pipe:1", "-stats_period", "1", "-abort_on", "empty_output", temp);
         try
         {
             token.ThrowIfCancellationRequested();
             using var task = Process.Start(options)!;
-            using var registration = token.Register(() => { try { task.Kill(); } catch { } });
-            var errors = await task.StandardError.ReadToEndAsync();
-            await task.WaitForExitAsync();
-            token.ThrowIfCancellationRequested();
-            if (task.ExitCode != 0 && !fast && !cpu)
+            try { await MediaJob.Complete(task, duration / 1000, cancel: token, deadlineFactor: fast ? 1 : 4); }
+            catch (IOException) when (!fast && !cpu)
+            {
                 return await ExportCut(source, start, end, volume, token, false, true, microphone, speed, height);
-            if (task.ExitCode != 0)
-                throw new IOException(errors);
+            }
             File.Move(temp, result);
             if (!fast)
             {

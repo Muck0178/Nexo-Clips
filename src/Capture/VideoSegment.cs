@@ -55,14 +55,14 @@ internal sealed class VideoSegment
 
     internal readonly record struct Snapshot(byte[][] Blocks, int Size, int Frames)
     {
-        internal async Task WriteTo(Stream destination)
+        internal async Task WriteTo(Stream destination, System.Threading.CancellationToken token = default)
         {
             int left = Size;
             foreach (var block in Blocks)
             {
                 if (left <= 0) break;
                 int count = Math.Min(left, BlockSize);
-                await destination.WriteAsync(block.AsMemory(0, count));
+                await destination.WriteAsync(block.AsMemory(0, count), token);
                 left -= count;
             }
         }

@@ -19,9 +19,21 @@ public partial class MainWindow
                 continue;
             if (reply == MessageBoxResult.Yes)
             {
-                var p = File.Exists(profile) ? System.Text.Json.JsonSerializer.Deserialize<Profile>(File.ReadAllText(profile))! : new Profile { Desktop = 0 };
-                var path = await Recorder.FinalizeMedia(dir.FullName, p, new[] { p.Desktop, p.Mic }.Where(x => x > 0).ToArray());
-                Tell(Local("Recuperada · ", "Recovered · ") + path);
+                try
+                {
+                    var p = File.Exists(profile) ? System.Text.Json.JsonSerializer.Deserialize<Profile>(await File.ReadAllTextAsync(profile)) : null;
+                    p ??= new Profile { Desktop = 0 };
+                    var progress = new Progress<int>(percent => Tell(Local($"Recuperando grabación · {percent} %", $"Recovering recording · {percent}%")));
+                    var path = await Task.Run(() => Recorder.FinalizeMedia(dir.FullName, p, new[] { p.Desktop, p.Mic }.Where(x => x > 0).ToArray(), progress: progress));
+                    Tell(Local("Recuperada · ", "Recovered · ") + path);
+                }
+                catch (Exception ex)
+                {
+                    Log.Write("Recovery", ex);
+                    Tell(Local("No se pudo recuperar. Se conservan los archivos en ", "Recovery failed. Files are kept in ") + dir.FullName);
+                    Popup(Alert.Failure, Notice.Text);
+                    continue;
+                }
             }
             Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(dir.FullName, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
         }

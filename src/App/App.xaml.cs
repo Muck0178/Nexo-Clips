@@ -19,6 +19,17 @@ public partial class App : Application
 
 
 #if QA
+  var longMedia = Array.IndexOf(e.Args, "--long-media-test");
+  if (longMedia >= 0)
+  {
+      if (longMedia + 1 >= e.Args.Length) { Shutdown(2); return; }
+      ShutdownMode = ShutdownMode.OnExplicitShutdown;
+      var output = Directory.CreateDirectory(Path.GetFullPath(e.Args[longMedia + 1])).FullName;
+      Config.Root = Path.Combine(output, "settings");
+      try { await LongMediaTests.Run(output); Shutdown(0); }
+      catch (Exception ex) { File.AppendAllText(Path.Combine(output, "long-media.txt"), ex.ToString()); Shutdown(1); }
+      return;
+  }
   var saveBenchmark = Array.IndexOf(e.Args, "--save-benchmark");
   if (saveBenchmark >= 0)
   {
