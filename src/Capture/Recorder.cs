@@ -60,6 +60,8 @@ public class Config
     public bool Compact { get; set; }
     public bool HoverPreview { get; set; } = true;
     public bool OverlayEnabled { get; set; } = true;
+    public int OverlayOpacity { get; set; } = 92;
+    public bool DiscordRichPresence { get; set; } = true;
     public bool CopyScreenshots { get; set; } = true;
     public string MarkerKey { get; set; } = "Ctrl + Shift + F10";
     public string OverlayKey { get; set; } = "Ctrl + Shift + O";
@@ -447,6 +449,9 @@ partial class Recorder : IDisposable
 #endif
     VideoSegment current = new();
     int frames, total, complete;
+    readonly TaskCompletionSource<bool> firstFrame = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    bool frameReady;
+    internal Task<bool> FirstFrame => firstFrame.Task;
     long last;
     public bool CanPlayTone
     {
@@ -593,6 +598,7 @@ partial class Recorder : IDisposable
                 Error = msg.Length > 0 ? msg : Local("FFmpeg terminó inesperadamente.", "FFmpeg stopped unexpectedly.");
         }
         catch (Exception ex) { if (!stopping) Error = ex.Message; }
+        finally { firstFrame.TrySetResult(false); }
     }
     // Keep the transport stream tables with the first independently decodable frame.
     readonly MemoryStream tables = new();
@@ -637,6 +643,11 @@ partial class Recorder : IDisposable
             }
             complete = (int)current.Length;
             frames++;
+            if (!frameReady && (total > 0 || complete > 0))
+            {
+                frameReady = true;
+                firstFrame.TrySetResult(true);
+            }
             last = Clock.Now;
         }
         if (tables.Length != 0)
@@ -730,6 +741,7 @@ partial class Recorder : IDisposable
     public void Dispose()
     {
         stopping = true;
+        firstFrame.TrySetResult(false);
         try
         {
             if (!proc.HasExited)

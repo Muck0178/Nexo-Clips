@@ -40,11 +40,28 @@ public partial class MainWindow {
   cfg.Notify=true;cfg.ToastSeconds=1;
   Popup(Alert.Preview,"Prueba 1",display);Popup(Alert.Preview,"Prueba 2",display);Popup(Alert.Preview,"Prueba 2",display);
   Popup(Alert.Failure,"Prueba de prioridad",display);
-  if(toast.Queued!=2)throw new Exception("Merge");
-  await Task.Delay(1200);
-  if(toast.CurrentKind!=Alert.Failure)throw new Exception("Priority");
-  await Task.Delay(2200);
+  if(toast.Queued!=1 || toast.CurrentKind!=Alert.Failure)throw new Exception("Error did not replace a low-priority notice");
+  Popup(Alert.Active,"Captura",display);
+  Popup(Alert.Off,"Detenido",display);
+  if(toast.Queued!=2 || toast.CurrentKind!=Alert.Failure)throw new Exception("Stale replay event or error priority");
+  await Task.Delay(3250);
+  if (toast.IsVisible) throw new Exception("Notification queue did not empty");
   checks.Add($"Queue={!toast.IsVisible}");
+  var source = new Profile { Codec = "CPU H.264", Desktop = 0, Mic = 0, Seconds = 2 };
+  rec = new Recorder(source, true);
+  running = source;
+  armed = true;
+  var firstFrame = rec.FirstFrame;
+  var ready = CaptureReady(rec);
+  if (!await firstFrame.WaitAsync(TimeSpan.FromSeconds(4))) throw new Exception("Synthetic capture never produced a complete frame");
+  var first = Stopwatch.StartNew();
+  await ready.WaitAsync(TimeSpan.FromSeconds(2));
+  if (capture.State != CaptureState.Active || toast.CurrentKind != Alert.Active)
+   throw new Exception("First frame did not announce capture readiness with the 500 ms timer stopped");
+  checks.Add($"First complete frame to ready notice with periodic tick stopped: {first.ElapsedMilliseconds} ms");
+  armed = false;
+  Stop();
+  toast.Clear();
   await CheckClipSaveFeedback(folder,display,checks);
   var indicator=new ClipToast();
   foreach(var style in new[]{"Discreto","Normal","Completo"}){

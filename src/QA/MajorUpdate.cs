@@ -32,11 +32,11 @@ public partial class MainWindow
         VisualSnapshot((FrameworkElement)Content, Path.Combine(dir,"appearance.png"));
         settingsTab = 6;
         ShowPage(5);
-        var enable = Find<ComboBox>(Body).Single();
+        var enable = Find<ComboBox>(Body).First();
         enable.SelectedIndex = 1;
         ToggleOverlay();
         if (gameOverlay != null || shortcuts.ContainsKey(5) || !shortcuts.ContainsKey(6)) throw new Exception("Disabled overlay");
-        Find<ComboBox>(Body).Single().SelectedIndex = 0;
+        Find<ComboBox>(Body).First().SelectedIndex = 0;
         var bind = BindButton(5);
         Click(bind);
         ApplyChord(0x7A, ModifierKeys.Control | ModifierKeys.Shift);
@@ -84,7 +84,7 @@ public partial class MainWindow
             Trigger(6);
             ToggleOverlay();
             await Task.Delay(550);
-            Click(Find<Button>(gameOverlay!).Single(b => (b.Content as string)?.StartsWith("Add marker") == true));
+            Click(Find<Button>(gameOverlay!).Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Add marker"));
             await Task.Delay(800);
             await EndMovieAsync();
             var recorded = new DirectoryInfo(dir).GetFiles("*MarkerTest*.mp4").Single();

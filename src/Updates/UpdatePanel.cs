@@ -198,8 +198,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Una mezcla predeterminada permite oír el PC y el micrófono al reproducir o compartir. Las pistas aisladas se conservan.\n• Silencia o reactiva el micrófono durante la captura.\n• Edita secciones a distintas velocidades y elige la calidad al exportar.\n• Nexo comprueba el espacio antes de guardar y durante grabaciones largas.",
-                "• The default mix plays PC and microphone audio when you play or share a file. Separate tracks remain available.\n• Mute or unmute the microphone during capture.\n• Edit sections at different speeds and choose the export quality.\n• Nexo checks free space before saving and during long recordings.");
+                "• Barra lateral adaptable, estudio reorganizado y controles de captura globales.\n• Menú en juego con fondo ajustable y avisos que muestran antes los cambios importantes.\n• Secciones de velocidad identificadas en la línea de tiempo.\n• Discord puede mostrar un estado genérico de captura. Puedes desactivarlo en la página Discord.",
+                "• Adaptive sidebar, redesigned studio and capture controls available across pages.\n• In-game menu with adjustable background and quicker feedback for important changes.\n• Speed sections marked on the timeline.\n• Discord can show a generic capture status. You can switch it off on the Discord page.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

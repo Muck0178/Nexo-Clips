@@ -46,7 +46,6 @@ public partial class MainWindow
         Resources["AccentBrush"] = ColorOf(accent);
         themeColors["#634718"] = themeColors["#503C1B"] = themeColors["#63502D"] = tint;
         Resources["ButtonInset"] = cfg.Compact ? new Thickness(10, 5, 10, 5) : new Thickness(13, 8, 13, 8);
-        Resources["HeaderHeight"] = cfg.Compact ? 46d : 57d;
         Resources["TransportInset"] = new Thickness(20, cfg.Compact ? 7 : 15, 20, cfg.Compact ? 7 : 15);
         hud?.Close();
         hud = null;

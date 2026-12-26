@@ -278,7 +278,19 @@ public partial class MainWindow
                 System.Windows.Automation.AutomationProperties.SetName(b, f.Name);
                 b.Margin = new(0, 0, 6, 0);
                 b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-                var row = Pair(b, RemoveButton(f, true));
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                if (Category(f) != "Fotos")
+                {
+                    var edit = Btn("", () => PlayClip(f, true));
+                    edit.Content = Glyph("\uE70F", 14);
+                    edit.Padding = new(7);
+                    edit.Margin = new(0, 0, 4, 0);
+                    edit.ToolTip = Local("Editar video", "Edit video");
+                    System.Windows.Automation.AutomationProperties.SetName(edit, (string)edit.ToolTip);
+                    actions.Children.Add(edit);
+                }
+                actions.Children.Add(RemoveButton(f, true));
+                var row = Pair(b, actions);
                 row.Margin = new(0, 0, 0, 6);
                 list.Children.Add(row);
             }
@@ -348,7 +360,22 @@ public partial class MainWindow
     {
         var c = Card();
         var favorites = Btn(Local("Favoritos", "Favorites"), () => { favoritesOnly = !favoritesOnly; libraryPage = 0; ShowPage(4); }, favoritesOnly);
-        Row(c, Strings.Texto86, Line(favorites, Choice(new[] { "Todos", "Clips", "Grabaciones", "Fotos" }, filter, v => { filter = v; libraryPage = 0; ShowPage(4); }, 130), Btn(Strings.Texto87, () => ShowPage(4)), Btn(Strings.Texto68, () => Open(Directory.CreateDirectory(cfg.Folder).FullName), true)), cfg.Folder);
+        var categories = Choice(new[] { "Todos", "Clips", "Grabaciones", "Fotos" }, filter, v => { filter = v; libraryPage = 0; ShowPage(4); }, 130);
+        System.Windows.Automation.AutomationProperties.SetName(categories, Local("Tipo de captura", "Capture type"));
+        var toolbar = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        foreach (FrameworkElement item in new FrameworkElement[] { categories, favorites,
+            Btn(Strings.Texto87, () => ShowPage(4)), Btn(Strings.Texto68, () => Open(Directory.CreateDirectory(cfg.Folder).FullName)) })
+        {
+            item.Margin = new(0, 0, 7, 4);
+            toolbar.Children.Add(item);
+        }
+        c.Children.Add(toolbar);
+        var location = T(cfg.Folder, 12, dim);
+        location.TextWrapping = TextWrapping.NoWrap;
+        location.TextTrimming = TextTrimming.CharacterEllipsis;
+        location.ToolTip = cfg.Folder;
+        location.Margin = new(0, 3, 0, 3);
+        c.Children.Add(location);
         try
         {
             var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -511,8 +538,8 @@ public partial class MainWindow
             foreach (var f in files)
             {
                 var card = new StackPanel();
-                var frame = new Grid { Background = Brushes.Black, ClipToBounds = true };
-                frame.SizeChanged += (_, _) => frame.Height = frame.ActualWidth * 9 / 16;
+                var frame = new Grid { Background = ColorOf("#151617"), ClipToBounds = true };
+                frame.SizeChanged += (_, e) => { if (e.WidthChanged) frame.Height = frame.ActualWidth * 9 / 16; };
                 var image = new Image { Stretch = Stretch.UniformToFill };
                 TextBlock? length = null;
                 frame.Children.Add(image);
@@ -525,7 +552,9 @@ public partial class MainWindow
                 caption.Margin = new(5, 9, 40, 4);
                 card.Children.Add(caption);
                 var weight = f.Length < 104858 ? $"{Math.Max(1, f.Length / 1024)} KB" : $"{f.Length / 1048576.0:N1} MB";
-                var info = Mono($"{f.LastWriteTime:dd/MM HH:mm}   ·   {weight}   ·   {f.Extension[1..].ToUpper()}", 12, dim);
+                var info = T($"{DisplayOption(Category(f))}   ·   {f.LastWriteTime:dd/MM HH:mm}   ·   {weight}", 12, dim);
+                info.TextWrapping = TextWrapping.NoWrap;
+                info.TextTrimming = TextTrimming.CharacterEllipsis;
                 info.Margin = new(5, 0, 40, 5);
                 card.Children.Add(info);
                 int index = tiles.Count;
@@ -538,10 +567,11 @@ public partial class MainWindow
                     ? files.Where(item => selected.Contains(item.FullName)) : new[] { f });
                 button.Content = card;
                 button.ToolTip = f.Name;
-                button.Padding = new(8);
+                button.Padding = new(6);
                 button.Margin = new(0, 0, 10, 12);
                 button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 button.Background = ColorOf("#232527");
+                button.BorderBrush = ColorOf("#383A3C");
                 var tile = new Grid();
                 tile.Children.Add(button);
                 var rename = Btn("", () => RenameFromLibrary(f));

@@ -16,6 +16,24 @@ public partial class MainWindow
     readonly List<string> uploading = new();
     int pending;
     string delivery = "";
+    DiscordPresence? presence;
+
+    void UpdatePresence()
+    {
+#if !QA
+        bool replay = rec != null && capture.State == CaptureState.Active;
+        bool recording = movie != null;
+        var state = !cfg.DiscordRichPresence ? PresenceState.None : (replay, recording) switch
+        {
+            (true, true) => PresenceState.ReplayAndRecording,
+            (true, false) => PresenceState.Replay,
+            (false, true) => PresenceState.Recording,
+            _ => PresenceState.None
+        };
+        if (state != PresenceState.None) presence ??= new();
+        presence?.Set(state);
+#endif
+    }
     void Saved(string path, MediaKind kind)
     {
         if (cfg.LimitGB > 0)
@@ -60,6 +78,12 @@ public partial class MainWindow
     }
     void DiscordPanel()
     {
+        var presenceCard = Card();
+        presenceCard.Children.Add(T(Local("Presencia enriquecida", "Rich Presence"), 17, "White", true));
+        Row(presenceCard, Local("Mostrar actividad", "Show activity"),
+            Flag(cfg.DiscordRichPresence, enabled => { cfg.DiscordRichPresence = enabled; UpdatePresence(); Commit(); }),
+            Local("Discord muestra solo si los clips o la grabación están activos. No se comparten juegos, nombres de archivos ni capturas.",
+                "Discord shows only whether replay or recording is active. Games, file names and captures are kept private."));
         var c = Card();
         c.Children.Add(T(Strings.Texto95, 17, "White", true));
         c.Children.Add(T(Strings.Texto96, 13, dim));

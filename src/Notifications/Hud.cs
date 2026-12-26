@@ -34,7 +34,7 @@ sealed class CaptureBadge : Border
         mode.Margin = new(5, 0, 1, 0);
         tag.Children.Add(symbol);
         tag.Children.Add(mode);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Height = 30 };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Height = 28 };
         tagBox.Child = tag;
         row.Children.Add(tagBox);
         row.Children.Add(clock);
@@ -70,6 +70,8 @@ sealed partial class ClipToast
     (bool recording, string style, string source, string corner) lastMode;
     (string style, int size, string source, bool recording, string? replay) layout;
     long changed;
+    (string clock, string? replay, double dpi) measure;
+    (int x, int y, int w, int h)? position;
     public void RenderHud(Config cfg, Screen screen, bool recording, string elapsed, string source, string? replayTime = null, string replaySource = "", double inset = 0)
     {
         long now = Environment.TickCount64;
@@ -80,7 +82,8 @@ sealed partial class ClipToast
             lastMode = state;
         }
         var next = (cfg.Hud, cfg.HudSize, source, recording, replayTime == null ? null : replaySource);
-        if (badge == null || layout != next)
+        bool rebuild = badge == null || layout != next;
+        if (rebuild)
         {
             layout = next;
             shell.Background = Brushes.Transparent;
@@ -90,25 +93,35 @@ sealed partial class ClipToast
             badges.Children.Add(replay = new CaptureBadge { Margin = new(0, 0, 8, 0) });
             badges.Children.Add(badge = new CaptureBadge());
         }
-        badge.Display(cfg, recording, elapsed, source, cfg.Blink && (now / 500) % 2 == 0);
+        badge!.Display(cfg, recording, elapsed, source, cfg.Blink && (now / 500) % 2 == 0);
         replay!.Visibility = replayTime == null ? Visibility.Collapsed : Visibility.Visible;
         if (replayTime != null) replay.Display(cfg, false, replayTime, replaySource, cfg.Blink && (now / 500) % 2 == 0);
         // Window size is needed before WPF's next layout pass, including on mode switches.
-        var available = new Size(double.PositiveInfinity, double.PositiveInfinity);
-        badge.Measure(available);
-        replay.Measure(available);
-        Width = Math.Ceiling(badge.DesiredSize.Width + replay.DesiredSize.Width);
-        Height = Math.Ceiling(Math.Max(badge.DesiredSize.Height, replay.DesiredSize.Height));
         Opacity = Math.Clamp(cfg.HudOpacity / 100d, .3, 1) * (cfg.DimHud && now - changed > 10000 ? .45 : 1);
         if (handle == 0) new WindowInteropHelper(this).EnsureHandle();
         var area = screen.WorkingArea;
         double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var content = (cfg.Hud == "Discreto" ? "" : elapsed, cfg.Hud == "Discreto" ? null : replayTime, scale);
+        if (rebuild || measure != content)
+        {
+            measure = content;
+            var available = new Size(double.PositiveInfinity, double.PositiveInfinity);
+            badge.Measure(available);
+            replay.Measure(available);
+            Width = Math.Ceiling(badge.DesiredSize.Width + replay.DesiredSize.Width);
+            Height = Math.Ceiling(Math.Max(badge.DesiredSize.Height, replay.DesiredSize.Height));
+        }
         int w = (int)Math.Ceiling(Width * scale), h = (int)Math.Ceiling(Height * scale), gap = (int)(18 * scale);
         int x = cfg.HudCorner.EndsWith("derecha") ? area.Right - w - gap : area.Left + gap;
         int y = cfg.HudCorner.StartsWith("Abajo") ? area.Bottom - h - gap : area.Top + gap;
         if (inset > 0) y += (cfg.HudCorner.StartsWith("Abajo") ? -1 : 1) * (int)Math.Ceiling((inset + 12) * scale);
-        if (!IsVisible) Show();
-        SetWindowPos(handle, -1, x, y, w, h, 0x10);
+        bool opening = !IsVisible;
+        if (opening) Show();
+        if (opening || position != (x, y, w, h))
+        {
+            position = (x, y, w, h);
+            SetWindowPos(handle, -1, x, y, w, h, 0x10);
+        }
     }
 }
 

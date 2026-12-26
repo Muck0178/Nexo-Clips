@@ -7,7 +7,7 @@ namespace NexoClips;
 
 public partial class MainWindow
 {
-    (FrameworkElement control, Action reset) BuildSpeedEditor(List<SpeedSection> sections, Func<long> length, Func<long> playhead)
+    (FrameworkElement control, Action reset, Action<int> focus) BuildSpeedEditor(List<SpeedSection> sections, Func<long> length, Func<long> playhead, Action changed)
     {
         var fields = new StackPanel { Margin = new(0, 5, 0, 0) };
         fields.Children.Add(T(Local("Los tramos sin marcar se reproducen a velocidad normal.", "Unmarked portions play at normal speed."), 12, dim));
@@ -32,6 +32,7 @@ public partial class MainWindow
             if (list.SelectedIndex <= 0) return;
             sections.RemoveAt(list.SelectedIndex - 1);
             Rebuild(0);
+            changed();
         });
         void Rebuild(int index)
         {
@@ -82,6 +83,7 @@ public partial class MainWindow
             sections.Add(next);
             sections.Sort((a, b) => a.Start.CompareTo(b.Start));
             Rebuild(sections.IndexOf(next) + 1);
+            changed();
         }, true);
         var buttons = new WrapPanel();
         foreach (var group in new[]
@@ -102,6 +104,7 @@ public partial class MainWindow
             Foreground = Foreground, Margin = new(0, 6, 0, 2), Content = fields
         };
         editor.Expanded += (_, _) => { if (list.SelectedIndex == 0) Rebuild(0); };
-        return (editor, () => { sections.Clear(); Rebuild(0); });
+        return (editor, () => { sections.Clear(); Rebuild(0); changed(); },
+            index => { editor.IsExpanded = true; list.SelectedIndex = index + 1; });
     }
 }

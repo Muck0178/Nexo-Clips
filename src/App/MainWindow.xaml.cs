@@ -105,18 +105,25 @@ public partial class MainWindow : Window
     StackPanel Card()
     {
         var s = new StackPanel();
-        Body.Children.Add(new Border { CornerRadius = new(3), BorderThickness = new(1), BorderBrush = ColorOf("#383A3D"), Background = ColorOf("#202123"), Padding = new(17, cfg.Compact ? 4 : 10, 17, cfg.Compact ? 4 : 10), Margin = new(0, 0, 0, cfg.Compact ? 7 : 14), Child = s });
+        Body.Children.Add(new Border { CornerRadius = new(6), BorderThickness = new(1), BorderBrush = ColorOf("#383A3D"), Background = ColorOf("#202123"), Padding = new(16, cfg.Compact ? 7 : 12, 16, cfg.Compact ? 7 : 12), Margin = new(0, 0, 0, cfg.Compact ? 8 : 13), Child = s });
         return s;
     }
     static void Row(StackPanel s, string label, FrameworkElement control, string hint = "")
     {
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 12, 0) };
-        stack.Children.Add(T(label, 13, "#EFEFEF", true));
+        stack.Children.Add(T(label, 14, "#EFEFEF", true));
         if (hint != "")
-            stack.Children.Add(hint.Contains(@":\") ? Mono(hint, 12, dim) : T(hint, 12, dim));
+        {
+            var detail = hint.Contains(@":\") ? Mono(hint, 12, dim) : T(hint, 12, dim);
+            detail.Margin = new(0, 3, 0, 0);
+            stack.Children.Add(detail);
+        }
         var r = Pair(stack, control);
-        r.Margin = new(0, 5, 0, 5);
-        s.Children.Add(r);
+        s.Children.Add(new Border
+        {
+            BorderBrush = ColorOf("#383A3C"), BorderThickness = s.Children.Count == 0 ? new(0) : new(0, 1, 0, 0),
+            Padding = new(0, 7, 0, 7), Child = r
+        });
     }
     static ComboBox Choice<TValue>(IEnumerable<TValue> values, TValue value, Action<TValue> set, double width = 188, bool translate = true)
     {
@@ -133,6 +140,7 @@ public partial class MainWindow : Window
         UiLanguage.Spanish = cfg.Language == "es";
         lastAction = Local("Sin atajos recibidos en esta sesión", "No shortcuts received this session");
         InitializeComponent();
+        Workspace.SizeChanged += (_, e) => { if (e.WidthChanged) ResizeNavigation(e.NewSize.Width); };
         ApplyAppearance();
         Scroll.ScrollChanged += (_, _) => loadVisibleTiles?.Invoke();
         Activated += (_, _) => SyncPreview();
@@ -212,7 +220,7 @@ public partial class MainWindow : Window
             }
             CancelUploads();
         };
-        Closed += (_, _) => { CloseOverlay(false); StopPreview(); updates.Cancel(); timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); DisposeEngine(); Stop(); tray.Dispose(); Unbind(); };
+        Closed += (_, _) => { presence?.Dispose(); presence = null; CloseOverlay(false); StopPreview(); updates.Cancel(); timer.Stop(); hud?.Close(); toast?.Close(); ClosePlayer(); DisposeEngine(); Stop(); tray.Dispose(); Unbind(); };
         searchTimer.Tick += (_, _) => ApplySearch();
         timer.Tick += (_, _) => Tick();
         timer.Start();
@@ -441,6 +449,7 @@ public partial class MainWindow : Window
         StopPreview();
         pendingActive = false;
         capture.Stop();
+        UpdatePresence();
         tracked = 0;
         processId = 0;
     }
@@ -480,11 +489,31 @@ public partial class MainWindow : Window
             captureScreen = tracked != 0 ? Forms.Screen.FromHandle(tracked) : Forms.Screen.AllScreens.ElementAtOrDefault(target.Monitor);
             pendingActive = true;
             capture.Start(target, tracked, processId, Tones, microphoneMuted);
+            _ = CaptureReady(rec!);
             started = Environment.TickCount64;
             Tell(tracked == 0 ? Local("Capturando el monitor ", "Capturing monitor ") + (target.Monitor + 1) : Local("Capturando solo ", "Capturing only ") + target.Exe + Local(".exe · Puedes cambiar de ventana.", ".exe · You can switch windows."));
             Update();
         }
         catch (Exception ex) { Log.Write("MainWindow.xaml.cs", ex); Fail(ex.Message); }
+    }
+
+    async Task CaptureReady(Recorder recorder)
+    {
+        if (!await recorder.FirstFrame.ConfigureAwait(false) || Dispatcher.HasShutdownStarted) return;
+        await Dispatcher.InvokeAsync(() =>
+        {
+            if (rec != recorder || !pendingActive || running is not { } profile) return;
+            if (retries > 0)
+                Status(Local("Captura recuperada · ", "Capture restored · ") + (alternate ? "Windows Graphics Capture" : "DXGI"));
+            pendingActive = false;
+            if (Environment.TickCount64 >= detectedUntil)
+            {
+                string source = tracked != 0 ? profile.Name : "Monitor " + (profile.Monitor + 1);
+                Popup(Alert.Active, (Spanish ? $"{source}  ·  {profile.Seconds} s  ·  Guardar con {Shortcut(cfg.SaveKey)}" : $"{source}  ·  {profile.Seconds} s  ·  Save with {Shortcut(cfg.SaveKey)}"));
+            }
+            RefreshHud();
+            Update();
+        }, DispatcherPriority.Input);
     }
 
     void Waiting()
@@ -587,16 +616,6 @@ public partial class MainWindow : Window
             Sync();
             if (rec == null && armed)
                 Waiting();
-            else if (pendingActive && rec != null && rec.Duration > 0)
-            {
-                if (retries > 0)
-                    Status(Local("Captura recuperada · ", "Capture restored · ") + (alternate ? "Windows Graphics Capture" : "DXGI"));
-                waiting = false;
-                pendingActive = false;
-                string source = tracked != 0 ? running!.Name : "Monitor " + (running!.Monitor + 1);
-                if (Environment.TickCount64 >= detectedUntil)
-                    Popup(Alert.Active, (Spanish ? $"{source}  ·  {running.Seconds} s  ·  Guardar con {Shortcut(cfg.SaveKey)}" : $"{source}  ·  {running.Seconds} s  ·  Save with {Shortcut(cfg.SaveKey)}"));
-            }
         }
         // Replay has no running counter. Redraw only on transitions or a new recording second.
         if (IsVisible && WindowState != WindowState.Minimized &&
@@ -621,7 +640,6 @@ public partial class MainWindow : Window
         var name = running!.Name;
         int delay = running.Delay;
         busy = true;
-        Update();
         string path;
         try
         {
@@ -634,12 +652,14 @@ public partial class MainWindow : Window
             {
                 var profile = running with { };
                 var destination = cfg.Folder;
-                await Task.Run(() =>
+                var check = Task.Run(() =>
                 {
                     var length = Math.Min((seconds ?? profile.Seconds), r.Duration + delay);
                     MediaSpace.Require(destination, MediaSpace.EncodedBytes(profile, length),
                         Path.GetTempPath(), MediaSpace.AudioWorkBytes(profile, length));
                 });
+                Update();
+                await check;
                 await Task.Delay(delay * 1000);
             }
             if (rec != r)
@@ -651,7 +671,9 @@ public partial class MainWindow : Window
             Tell(Strings.Texto14);
             if (delay > 0) Popup(Alert.Saving, name, display, clipSave: true);
             var folder = cfg.Folder;
-            path = await Task.Run(() => r.Save(folder, seconds));
+            var writing = Task.Run(() => r.Save(folder, seconds));
+            if (delay == 0) Update();
+            path = await writing;
             Popup(Alert.Saved, $"{Math.Max(1, Math.Round(r.SavedSeconds))} s  ·  {name}  ·  {new FileInfo(path).Length / 1048576d:N1} MB", display, clipSave: true);
         }
         catch (Exception e) { Tell(Strings.Texto15 + e.Message); Popup(Alert.Failure, Notice.Text, display, clipSave: true); return; }

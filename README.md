@@ -4,13 +4,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.5.5-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.5.5/NexoClips-Setup-1.5.5-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.6.0-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.6.0/NexoClips-Setup-1.6.0-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.5.5-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.6.0-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.5.5](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.5.5)
+[What's new in 1.6.0](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.6.0)
 
 ## Watch the trailer
 
@@ -69,9 +69,13 @@ The highlighted control follows the capture state. Enable clips to start bufferi
 
 Use **Settings → Overlay** to try the menu, change the shortcut or disable it. Use windowed or borderless mode. Exclusive fullscreen games may hide the panel. Nexo uses a separate Windows window and requests exclusion from screen capture where supported. Check your capture setup before sharing sensitive material.
 
+**Background opacity** adjusts the overlay surface while its controls stay fully opaque. Capture actions stay in place as the highlighted action changes.
+
 ## Appearance and previews
 
 In **Settings → Appearance**, choose Graphite, OLED or Slate, pick one of six accent colors, or turn on compact spacing. The accent also applies to the HUD, editor and notifications. **Reset appearance** restores the original colors and spacing.
+
+The sidebar uses icons with tooltips on narrow windows and when compact layout is selected.
 
 Hover over a clip or recording in **Library** to play up to six seconds silently. Moving off the tile restores the thumbnail. Only one hover preview runs at a time. Switch off **Hover previews** in Appearance to keep static thumbnails. The live Studio preview has its own toggle.
 
@@ -109,6 +113,8 @@ Preferences and logs are in `%LOCALAPPDATA%\NexoClips`.
 
 Discord uploads are optional. No webhook is preconfigured. Keep the URL private. Upload individual files from the player or enable specific categories under **Discord**. Check the screen and audio sources first and share only authorized content. Uploads use the Nexo Clips name and logo. A size limit creates a temporary compressed copy and leaves the original intact.
 
+**Discord → Rich Presence** is enabled by default. The Discord desktop client displays a generic status while replay or recording is active. Switch off **Show activity** to clear it. The activity never includes window or game titles, file paths or captures.
+
 ## Report a bug
 
 Open **Report a bug**, choose a category and describe the issue. Steps to reproduce it and a Discord username are optional. Use **Attach photo** for one PNG or JPEG up to 15 MB. Check the thumbnail and remove it if it contains private information. Nexo prepares a smaller JPEG without the original filename or metadata.
@@ -126,7 +132,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.5.5 is required.** Choose **Update and restart** to continue. This release adds a default audio mix, live microphone mute, per-section speed editing, export quality choices and earlier storage checks.
+**1.6.0 is required.** Choose **Update and restart** to continue. It adds the adaptive sidebar, redesigned Studio and overlay, visible speed sections and optional Discord activity.
 
 ## Development
 
@@ -153,7 +159,7 @@ Use the project version for the GitHub tag, installer name and update signature.
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.5.5 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.6.0 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

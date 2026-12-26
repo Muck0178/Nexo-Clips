@@ -72,11 +72,12 @@ public partial class MainWindow
 
             async Task Studio(string filename, int width, bool showSample)
             {
-                Height = 710;
+                int height = width == 980 ? 685 : 710;
+                Height = height;
                 ShowPage(0);
                 Notice.Text = Local("Fuente de prueba sintética", "Synthetic test source");
                 var root = (FrameworkElement)Content;
-                var size = new Size(width, 710);
+                var size = new Size(width, height);
                 root.Measure(size);
                 root.Arrange(new Rect(new Point(), size));
                 if (showSample)
@@ -89,15 +90,17 @@ public partial class MainWindow
                 if (Find<Image>(Body).Count(image => image.Source != null) < (showSample ? 4 : 3))
                     throw new Exception("Studio thumbnails are missing");
                 root.UpdateLayout();
-                var navigation = Nav.Children.OfType<Border>().Last();
-                var navEnd = navigation.TranslatePoint(new Point(navigation.ActualWidth, 0), root).X;
-                var statusStart = State.TranslatePoint(new Point(0, 0), root).X;
-                if (Nav.Children.Count != titles.Length || navEnd + 8 > statusStart)
-                    throw new Exception("Navigation overlaps the capture status");
+                var buttons = Find<Button>(Nav).Concat(Find<Button>(NavSupport)).ToArray();
+                if (buttons.Length != titles.Length || buttons.Any(button => string.IsNullOrEmpty(AutomationProperties.GetName(button))) ||
+                    Sidebar.ActualWidth != (width < 1120 || cfg.Compact ? 64 : 172))
+                    throw new Exception("Sidebar links, accessible names or responsive width changed");
+                if (Transport.ActualWidth > Workspace.ActualWidth - Sidebar.ActualWidth - 30)
+                    throw new Exception("Capture controls extend beyond the workspace");
                 VisualSnapshot(root, Path.Combine(output, filename));
             }
 
-            await Studio("studio-en.png", 1080, true);
+            await Studio("studio-en.png", 1240, true);
+            await Studio("studio-en-narrow.png", 980, true);
 
             async Task Overlay(string filename, string primary, string? state = null)
             {
@@ -105,6 +108,10 @@ public partial class MainWindow
                 try
                 {
                     if (gameOverlay is not { } menu) throw new Exception("Overlay did not open");
+                    if (!menu.AllowsTransparency ||
+                        ((Viewbox)menu.Content).Child is not Border shell ||
+                        ((SolidColorBrush)shell.Background).Color.A is < 230 or > 240)
+                        throw new Exception("Only the overlay shell should have the configured translucent background");
                     for (int i = 0; i < 40 && Find<Image>(menu).Count(image => image.Source != null) < 3; i++)
                         await Task.Delay(100);
                     if (Find<Image>(menu).Count(image => image.Source != null) != 3)

@@ -209,7 +209,7 @@ public partial class MainWindow {
   Log("Startup gate, blocked hotkeys, progress, cancellation, success dialog OK");
   settingsTab=0;
   ShowPage(7);
-  if(SettingsFooter.IsVisible || Nav.Children.Count != 8 || Heading.Text!="Report a bug")throw new Exception("Report navigation");
+  if(SettingsFooter.IsVisible || Nav.Children.Count + NavSupport.Children.Count != titles.Length || Heading.Text!="Report a bug")throw new Exception("Report navigation");
   var fields=Children<TextBox>(Body).ToArray();
   fields[0].Text="Missing audio";fields[1].Text="Play a clip";fields[2].Text="demo";
   ShowPage(5);ShowPage(7);
@@ -328,6 +328,8 @@ public partial class MainWindow {
      Click(Children<Button>(Body).Single(button=>button.Content as string==Strings.Texto117));
      for(int i=0;i<30 && Math.Abs(player.Rate-.5f)>.01f;i++) await Task.Delay(40);
      if(Math.Abs(player.Rate-.5f)>.01f) throw new Exception("VLC preview did not apply section speed");
+     Scroll.ScrollToEnd();
+     UpdateLayout();
      Snapshot("speed-editor");
      Click(Children<Button>(speed).Single(button=>button.Content as string=="Delete"));
      player.SetPause(true);

@@ -32,9 +32,14 @@ public partial class MainWindow
         glyph.Margin = new(0, 0, 8, 0);
         var label = T(title, 13, "White", true);
         var shortcut = Shortcut(BindingFor(id));
-        var key = Mono(CompactShortcut(shortcut), 11, dim);
-        key.Margin = new(0, 3, 0, 0);
-        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { label, key } };
+        var key = Mono(CompactShortcut(shortcut), 10, dim);
+        var keycap = new Border
+        {
+            Child = key, BorderBrush = ColorOf("#383A3C"), BorderThickness = new(1), CornerRadius = new(3),
+            Padding = new(4, 1, 4, 1), Margin = new(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+            Visibility = shortcut.Length == 0 ? Visibility.Collapsed : Visibility.Visible
+        };
+        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { label, keycap } };
         var content = new DockPanel { Children = { glyph, labels } };
         button.Content = content;
         AutomationProperties.SetAcceleratorKey(button, shortcut);
@@ -102,6 +107,7 @@ public partial class MainWindow
     long shownSecond = -1;
     void Update()
     {
+        UpdatePresence();
         shownSecond = movie == null ? -1 : (long)movie.Elapsed.TotalSeconds;
         var p = PreviewProfile() ?? Current;
         State.Text = movie != null || finishing ? MovieStatus() : ReplayStatus();
@@ -129,6 +135,7 @@ public partial class MainWindow
         if (sourceHint != null)
             sourceHint.Text = pinned != null ? Local("Ventana fija manual", "Manually pinned window") : p.Exe != "" ? Current.Exe == "" ? Local("Ventana fija automática", "Automatically pinned window") : Local("Ventana fija", "Pinned window") : cfg.OnlyGames ? Local("Detección automática", "Automatic detection") : Local("Pantalla completa", "Full screen");
         summary.Text = pinned != null ? pinned.Title : p.Exe != "" ? p.Exe + ".exe" : cfg.OnlyGames ? Local("Solo juegos registrados", "Profiled games only") : "Monitor " + (p.Monitor + 1);
+        studioSourceLabel.Text = pinned != null ? pinned.Title : p.Exe != "" ? p.Name : summary.Text;
 
     }
     void ShowPage(int index, bool fromGuide = false)
@@ -145,26 +152,12 @@ public partial class MainWindow
         refreshReport = null;
         page = index;
         SettingsFooter.Visibility = index == 5 ? Visibility.Visible : Visibility.Collapsed;
-        Metrics.Visibility = index == 7 ? Visibility.Collapsed : Visibility.Visible;
+        Metrics.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
         var titles = MainWindow.titles;
         Heading.Text = index == 0 ? Local("Estudio de captura", "Capture studio") : titles[index];
         Body.Children.Clear();
-        Nav.Children.Clear();
         Scroll.ScrollToTop();
-        string[] symbols = ["\uE7F4", "\uE714", "\uE8D6", "\uE7FC", "\uE8B7", "\uE713", "\uE8F2", "\uE7BA"];
-        foreach (int k in new[] { 0, 4, 1, 2, 3, 5, 6, 7 })
-        {
-            var b = Btn(titles[k], () => ShowPage(k));
-            var label = T(titles[k], 12, k == index ? "White" : dim, true);
-            var icon = Glyph(symbols[k], 13, k == index ? accent : dim);
-            icon.Margin = new(0, 0, 6, 0);
-            b.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, label } };
-            AutomationProperties.SetName(b, titles[k]);
-            b.Padding = new(8, 6, 8, 6);
-            b.VerticalAlignment = VerticalAlignment.Center;
-            b.Background = k == index ? ColorOf("#2C2D30") : Brushes.Transparent;
-            Nav.Children.Add(new Border { BorderThickness = new(0, 0, 0, 2), BorderBrush = k == index ? ColorOf(accent) : Brushes.Transparent, Child = b });
-        }
+        SelectNavigation(index);
         if (index == 0)
             Home();
         else if (index <= 2)
@@ -184,6 +177,7 @@ public partial class MainWindow
     }
     static TextBlock Section(string name) => T(name, 11, "#C5C7C9", true);
     bool showingStudio;
+    TextBlock studioSourceLabel = null!;
     Action? resetPreview;
     static string Ram(Profile p)
     {
@@ -201,31 +195,46 @@ public partial class MainWindow
         });
         layout.ColumnDefinitions.Add(new()
         {
-            Width = new GridLength(316)
+            Width = new GridLength(302)
         });
         Body.Children.Add(layout);
         var deck = new StackPanel { Margin = new(0, 0, 14, 0) };
         layout.Children.Add(deck);
         var source = new StackPanel();
+        var identity = new StackPanel();
+        identity.Children.Add(Section(Local("FUENTE DE CAPTURA", "CAPTURE SOURCE")));
+        studioSourceLabel = T("", 20, "White", true);
+        studioSourceLabel.TextWrapping = TextWrapping.NoWrap;
+        studioSourceLabel.TextTrimming = TextTrimming.CharacterEllipsis;
+        studioSourceLabel.Margin = new(0, 4, 0, 0);
+        studioSourceLabel.SetBinding(ToolTipProperty, new System.Windows.Data.Binding("Text") { Source = studioSourceLabel });
+        identity.Children.Add(studioSourceLabel);
+        source.Children.Add(identity);
         var profile = SourcePicker();
         summary = T("", 16, "White", true);
         summary.TextTrimming = TextTrimming.CharacterEllipsis;
         summary.TextWrapping = TextWrapping.NoWrap;
         AutomationProperties.SetName(profile, Local("Fuente de captura", "Capture source"));
-        var sourceLabel = Line(Glyph("\uE7F4", 15, dim), Section(Strings.Texto60), profile);
-        profile.Margin = new(0, 0, 12, 0);
         var pin = pinned == null ? Btn(Strings.Texto36, PickWindow) : Btn(Strings.Texto37, () => Pin(null));
-        var videoSettings = Btn(Strings.Texto61, () => ShowPage(1));
+        var videoSettings = Btn(Local("Vídeo", "Video"), () => ShowPage(1));
         var sourceActions = Line(pin, videoSettings);
         videoSettings.Margin = new(0);
-        source.Children.Add(Pair(sourceLabel, sourceActions));
+        var sourceBar = Pair(profile, sourceActions);
+        profile.HorizontalAlignment = HorizontalAlignment.Left;
+        sourceBar.Margin = new(0, 10, 0, 0);
+        source.Children.Add(sourceBar);
         var monitor = new Grid { Background = ColorOf("#101112"), ClipToBounds = true };
-        void Resize() => monitor.Height = Math.Clamp(
-            (Workspace.ActualHeight > 0 ? Workspace.ActualHeight : Height) - (cfg.Compact ? 402 : 438), 166, 680);
+        void Resize()
+        {
+            double height = (Workspace.ActualHeight > 0 ? Workspace.ActualHeight : Height) - (cfg.Compact ? 342 : 400);
+            double ideal = monitor.ActualWidth > 0 ? monitor.ActualWidth * 9 / 16 : 320;
+            monitor.Height = Math.Clamp(Math.Min(height, ideal), 154, 600);
+        }
         Resize();
         SizeChangedEventHandler resize = (_, _) => Resize();
         Workspace.SizeChanged += resize;
         monitor.Unloaded += (_, _) => Workspace.SizeChanged -= resize;
+        monitor.SizeChanged += (_, e) => { if (e.WidthChanged) Resize(); };
         var empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var icon = Glyph(Current.Exe == "" ? "\uE7F4" : "\uE7FC", 34, dim);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
@@ -261,15 +270,22 @@ public partial class MainWindow
         micControl = Btn("", ToggleMicrophone);
         source.Children.Add(Pair(Line(Glyph("\uE767", 14, dim), Mono(Current.Desktop > 0 ? "Audio " + Current.Desktop + "%" : Local("Sin audio", "Audio off"), 12, dim), micControl, Btn(Local("Audio", "Audio"), () => ShowPage(2))), togglePreview));
         deck.Children.Add(PanelBox(source));
+        var secondary = new DockPanel { LastChildFill = true };
+        Grid.SetColumn(secondary, 1);
+        layout.Children.Add(secondary);
         var buffer = new StackPanel();
+        buffer.Children.Add(T(Local("Repetición", "Replay"), 16, "White", true));
         var target = Target();
         var durationProfile = cfg.Profiles.FirstOrDefault(x => x == target) ?? Current;
-        buffer.Children.Add(Pair(Line(T(Strings.Texto64, 13, dim), Choice(new[] { 10, 15, 30, 45, 60, 90, 120, 180, 300 }, durationProfile.Seconds, x => { durationProfile.Seconds = x; Commit(); }, 76), Mono("s", 13, dim)), Current.Exe == "" && pinned == null ? Line(T(Strings.Texto65, 13, dim), Flag(cfg.OnlyGames, x => { cfg.OnlyGames = x; Commit(true); })) : T(Strings.Texto19, 13, dim)));
+        Row(buffer, Local("Duración (s)", "Clip length (s)"), Choice(new[] { 10, 15, 30, 45, 60, 90, 120, 180, 300 }, durationProfile.Seconds, x => { durationProfile.Seconds = x; Commit(); }, 76));
+        if (Current.Exe == "" && pinned == null)
+            Row(buffer, Strings.Texto65, Flag(cfg.OnlyGames, x => { cfg.OnlyGames = x; Commit(true); }));
         var buf = PanelBox(buffer);
-        buf.Margin = new(0, 12, 0, 0);
-        deck.Children.Add(buf);
+        buf.Margin = new(0, 0, 0, 12);
+        DockPanel.SetDock(buf, Dock.Top);
+        secondary.Children.Add(buf);
         var recent = new DockPanel();
-        var head = Pair(Line(Glyph("\uE8B7", 15, dim), Section(Strings.Texto66)), Btn(Strings.Texto67, () => ShowPage(4)));
+        var head = Pair(T(Local("Archivos recientes", "Recent captures"), 16, "White", true), Btn(Strings.Texto67, () => ShowPage(4)));
         DockPanel.SetDock(head, Dock.Top);
         recent.Children.Add(head);
         var folder = Btn(Strings.Texto68, () => Open(Directory.CreateDirectory(cfg.Folder).FullName));
@@ -279,9 +295,8 @@ public partial class MainWindow
         var area = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         recent.Children.Add(area);
         var panel = PanelBox(recent);
-        Grid.SetColumn(panel, 1);
-        layout.Children.Add(panel);
-        deck.SizeChanged += (_, _) => area.MaxHeight = Math.Max(145, deck.ActualHeight - 100);
+        secondary.Children.Add(panel);
+        deck.SizeChanged += (_, _) => area.MaxHeight = Math.Max(132, deck.ActualHeight - buf.ActualHeight - 110);
         Recent(list);
     }
 }

@@ -28,8 +28,25 @@ sealed partial class ClipToast : Window
 #endif
     public void Enqueue(Alert kind, string detail, Screen screen, Config config)
     {
+        static bool Replaceable(Alert value) => value is Alert.Preview or Alert.Detected or Alert.Active or Alert.Off or Alert.Wait or Alert.Recording;
+        static bool Replay(Alert value) => value is Alert.Active or Alert.Off or Alert.Wait;
+        if (Replay(kind) || kind is Alert.Detected or Alert.Recording)
+        {
+            for (var item = queue.First; item != null;)
+            {
+                var next = item.Next;
+                if (Replay(kind) ? Replay(item.Value.kind) : item.Value.kind == kind) queue.Remove(item);
+                item = next;
+            }
+        }
         if (queue.Last != null ? queue.Last.Value.kind == kind && queue.Last.Value.detail == detail : active == (kind, detail))
             return;
+        if (active is { } current && (kind is Alert.Failure or Alert.Marker || Replaceable(kind) && kind != Alert.Preview)
+            && Replaceable(current.kind))
+        {
+            Present(kind, detail, screen, config, immediate: true);
+            return;
+        }
         if (!IsVisible)
         {
             Present(kind, detail, screen, config);
@@ -206,7 +223,7 @@ public partial class MainWindow
     Screen? captureScreen;
     void Popup(Alert type, string detail, Screen? screen = null, bool clipSave = false)
     {
-        if (type != Alert.Saving) Log.Write(type.ToString(), detail);
+        if (type != Alert.Saving) _ = Task.Run(() => Log.Write(type.ToString(), detail));
         if (type != Alert.Preview && (!cfg.Notify || !(type switch
         {
             Alert.Saving or Alert.Saved or Alert.MovieSaved or Alert.PhotoSaved or Alert.Marker => cfg.NotifySaved,

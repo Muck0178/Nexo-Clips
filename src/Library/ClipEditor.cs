@@ -151,6 +151,12 @@ public partial class MainWindow
         var strip = new Canvas { Height = 32, Background = ColorOf("#121314"), Cursor = Cursors.Hand, ClipToBounds = true, Margin = new(0, 6, 0, 8) };
         var selection = new Border { Height = 32, Background = ColorOf("#63502D") };
         var cursor = new Border { Width = 2, Height = 32, Background = ColorOf("#FFFFFF") };
+        var speedLane = new Canvas
+        {
+            Height = 28, Margin = new(16, 0, 16, 9), Background = ColorOf("#303235"),
+            ClipToBounds = true, Visibility = Visibility.Collapsed
+        };
+        Action<int>? selectSpeed = null;
         strip.Children.Add(selection);
         Border Grip(string sign)
         {
@@ -166,11 +172,35 @@ public partial class MainWindow
         int drag = 0;
         long settling = 0;
         double WidthPx() => Math.Max(1, strip.ActualWidth - 32);
+        void DrawSpeedLane()
+        {
+            speedLane.Children.Clear();
+            speedLane.Visibility = sections.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (sections.Count == 0 || speedLane.ActualWidth <= 0 || mp.Length <= 0) return;
+            for (int i = 0; i < sections.Count; i++)
+            {
+                int index = i;
+                var part = sections[i];
+                string rate = part.Percent == 50 ? "×0.5" : part.Percent == 200 ? "×2" : "×1";
+                var span = Btn(rate, () => selectSpeed?.Invoke(index));
+                span.Padding = new(1, 0, 1, 0);
+                span.BorderBrush = ColorOf(accent);
+                span.Background = ColorOf(part.Percent == 100 ? "#202123" : "#634718");
+                span.Height = 28;
+                span.Width = Math.Max(1, speedLane.ActualWidth * (part.End - part.Start) / mp.Length);
+                span.ToolTip = $"{Stamp(part.Start)} – {Stamp(part.End)}  ·  {rate}";
+                System.Windows.Automation.AutomationProperties.SetName(span, (string)span.ToolTip);
+                Canvas.SetLeft(span, speedLane.ActualWidth * part.Start / mp.Length);
+                speedLane.Children.Add(span);
+            }
+        }
+        speedLane.SizeChanged += (_, e) => { if (e.WidthChanged) DrawSpeedLane(); };
         void Refresh()
         {
             if (player != mp || mp.Length <= 0)
                 return;
-            range.Text = (Spanish ? $"Inicio {Stamp(start)}    Fin {Stamp(end)}    Duración {Stamp(end - start)}" : $"Start {Stamp(start)}    End {Stamp(end)}    Length {Stamp(end - start)}");
+            long duration = sections.Count > 0 ? (long)Math.Round(SpeedSection.Plan(start, end, sections).Sum(span => span.Duration)) : end - start;
+            range.Text = (Spanish ? $"Inicio {Stamp(start)}    Fin {Stamp(end)}    Salida {Stamp(duration)}" : $"Start {Stamp(start)}    End {Stamp(end)}    Output {Stamp(duration)}");
             double a = WidthPx() * start / mp.Length, b = WidthPx() * end / mp.Length;
             Canvas.SetLeft(left, a);
             Canvas.SetLeft(right, b + 16);
@@ -302,8 +332,10 @@ public partial class MainWindow
         }), true);
         c.Children.Add(Pair(T(Strings.Texto113, 13, dim), range));
         c.Children.Add(strip);
-        var (speedEditor, resetSections) = BuildSpeedEditor(sections, () => mp.Length,
-            () => (long)Math.Round(seek.Value * mp.Length / 1000));
+        c.Children.Add(speedLane);
+        var (speedEditor, resetSections, focusSpeed) = BuildSpeedEditor(sections, () => mp.Length,
+            () => (long)Math.Round(seek.Value * mp.Length / 1000), () => { DrawSpeedLane(); Refresh(); });
+        selectSpeed = focusSpeed;
         void Reset()
         {
             preview = false;
