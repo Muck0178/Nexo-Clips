@@ -19,6 +19,17 @@ public partial class App : Application
 
 
 #if QA
+  var audioBench = Array.FindIndex(e.Args, arg => arg is "--prepared-audio-benchmark" or "--replay-audio-benchmark");
+  if (audioBench >= 0)
+  {
+      if (audioBench + 2 >= e.Args.Length) { Shutdown(2); return; }
+      ShutdownMode = ShutdownMode.OnExplicitShutdown;
+      var output = Directory.CreateDirectory(Path.GetFullPath(e.Args[audioBench + 2])).FullName;
+      Config.Root = Path.Combine(output, "settings");
+      try { await PreparedAudioTests.Run(Path.GetFullPath(e.Args[audioBench + 1]), output, e.Args[audioBench] == "--replay-audio-benchmark"); Shutdown(0); }
+      catch (Exception ex) { File.AppendAllText(Path.Combine(output, "benchmark.txt"), ex.ToString()); Shutdown(1); }
+      return;
+  }
   var longMedia = Array.IndexOf(e.Args, "--long-media-test");
   if (longMedia >= 0)
   {

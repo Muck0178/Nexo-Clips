@@ -4,13 +4,13 @@
 
 Save the last moments of a game, record a full session or take a region screenshot on Windows. Nexo Clips includes per-game profiles, a local library, a video trimmer and optional Discord uploads.
 
-**Windows x64 · [Download NexoClips-Setup-1.6.1-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.6.1/NexoClips-Setup-1.6.1-win-x64.exe)**
+**Windows x64 · [Download NexoClips-Setup-1.6.2-win-x64.exe](https://github.com/Muck0178/Nexo-Clips/releases/download/v1.6.2/NexoClips-Setup-1.6.2-win-x64.exe)**
 
 **Download and run only the `.exe` linked above.** You can ignore all other files in the GitHub release.
 
-**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.6.1-win-x64.exe**. No necesitas ningún otro archivo.
+**En español** · Descarga y ejecuta únicamente **NexoClips-Setup-1.6.2-win-x64.exe**. No necesitas ningún otro archivo.
 
-[What's new in 1.6.1](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.6.1)
+[What's new in 1.6.2](https://github.com/Muck0178/Nexo-Clips/releases/tag/v1.6.2)
 
 ## Watch the trailer
 
@@ -132,7 +132,7 @@ The installed version and **Check for updates** are at the bottom of Settings. N
 
 After confirmation, Nexo displays download progress, checks the signature and checksum, runs the installer silently and restarts. A success screen lists the main changes. Finish recordings, exports and uploads before confirming.
 
-**1.6.1 is required.** Choose **Update and restart** to continue. This update fixes a hang when finishing long recordings, reports progress and preserves recovery files if finishing fails.
+**1.6.2 is required.** Choose **Update and restart** to continue. On supported hardware, Nexo prepares audio at low priority during long MP4 recordings and reuses it if it passes validation. It still keeps the original capture files for recovery if finishing fails.
 
 If an interrupted recording is offered for recovery after restarting, choose **Yes** to try saving it or **Cancel** to keep the temporary files. Keep the capture folder available until recovery completes.
 
@@ -157,13 +157,15 @@ Run `--save-benchmark obj/qa-save` to measure three remuxes from a 60-second syn
 
 Run `--long-media-test obj/qa-long` to check synthetic long recording recovery, the clip save path, tail validation and stalled process cleanup.
 
+Run `--prepared-audio-benchmark <synthetic-work-folder> obj/qa-audio` to compare recording stop times on the same fixture and check that pre-encoded audio produces identical media packets. It also compares separate and interleaved audio inputs for a five-minute replay.
+
 Run `./publish.ps1` with PowerShell 7 and Inno Setup 6 with Spanish language support installed. The script expects LICENSE in the FFmpeg distribution root and writes the installer and checksum to `dist`. The release account uses the existing CNG key `NexoClips.Release.v1` to sign updates. Only the public key is in the repository. Publish the installer, checksum and signature together under a matching version tag. Never commit signing credentials.
 
 Use the project version for the GitHub tag, installer name and update signature. Release builds use an ignored local client identifier at `obj/report-client.key` for the report relay. Never put a Discord webhook there.
 
 ### Marking a required release
 
-Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.6.1 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
+Releases are optional by default. For a required update, add a standalone HTML comment to the GitHub release notes with the exact tag, for example `<!-- nexo-required:v1.6.2 -->`. Include a visible explanation for people using older clients. The marker applies only to that tag and never bypasses confirmation or installer verification.
 
 The update signature is independent of Windows Authenticode. This release does not carry an Authenticode certificate.
 

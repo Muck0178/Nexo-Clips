@@ -198,8 +198,8 @@ public partial class MainWindow
         {
             GateTitle.Text = Local($"Versión {Updates.Current} instalada con éxito", $"Version {Updates.Current} installed successfully");
             GateDetail.Text = Local(
-                "• Se corrige un bloqueo al finalizar grabaciones largas.\n• La aplicación muestra el progreso al finalizar o recuperar una grabación.\n• Si FFmpeg se detiene o el video final queda incompleto, la aplicación conserva los archivos de recuperación.",
-                "• Fixed a hang when finalizing long recordings.\n• The app shows progress when finalizing or recovering a recording.\n• If FFmpeg stalls or the output video is incomplete, the app keeps the recovery files.");
+                "• Nexo puede preparar el audio en segundo plano para finalizar antes las grabaciones largas en MP4.\n• Los clips largos con dos fuentes procesan juntas las pistas y muestran el progreso.\n• El vídeo se copia sin recodificar. La mezcla y las pistas aisladas se conservan.",
+                "• Nexo can prepare audio in the background to finish long MP4 recordings faster.\n• Long clips with two sources process both audio tracks together and show progress.\n• Video is copied without re-encoding. The mix and isolated tracks remain available.");
             GateButton(Local("Continuar", "Continue"), () => { showChanges = false; DrawUpdate(); }, true);
             return;
         }

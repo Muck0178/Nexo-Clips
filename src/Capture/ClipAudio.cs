@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Threading;
+using System.Runtime.InteropServices;
 
 namespace NexoClips;
 
@@ -21,6 +22,23 @@ internal readonly record struct ClipAudio(int Count, bool HasDefaultMix)
             "-disposition:a:0", "default", "-disposition:a:1", "0", "-disposition:a:2", "0", "-c:a", "aac", "-b:a", "192k"];
 
     internal static string CaptureMix(string graph) => string.Join(' ', CaptureOptions(graph).Select(option => $"\"{option}\"")) + " ";
+
+    internal static string InterleavedGraph(int input, int pc, int mic) =>
+        $"[{input}:a]asplit[desktop][voiceIn];[desktop]pan=stereo|c0=c0|c1=c1,volume={pc}/100[a0];" +
+        $"[voiceIn]pan=mono|c0=c2,volume={mic}/100[a1];";
+
+    internal static void Interleave(ReadOnlySpan<byte> desktop, ReadOnlySpan<byte> microphone, Span<byte> destination)
+    {
+        var pc = MemoryMarshal.Cast<byte, float>(desktop);
+        var mic = MemoryMarshal.Cast<byte, float>(microphone);
+        var packed = MemoryMarshal.Cast<byte, float>(destination);
+        for (int i = 0; i < mic.Length; i++)
+        {
+            packed[i * 3] = pc[i * 2];
+            packed[i * 3 + 1] = pc[i * 2 + 1];
+            packed[i * 3 + 2] = mic[i];
+        }
+    }
 
     internal static async Task<ClipAudio> Inspect(string path, CancellationToken token)
     {

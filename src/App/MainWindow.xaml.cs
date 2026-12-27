@@ -639,6 +639,7 @@ public partial class MainWindow : Window
         var display = tracked != 0 ? Forms.Screen.FromHandle(tracked) : captureScreen;
         var name = running!.Name;
         int delay = running.Delay;
+        int configuredSeconds = running.Seconds;
         busy = true;
         string path;
         try
@@ -671,7 +672,13 @@ public partial class MainWindow : Window
             Tell(Strings.Texto14);
             if (delay > 0) Popup(Alert.Saving, name, display, clipSave: true);
             var folder = cfg.Folder;
-            var writing = Task.Run(() => r.Save(folder, seconds));
+            var shown = Math.Min(seconds ?? configuredSeconds, r.Duration) >= 45
+                ? new Progress<int>(percent =>
+                {
+                    if (busy) Tell(Local($"Guardando clip · {percent} %", $"Saving clip · {percent}%"));
+                })
+                : null;
+            var writing = Task.Run(() => r.Save(folder, seconds, shown));
             if (delay == 0) Update();
             path = await writing;
             Popup(Alert.Saved, $"{Math.Max(1, Math.Round(r.SavedSeconds))} s  ·  {name}  ·  {new FileInfo(path).Length / 1048576d:N1} MB", display, clipSave: true);

@@ -258,7 +258,7 @@ class Sound : IDisposable
     {
         lock (chunks)
         {
-            continuous = File.Create(path, 65536);
+            continuous = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 65536);
             origin = start - offset;
         }
     }
@@ -343,25 +343,52 @@ class Sound : IDisposable
             base.GetAudioClientStreamFlags() | AudioClientStreamFlags.AutoConvertPcm | AudioClientStreamFlags.SrcDefaultQuality;
     }
     public volatile string? Failed;
+#if QA
+    internal void SeedReplayAudio(string path, long end, int length)
+    {
+        using var source = File.OpenRead(path);
+        int stride = format.BlockAlign;
+        int frames = length * 48000;
+        lock (chunks)
+        {
+            chunks.Clear();
+            for (int position = 0; position < frames;)
+            {
+                int size = Math.Min(4096, frames - position);
+                var block = new byte[size * stride];
+                source.ReadExactly(block);
+                position += size;
+                long timestamp = end + (position - (long)frames) * Stopwatch.Frequency / 48000;
+                chunks.Enqueue((timestamp, block));
+            }
+        }
+    }
+#endif
     // Alinear paquetes por el final del video, rellenando silencios y recortando solapamientos.
     public void Write(string file, long end, double duration)
+    {
+        using var wav = new WaveFileWriter(file, format);
+        foreach (var block in Pcm(end, duration))
+            wav.Write(block.Array!, block.Offset, block.Count);
+    }
+
+    internal IEnumerable<ArraySegment<byte>> Pcm(long end, double duration)
     {
         var fmt = format;
         int stride = fmt.BlockAlign;
         int frames = (int)(duration * 48000);
-        using var wav = new WaveFileWriter(file, fmt);
         (long time, byte[] data)[] copy;
         lock (chunks)
             copy = chunks.ToArray();
         int pos = 0;
         byte[] zero = new byte[4096 * stride];
-        void Silence(int to)
+        IEnumerable<ArraySegment<byte>> Silence(int to)
         {
             while (pos < to)
             {
                 int n = Math.Min(4096, to - pos);
-                wav.Write(zero, 0, n * stride);
                 pos += n;
+                yield return new(zero, 0, n * stride);
             }
         }
         foreach (var (time, data) in copy)
@@ -374,16 +401,16 @@ class Sound : IDisposable
                 continue;
             if (pos > 0 && Math.Abs(start - pos) < 1440)
                 start = pos;
-            Silence(start);
+            foreach (var block in Silence(start)) yield return block;
             int skip = Math.Max(0, pos - start);
             int size = Math.Min(count - skip, frames - pos);
             if (size > 0)
             {
-                wav.Write(data, skip * stride, size * stride);
                 pos += size;
+                yield return new(data, skip * stride, size * stride);
             }
         }
-        Silence(frames);
+        foreach (var block in Silence(frames)) yield return block;
     }
     public void Dispose()
     {
@@ -400,6 +427,16 @@ partial class Recorder : IDisposable
     readonly Process proc;
     readonly List<(Sound sound, int volume)> audio = [];
     readonly bool synthetic;
+#if QA
+    internal void SeedSyntheticReplayAudio(string folder)
+    {
+        if (!synthetic) throw new InvalidOperationException("Only synthetic capture can be seeded");
+        long timestamp;
+        lock (ring) timestamp = last;
+        for (int i = 0; i < audio.Count; i++)
+            audio[i].sound.SeedReplayAudio(Path.Combine(folder, i + ".raw"), timestamp, p.Seconds);
+    }
+#endif
     Sound? microphoneTrack;
     internal string? MicrophoneUnavailable => microphoneTrack?.DeviceFailure ?? unavailableMic;
     string? unavailableMic;
@@ -416,6 +453,8 @@ partial class Recorder : IDisposable
             track = new Sound(true, p.Seconds, synthetic, deviceId: p.MicrophoneId, shift: p.OffsetMs, initiallyMuted: muted);
             if (movieDir != null)
             {
+                preparedAudio?.Dispose();
+                preparedAudio = null;
                 track.BeginTrack(Path.Combine(movieDir, audio.Count + ".raw"), movieStart);
                 WriteRecoveryProfile(p with { Mic = volume });
             }
@@ -661,7 +700,42 @@ partial class Recorder : IDisposable
     {
         get; private set;
     }
-    public async Task<string> Save(string folder, int? seconds = null)
+    void WriteCombinedReplayAudio(string wav, long end, double duration)
+    {
+        using var pc = audio[0].sound.Pcm(end, duration).GetEnumerator();
+        using var mic = audio[1].sound.Pcm(end, duration).GetEnumerator();
+        using var writer = new WaveFileWriter(wav, WaveFormat.CreateIeeeFloatWaveFormat(48000, 3));
+        const int samples = 4096;
+        var desktop = new byte[samples * 8];
+        var microphone = new byte[samples * 4];
+        var packed = new byte[samples * 12];
+        ArraySegment<byte> pcPending = default, micPending = default;
+        static void Read(Span<byte> destination, IEnumerator<ArraySegment<byte>> from, ref ArraySegment<byte> pending)
+        {
+            while (!destination.IsEmpty)
+            {
+                if (pending.Count == 0)
+                {
+                    if (!from.MoveNext()) throw new EndOfStreamException();
+                    pending = from.Current;
+                }
+                int count = Math.Min(destination.Length, pending.Count);
+                pending.AsSpan(0, count).CopyTo(destination);
+                pending = pending.Slice(count);
+                destination = destination[count..];
+            }
+        }
+        for (int remaining = (int)(duration * 48000); remaining > 0; remaining -= samples)
+        {
+            int count = Math.Min(remaining, samples);
+            Read(desktop.AsSpan(0, count * 8), pc, ref pcPending);
+            Read(microphone.AsSpan(0, count * 4), mic, ref micPending);
+            ClipAudio.Interleave(desktop.AsSpan(0, count * 8), microphone.AsSpan(0, count * 4), packed);
+            writer.Write(packed, 0, count * 12);
+        }
+    }
+
+    public async Task<string> Save(string folder, int? seconds = null, IProgress<int>? progress = null, bool optimizeAudio = true)
     {
         var work = Directory.CreateTempSubdirectory("Nexo-").FullName;
         string id = Guid.NewGuid().ToString("N")[..6];
@@ -710,19 +784,28 @@ partial class Recorder : IDisposable
             MediaSpace.Require(folder, parts.Sum(x => (long)x.Size) + 72000L * (long)Math.Ceiling(duration),
                 audio.Count > 0 ? work : null, MediaSpace.AudioWorkBytes(p, duration));
             string args = "-filter_complex_threads 2 -f mpegts -i pipe:0 ", mix = "";
-            int idx = 0;
-            foreach (var a in audio)
+            if (optimizeAudio && audio.Count == 2 && duration >= 45)
             {
-                string wav = Path.Combine(work, idx + ".wav");
-                a.sound.Write(wav, end, duration);
-                args += $"-i \"{wav}\" ";
-                idx++;
-                mix += $"[{idx}:a]volume={a.volume}/100[a{idx - 1}];";
+                string combined = Path.Combine(work, "audio.wav");
+                WriteCombinedReplayAudio(combined, end, duration);
+                args += $"-i \"{combined}\" " + ClipAudio.CaptureMix(ClipAudio.InterleavedGraph(1, audio[0].volume, audio[1].volume));
             }
-            if (idx == 2)
-                args += ClipAudio.CaptureMix(mix);
-            else if (idx > 0)
-                args += $"-filter_complex \"{mix}[a0]anull\" -c:a aac -b:a 192k ";
+            else
+            {
+                int idx = 0;
+                foreach (var a in audio)
+                {
+                    string wav = Path.Combine(work, idx + ".wav");
+                    a.sound.Write(wav, end, duration);
+                    args += $"-i \"{wav}\" ";
+                    idx++;
+                    mix += $"[{idx}:a]volume={a.volume}/100[a{idx - 1}];";
+                }
+                if (idx == 2)
+                    args += ClipAudio.CaptureMix(mix);
+                else if (idx > 0)
+                    args += $"-filter_complex \"{mix}[a0]anull\" -c:a aac -b:a 192k ";
+            }
             using var ff = Run(MediaJob.Progress + args + $"-map 0:v -c:v copy -abort_on empty_output_stream \"{partial}\"", true, redirectInput: true);
             await MediaJob.Complete(ff, duration, async token =>
             {
@@ -734,7 +817,7 @@ partial class Recorder : IDisposable
                         await part.WriteTo(input, token);
                 }
                 finally { ReleaseReader(); }
-            });
+            }, progress: progress);
             if (new FileInfo(partial).Length == 0)
                 throw new IOException(Local("FFmpeg no produjo un clip válido.", "FFmpeg did not produce a valid clip."));
             File.Move(partial, output);
@@ -749,6 +832,8 @@ partial class Recorder : IDisposable
     }
     public void Dispose()
     {
+        preparedAudio?.Dispose();
+        preparedAudio = null;
         stopping = true;
         firstFrame.TrySetResult(false);
         try

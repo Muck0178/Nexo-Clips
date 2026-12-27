@@ -10,7 +10,18 @@ partial class Recorder
     readonly string? movieDir;
     readonly long movieStart;
     readonly Task<string>? movieErrors;
-    internal static async Task<string> FinalizeMedia(string movieDir, Profile p, int[] volumes, bool live = false, IProgress<int>? progress = null)
+    PreparedAudio? preparedAudio;
+
+    internal void PrepareRecordingAudio()
+    {
+        if (movieDir == null || p.Container != "mp4" || preparedAudio != null || audio.Count == 0 || Elapsed.TotalSeconds < 30 ||
+            Environment.ProcessorCount < 4) return;
+        preparedAudio = new PreparedAudio(movieDir, audio.Select(track => track.sound.IsMicrophone ? 1 : 2).ToArray(),
+            audio.Select(track => track.volume).ToArray(), () => Elapsed.TotalSeconds);
+    }
+
+    internal static async Task<string> FinalizeMedia(string movieDir, Profile p, int[] volumes, bool live = false,
+        IProgress<int>? progress = null, PreparedAudio? preparation = null)
     {
         var video = Path.Combine(movieDir, "video.ts");
         var name = live ? string.Concat(p.Name.Split(Path.GetInvalidFileNameChars())) : Local("Recuperada", "Recovered");
@@ -20,7 +31,14 @@ partial class Recorder
         var duration = await MediaJob.Duration(video);
         var audioLength = duration.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
         long audioBytes = (long)Math.Ceiling(duration * (volumes.Length == 2 ? 72000 : volumes.Length == 1 ? 24000 : 0));
-        MediaSpace.Require(movieDir, new FileInfo(video).Length + audioBytes);
+        long outputBytes = new FileInfo(video).Length + audioBytes;
+        try { MediaSpace.Require(movieDir, outputBytes); }
+        catch (IOException) when (preparation != null)
+        {
+            await preparation.DiscardAsync();
+            preparation = null;
+            MediaSpace.Require(movieDir, outputBytes);
+        }
         var args = $"-filter_complex_threads 2 -i \"{video}\" ";
         string graph = "";
         for (int i = 0; i < volumes.Length; i++)
@@ -41,16 +59,36 @@ partial class Recorder
             args += ClipAudio.CaptureMix(graph);
         else if (volumes.Length > 0)
             args += "-filter_complex \"" + graph + "[a0]anull" + "\" -c:a aac -b:a 192k ";
-        try
+        async Task Publish(string inputs)
         {
-            using var mux = Run(MediaJob.Progress + args + $"-map 0:v -c:v copy -abort_on empty_output_stream \"{tmp}\"", true);
-            await MediaJob.Complete(mux, duration, progress: progress);
-            if (new FileInfo(tmp).Length == 0)
-                throw new IOException(Local("FFmpeg no produjo un archivo válido.", "FFmpeg did not produce a valid file."));
-            await MediaJob.VerifyVideoEnd(tmp, duration);
-            File.Move(tmp, output);
+            try
+            {
+                using var mux = Run(MediaJob.Progress + inputs + $"-map 0:v -c:v copy -abort_on empty_output_stream \"{tmp}\"", true);
+                await MediaJob.Complete(mux, duration, progress: progress);
+                if (new FileInfo(tmp).Length == 0)
+                    throw new IOException(Local("FFmpeg no produjo un archivo válido.", "FFmpeg did not produce a valid file."));
+                await MediaJob.VerifyVideoEnd(tmp, duration);
+                File.Move(tmp, output);
+            }
+            finally { try { File.Delete(tmp); } catch { } }
         }
-        finally { try { File.Delete(tmp); } catch { } }
+        bool usedPreparedAudio = false;
+        if (container == "mp4" && preparation?.Count == volumes.Length)
+        {
+            try
+            {
+                if (await preparation.Finish(duration) is { } sidecar)
+                {
+                    await Publish($"-i \"{video}\" -i \"{sidecar}\" -map 1:a -c:a copy ");
+                    usedPreparedAudio = true;
+                    preparation.Reused = true;
+                    Log.Write("Recording", "Used prepared AAC tracks");
+                }
+            }
+            catch (Exception ex) { Log.Write("Prepared audio mux", ex); }
+            finally { await preparation.DiscardAsync(); }
+        }
+        if (!usedPreparedAudio) await Publish(args);
         // Store markers only after the media has been finalized, including crash recovery.
         try
         {
@@ -113,7 +151,7 @@ partial class Recorder
                 throw new IOException(string.IsNullOrWhiteSpace(err) ? Local("No se recibieron fotogramas.", "No frames received.") : err);
             foreach (var item in audio)
                 item.sound.EndTrack();
-            return await FinalizeMedia(movieDir, p, audio.Select(x => x.volume).ToArray(), true, progress);
+            return await FinalizeMedia(movieDir, p, audio.Select(x => x.volume).ToArray(), true, progress, preparedAudio);
         }
         catch (Exception e) { throw new IOException(Local("Revisa ", "Check ") + movieDir + " · " + e.Message, e); }
         finally { Dispose(); }
@@ -191,6 +229,7 @@ public partial class MainWindow
     {
         if (movie == null)
             return;
+        movie.PrepareRecordingAudio();
         if (!checkingRecordingSpace && Environment.TickCount64 >= nextRecordingSpaceCheck)
         {
             nextRecordingSpaceCheck = Environment.TickCount64 + 5000;
